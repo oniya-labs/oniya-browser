@@ -9,8 +9,17 @@ on:
 jobs:
   ui-test:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: oniya-browser
     steps:
       - uses: actions/checkout@v4
+        with:
+          path: oniya-browser
+      - uses: actions/checkout@v4
+        with:
+          repository: oniya-labs/core
+          path: core
       - uses: actions/setup-node@v4
         with:
           node-version: "22"

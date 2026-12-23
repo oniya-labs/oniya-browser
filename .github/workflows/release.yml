@@ -32,9 +32,19 @@ jobs:
             artifact: oniya-browser-macos-arm64
 
     runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: oniya-browser
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          path: oniya-browser
+
+      - uses: actions/checkout@v4
+        with:
+          repository: oniya-labs/core
+          path: core
 
       - uses: actions/setup-node@v4
         with:
@@ -79,7 +89,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact }}
-          path: dist/${{ matrix.artifact }}.*
+          path: oniya-browser/dist/${{ matrix.artifact }}.*
 
   publish:
     if: startsWith(github.ref, 'refs/tags/v')
