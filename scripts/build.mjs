@@ -20,10 +20,13 @@ for (const file of ["oniya.css", "oniya-themes.css", "oniya-icons-line.css", "on
   }
 }
 
-const apiSrc = fs.readFileSync(path.join(srcDir, "api.oniya.md"), "utf8");
-fs.writeFileSync(path.join(uiDir, "api.js"), renderAPI(apiSrc));
-fs.writeFileSync(path.join(uiDir, "client.js"), renderClient(apiSrc));
-fs.writeFileSync(path.join(uiDir, "openapi.json"), renderOpenAPI(apiSrc));
+const apiPath = path.join(srcDir, "api.oniya.md");
+if (fs.existsSync(apiPath)) {
+  const apiSrc = fs.readFileSync(apiPath, "utf8");
+  fs.writeFileSync(path.join(uiDir, "api.js"), renderAPI(apiSrc));
+  fs.writeFileSync(path.join(uiDir, "client.js"), renderClient(apiSrc));
+  fs.writeFileSync(path.join(uiDir, "openapi.json"), renderOpenAPI(apiSrc));
+}
 
 const headCommon = `
   <meta charset="utf-8" />
