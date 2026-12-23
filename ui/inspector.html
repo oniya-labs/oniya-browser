@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en" data-on-theme="dark">
+<head>
+  
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./assets/oniya.css" />
+  <link rel="stylesheet" href="./assets/oniya-icons-line.css" />
+  <style>
+    :root {
+      --br-strip: #111318;
+      --br-bar: #181b22;
+      --br-omni: #232730;
+      --br-omni-hover: #292e39;
+      --br-border: rgba(255, 255, 255, 0.08);
+      --br-border-strong: rgba(255, 255, 255, 0.14);
+      --br-fg: #f1f5f9;
+      --br-muted: #94a3b8;
+      --br-accent: #3b82f6;
+      --br-hover: rgba(255, 255, 255, 0.07);
+    }
+    html[data-accent="none"] { --br-accent: #94a3b8; }
+    html[data-accent="zinc"] { --br-accent: #a1a1aa; }
+    html[data-accent="emerald"] { --br-accent: #10b981; }
+    html[data-accent="violet"] { --br-accent: #8b5cf6; }
+    html[data-accent="rose"] { --br-accent: #f43f5e; }
+    html[data-accent="amber"] { --br-accent: #f59e0b; }
+    html[data-accent]:not([data-accent="none"]) body { --br-strip: color-mix(in oklch, #111318 93%, var(--br-accent) 7%); --br-bar: color-mix(in oklch, #181b22 95%, var(--br-accent) 5%); }
+    html[data-on-theme="light"][data-accent]:not([data-accent="none"]) body { --br-strip: color-mix(in oklch, #eef0f3 92%, var(--br-accent) 8%); --br-bar: color-mix(in oklch, #ffffff 97%, var(--br-accent) 3%); }
+    html[data-on-theme="light"] {
+      --br-strip: #eef0f3;
+      --br-bar: #ffffff;
+      --br-omni: #f1f3f5;
+      --br-omni-hover: #e9ecef;
+      --br-border: rgba(15, 23, 42, 0.09);
+      --br-border-strong: rgba(15, 23, 42, 0.16);
+      --br-fg: #0f172a;
+      --br-muted: #64748b;
+      --br-accent: #2563eb;
+      --br-hover: rgba(15, 23, 42, 0.06);
+    }
+    html, body { margin: 0; padding: 0; font-family: "DM Sans", var(--on-font, system-ui, sans-serif); background: var(--br-bar); color: var(--br-fg); overflow: hidden; }
+    .br-icon-btn { -webkit-app-region: no-drag; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--br-muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; transition: background 120ms ease, color 120ms ease; }
+    .br-icon-btn:hover { background: var(--br-hover); color: var(--br-fg); }
+    .br-icon-btn.close:hover { background: #e11d48; color: #fff; }
+  </style>
+  <script>try{var t=localStorage.getItem("on-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-on-theme",t);}catch(e){}</script>
+
+  <title>Outgoing Requests</title>
+  <style>
+    body { height: 100vh; display: flex; flex-direction: column; background: var(--br-bar); border: 1px solid var(--br-border-strong); border-radius: 12px; overflow: hidden; box-sizing: border-box; }
+    .m-head { flex: 0 0 44px; padding: 0 12px 0 14px; background: var(--br-strip); border-bottom: 1px solid var(--br-border); display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: move; user-select: none; }
+    .m-title { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
+    .pill { font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 999px; background: var(--br-omni); color: var(--br-muted); border: 1px solid var(--br-border); }
+    .pill.accent { background: color-mix(in oklch, var(--br-accent) 18%, transparent); color: var(--br-accent); border-color: color-mix(in oklch, var(--br-accent) 30%, transparent); }
+    .m-act { height: 28px; padding: 0 10px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--br-muted); font: inherit; font-size: 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
+    .m-act:hover { background: var(--br-hover); color: var(--br-fg); }
+    .m-act.danger { background: rgba(225, 29, 72, 0.16); color: #fb7185; border-color: rgba(225, 29, 72, 0.28); }
+    .m-act.danger:hover { background: #e11d48; color: #fff; }
+    .m-toolbar { flex: 0 0 44px; padding: 0 14px; background: var(--br-bar); border-bottom: 1px solid var(--br-border); display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .seg { display: inline-flex; align-items: center; gap: 2px; padding: 3px; border-radius: 7px; background: var(--br-strip); border: 1px solid var(--br-border); }
+    .seg-btn { height: 24px; padding: 0 9px; border: 0; border-radius: 5px; background: transparent; color: var(--br-muted); font: inherit; font-size: 11.5px; cursor: pointer; }
+    .seg-btn:hover { color: var(--br-fg); }
+    .seg-btn[data-active="true"] { background: var(--br-omni); color: var(--br-fg); font-weight: 500; }
+    .search-box { width: 220px; height: 30px; display: flex; align-items: center; gap: 7px; padding: 0 10px; border-radius: 6px; background: var(--br-strip); border: 1px solid var(--br-border); }
+    .search-box:focus-within { border-color: var(--br-accent); }
+    .search-box input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--br-fg); font: inherit; font-size: 12px; }
+    .m-body { flex: 1; overflow: auto; }
+    table.req-tbl { width: 100%; border-collapse: collapse; font-size: 12px; }
+    table.req-tbl thead th { position: sticky; top: 0; z-index: 2; background: var(--br-strip); color: var(--br-muted); font-weight: 500; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; text-align: left; padding: 8px 14px; border-bottom: 1px solid var(--br-border); }
+    table.req-tbl tbody td { padding: 8px 14px; border-bottom: 1px solid var(--br-border); vertical-align: middle; }
+    table.req-tbl tbody tr:hover { background: var(--br-hover); }
+    .st { font-size: 11px; font-weight: 600; font-family: ui-monospace, monospace; padding: 2px 6px; border-radius: 4px; background: rgba(16, 185, 129, 0.14); color: #34d399; }
+    .st.warn { background: rgba(245, 158, 11, 0.16); color: #fbbf24; }
+    .st.err { background: rgba(244, 63, 94, 0.18); color: #fb7185; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; }
+    .url-cell { max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .url-dom { font-weight: 600; color: var(--br-fg); }
+    .url-path { color: var(--br-muted); }
+    .m-foot { flex: 0 0 48px; padding: 0 14px; background: var(--br-strip); border-top: 1px solid var(--br-border); display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .chips { display: flex; align-items: center; gap: 6px; flex: 1; overflow-x: auto; scrollbar-width: none; }
+    .block-input { width: 250px; height: 30px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--br-border); background: var(--br-bar); color: var(--br-fg); font: inherit; font-size: 12px; outline: 0; }
+    .block-input:focus { border-color: var(--br-accent); }
+  </style>
+</head>
+<body>
+  <div class="m-head">
+    <div class="m-title">
+      <i class="on-icon on-icon-shield-check" style="--on-icon-size:15px;color:var(--br-accent)" aria-hidden="true"></i>
+      <span>Outgoing Requests</span>
+      <span id="req-count" class="pill accent">0</span>
+      <span id="site-badge" class="pill">Current Tab</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:4px">
+      <button id="scope-btn" class="m-act" type="button">All Tabs</button>
+      <button id="export-btn" class="m-act" type="button">Export</button>
+      <button id="clear-btn" class="m-act" type="button">Clear</button>
+      <button id="close-btn" class="br-icon-btn" type="button" title="Close (Esc)" aria-label="Close"><i class="on-icon on-icon-x" style="--on-icon-size:14px" aria-hidden="true"></i></button>
+    </div>
+  </div>
+
+  <div class="m-toolbar">
+    <div id="type-chips" class="seg" role="group" aria-label="Filter type">
+      <button class="seg-btn" data-type="" data-active="true" type="button">All</button>
+      <button class="seg-btn" data-type="main_frame" type="button">Doc</button>
+      <button class="seg-btn" data-type="xhr" type="button">XHR</button>
+      <button class="seg-btn" data-type="script" type="button">JS</button>
+      <button class="seg-btn" data-type="stylesheet" type="button">CSS</button>
+      <button class="seg-btn" data-type="image" type="button">Img</button>
+      <button class="seg-btn" data-type="blocked" type="button">Blocked</button>
+    </div>
+    <div class="search-box">
+      <i class="on-icon on-icon-search" style="--on-icon-size:12px;color:var(--br-muted);flex-shrink:0" aria-hidden="true"></i>
+      <input id="req-search" type="text" placeholder="Filter URL or domain..." />
+    </div>
+  </div>
+
+  <div class="m-body">
+    <table class="req-tbl" id="req-table">
+      <thead>
+        <tr>
+          <th scope="col" style="width:82px">Status</th>
+          <th scope="col" style="width:66px">Method</th>
+          <th scope="col" style="width:86px">Type</th>
+          <th scope="col">Request URL</th>
+          <th scope="col" style="width:74px;text-align:right">Action</th>
+        </tr>
+      </thead>
+      <tbody id="req-tbody">
+        <tr><td colspan="5" style="color:var(--br-muted);padding:24px 14px;text-align:center">No outgoing requests yet for this site.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="m-foot">
+    <div id="blocklist-chips" class="chips">
+      <span style="font-size:11.5px;color:var(--br-muted)">No blocked domains</span>
+    </div>
+    <form id="block-form" style="display:flex;align-items:center;gap:6px;flex-shrink:0">
+      <input id="block-input" class="block-input" placeholder="Block domain (e.g. doubleclick.net)" required />
+      <button class="m-act danger" type="submit">Block</button>
+    </form>
+  </div>
+
+  <script src="./assets/oniya.js" defer></script>
+  <script src="./assets/oniya-select.js" defer></script>
+  <script type="module">
+    import { createClient } from "./client.js";
+    const api = createClient();
+    let requests = [];
+    let blocklist = [];
+    let activeTabId = "";
+    let showAllTabs = false;
+    let activeType = "";
+    const tbody = document.getElementById("req-tbody");
+    const countEl = document.getElementById("req-count");
+    const siteBadge = document.getElementById("site-badge");
+    const scopeBtn = document.getElementById("scope-btn");
+    const searchEl = document.getElementById("req-search");
+    const chipsEl = document.getElementById("blocklist-chips");
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+    function formatURL(raw, dom) {
+      try {
+        const u = new URL(raw);
+        const path = (u.pathname || "/") + (u.search || "");
+        return `<span class="url-dom">${esc(u.hostname || dom)}</span><span class="url-path">${esc(path)}</span>`;
+      } catch {
+        return `<span class="url-dom">${esc(dom || "")}</span> <span class="url-path">${esc(raw || "")}</span>`;
+      }
+    }
+
+    function updateScope(tabs) {
+      const active = (tabs || []).find((t) => t.active);
+      if (active) {
+        activeTabId = active.id;
+        try {
+          siteBadge.textContent = showAllTabs ? "All Tabs" : (new URL(active.url).hostname || active.title || "Current Tab");
+        } catch {
+          siteBadge.textContent = showAllTabs ? "All Tabs" : (active.title || "Current Tab");
+        }
+      }
+      render();
+    }
+
+    function render() {
+      const q = searchEl.value.trim().toLowerCase();
+      const rows = requests.filter((r) => {
+        if (!showAllTabs && activeTabId && r.tabId && r.tabId !== activeTabId) return false;
+        if (activeType === "blocked" && !r.blocked) return false;
+        if (activeType && activeType !== "blocked" && r.type !== activeType) return false;
+        if (q && !(r.url || "").toLowerCase().includes(q) && !(r.domain || "").toLowerCase().includes(q)) return false;
+        return true;
+      });
+      countEl.textContent = String(rows.length);
+      tbody.innerHTML = rows.length ? rows.slice(0, 200).map((r) => {
+        const stCls = r.blocked ? "err" : (r.status >= 400 ? "warn" : "");
+        return `
+        <tr title="${esc(r.url)}">
+          <td><span class="st ${stCls}">${r.blocked ? "BLOCKED" : (r.status || "...")}</span></td>
+          <td class="mono" style="color:var(--br-muted)">${esc(r.method || "GET")}</td>
+          <td class="mono" style="color:var(--br-muted)">${esc(r.type || "other")}</td>
+          <td class="url-cell mono">${formatURL(r.url, r.domain)}</td>
+          <td style="text-align:right"><button class="m-act" style="height:24px;padding:0 8px;font-size:11.5px" data-block-domain="${esc(r.domain)}" type="button">Block</button></td>
+        </tr>`;
+      }).join("") : '<tr><td colspan="5" style="color:var(--br-muted);padding:24px 14px;text-align:center">No matching outgoing requests.</td></tr>';
+    }
+
+    function renderBlocks() {
+      chipsEl.innerHTML = blocklist.length ? blocklist.map((b) => `
+        <span class="pill" style="background:rgba(244,63,94,0.16);color:#fb7185;border-color:rgba(244,63,94,0.28)">${esc(b.domain)} <button type="button" data-unblock="${esc(b.id)}" style="background:none;border:0;color:inherit;cursor:pointer;padding:0 2px">×</button></span>
+      `).join("") : '<span style="font-size:11.5px;color:var(--br-muted)">No blocked domains</span>';
+    }
+
+    let isVisible = true;
+    let rafPending = false;
+    const scheduleRender = () => {
+      if (!isVisible || rafPending) return;
+      rafPending = true;
+      requestAnimationFrame(() => {
+        rafPending = false;
+        render();
+      });
+    };
+    window.__setInspectorVisible = (vis) => {
+      isVisible = !!vis;
+      if (isVisible) {
+        Promise.all([
+          api.getRequests().catch(() => []),
+          api.getBlocklist().catch(() => []),
+          fetch("/api/tabs").then((r) => r.json()).catch(() => []),
+        ]).then(([r, b, t]) => {
+          requests = r; blocklist = b; renderBlocks(); updateScope(t);
+        });
+      }
+    };
+
+    if ("EventSource" in window) {
+      const es = new EventSource("/api/stream");
+      es.addEventListener("request", (e) => {
+        try {
+          const item = JSON.parse(e.data);
+          const idx = requests.findIndex((x) => x.id === item.id);
+          if (idx >= 0) requests[idx] = item; else requests.unshift(item);
+          if (requests.length > 500) requests.length = 500;
+          scheduleRender();
+        } catch {}
+      });
+      es.addEventListener("tabs", (e) => {
+        if (!isVisible) return;
+        try { updateScope(JSON.parse(e.data)); } catch {}
+      });
+    }
+
+    document.getElementById("type-chips").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-type]");
+      if (!b) return;
+      activeType = b.dataset.type;
+      document.querySelectorAll("#type-chips [data-type]").forEach((x) => { x.dataset.active = String(x === b); });
+      render();
+    });
+
+    scopeBtn.addEventListener("click", () => {
+      showAllTabs = !showAllTabs;
+      scopeBtn.textContent = showAllTabs ? "Current Tab" : "All Tabs";
+      fetch("/api/tabs").then((r) => r.json()).then(updateScope).catch(render);
+    });
+    document.getElementById("close-btn").addEventListener("click", () => fetch("/api/action?cmd=close_inspector", { method: "POST" }).catch(() => {}));
+    window.addEventListener("keydown", (e) => { if (e.key === "Escape") fetch("/api/action?cmd=close_inspector", { method: "POST" }).catch(() => {}); });
+    document.getElementById("clear-btn").addEventListener("click", async () => {
+      await fetch("/api/requests/clear", { method: "POST" }).catch(() => {});
+      requests = []; render();
+    });
+    document.getElementById("export-btn").addEventListener("click", () => {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(requests, null, 2)], { type: "application/json" }));
+      a.download = "oniya-outgoing-requests.json";
+      a.click();
+    });
+    document.getElementById("block-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const dom = document.getElementById("block-input").value.trim();
+      if (dom) await api.createBlocklist({ domain: dom });
+      document.getElementById("block-input").value = "";
+      blocklist = await api.getBlocklist().catch(() => []);
+      renderBlocks();
+    });
+    tbody.addEventListener("click", async (e) => {
+      const btn = e.target.closest("[data-block-domain]");
+      if (btn) {
+        await api.createBlocklist({ domain: btn.dataset.blockDomain });
+        blocklist = await api.getBlocklist().catch(() => []);
+        renderBlocks();
+      }
+    });
+    chipsEl.addEventListener("click", async (e) => {
+      const btn = e.target.closest("[data-unblock]");
+      if (btn) {
+        await api.deleteBlocklistById(btn.dataset.unblock);
+        blocklist = await api.getBlocklist().catch(() => []);
+        renderBlocks();
+      }
+    });
+    searchEl.addEventListener("input", render);
+
+    // Drag the modal smoothly by its header
+    const head = document.querySelector(".m-head");
+    let drag = null, pend = { x: 0, y: 0 }, inflight = false;
+    const flush = () => {
+      if (inflight || (!pend.x && !pend.y)) return;
+      const { x, y } = pend; pend = { x: 0, y: 0 }; inflight = true;
+      fetch("/api/modal/move?dx=" + x + "&dy=" + y, { method: "POST" }).catch(() => {}).finally(() => { inflight = false; flush(); });
+    };
+    head.addEventListener("pointerdown", (e) => { if (e.target.closest("button")) return; drag = { x: e.screenX, y: e.screenY }; head.setPointerCapture(e.pointerId); });
+    head.addEventListener("pointermove", (e) => { if (!drag) return; pend.x += e.screenX - drag.x; pend.y += e.screenY - drag.y; drag = { x: e.screenX, y: e.screenY }; flush(); });
+    head.addEventListener("pointerup", () => { drag = null; });
+
+    Promise.all([
+      api.getRequests().catch(() => []),
+      api.getBlocklist().catch(() => []),
+      fetch("/api/tabs").then((r) => r.json()).catch(() => []),
+    ]).then(([r, b, t]) => {
+      requests = r; blocklist = b; renderBlocks(); updateScope(t);
+    });
+  </script>
+</body>
+</html>

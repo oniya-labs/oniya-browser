@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en" data-on-theme="dark">
+<head>
+  
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./assets/oniya.css" />
+  <link rel="stylesheet" href="./assets/oniya-icons-line.css" />
+  <style>
+    :root {
+      --br-strip: #111318;
+      --br-bar: #181b22;
+      --br-omni: #232730;
+      --br-omni-hover: #292e39;
+      --br-border: rgba(255, 255, 255, 0.08);
+      --br-border-strong: rgba(255, 255, 255, 0.14);
+      --br-fg: #f1f5f9;
+      --br-muted: #94a3b8;
+      --br-accent: #3b82f6;
+      --br-hover: rgba(255, 255, 255, 0.07);
+    }
+    html[data-accent="none"] { --br-accent: #94a3b8; }
+    html[data-accent="zinc"] { --br-accent: #a1a1aa; }
+    html[data-accent="emerald"] { --br-accent: #10b981; }
+    html[data-accent="violet"] { --br-accent: #8b5cf6; }
+    html[data-accent="rose"] { --br-accent: #f43f5e; }
+    html[data-accent="amber"] { --br-accent: #f59e0b; }
+    html[data-accent]:not([data-accent="none"]) body { --br-strip: color-mix(in oklch, #111318 93%, var(--br-accent) 7%); --br-bar: color-mix(in oklch, #181b22 95%, var(--br-accent) 5%); }
+    html[data-on-theme="light"][data-accent]:not([data-accent="none"]) body { --br-strip: color-mix(in oklch, #eef0f3 92%, var(--br-accent) 8%); --br-bar: color-mix(in oklch, #ffffff 97%, var(--br-accent) 3%); }
+    html[data-on-theme="light"] {
+      --br-strip: #eef0f3;
+      --br-bar: #ffffff;
+      --br-omni: #f1f3f5;
+      --br-omni-hover: #e9ecef;
+      --br-border: rgba(15, 23, 42, 0.09);
+      --br-border-strong: rgba(15, 23, 42, 0.16);
+      --br-fg: #0f172a;
+      --br-muted: #64748b;
+      --br-accent: #2563eb;
+      --br-hover: rgba(15, 23, 42, 0.06);
+    }
+    html, body { margin: 0; padding: 0; font-family: "DM Sans", var(--on-font, system-ui, sans-serif); background: var(--br-bar); color: var(--br-fg); overflow: hidden; }
+    .br-icon-btn { -webkit-app-region: no-drag; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--br-muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; transition: background 120ms ease, color 120ms ease; }
+    .br-icon-btn:hover { background: var(--br-hover); color: var(--br-fg); }
+    .br-icon-btn.close:hover { background: #e11d48; color: #fff; }
+  </style>
+  <script>try{var t=localStorage.getItem("on-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-on-theme",t);}catch(e){}</script>
+
+  <title>Oniya Browser</title>
+  <style>
+    body { height: 100vh; display: flex; flex-direction: column; user-select: none; }
+    .tab-row { flex: 0 0 36px; display: flex; align-items: flex-end; padding: 4px 8px 0 10px; gap: 4px; background: var(--br-strip); box-sizing: border-box; }
+    .tabs-scroll { display: flex; align-items: flex-end; gap: 2px; max-width: calc(100% - 148px); overflow-x: auto; scrollbar-width: none; -webkit-app-region: no-drag; }
+    .tabs-scroll::-webkit-scrollbar { display: none; }
+    .tab-chip { -webkit-app-region: no-drag; height: 30px; max-width: 210px; min-width: 118px; display: inline-flex; align-items: center; gap: 7px; padding: 0 8px 0 11px; border-radius: 8px 8px 0 0; font: inherit; font-size: 12px; color: var(--br-muted); background: transparent; border: 1px solid transparent; border-bottom: 0; cursor: pointer; flex-shrink: 0; transition: background 120ms ease, color 120ms ease; }
+    .tab-chip:hover { background: var(--br-hover); color: var(--br-fg); }
+    .tab-chip[aria-selected="true"] { background: var(--br-bar); color: var(--br-fg); border-color: var(--br-border); box-shadow: inset 0 2px 0 var(--br-accent); font-weight: 500; position: relative; }
+    .tab-chip[aria-selected="true"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--br-bar); }
+    html[data-accent="none"] .tab-chip[aria-selected="true"],
+    html[data-accent="none"] body.vertical .tab-chip[aria-selected="true"],
+    html[data-accent="none"] body.raycast .tab-chip[aria-selected="true"] {
+      box-shadow: none !important;
+      border-color: var(--br-border) !important;
+    }
+    html[data-accent="none"] .tab-chip[aria-selected="true"]::after { display: block; }
+    html[data-accent="none"] body.raycast .tab-chip[aria-selected="true"]::after,
+    html[data-accent="none"] body.vertical .tab-chip[aria-selected="true"]::after { display: none; }
+    html[data-accent="none"] .omnibox:focus-within {
+      border-color: var(--br-border-strong) !important;
+      box-shadow: none !important;
+    }
+    .tab-label { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+    .tab-x { -webkit-app-region: no-drag; width: 17px; height: 17px; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; opacity: 0; flex-shrink: 0; transition: opacity 120ms ease, background 120ms ease; }
+    .tab-chip:hover .tab-x { opacity: 0.7; }
+    .tab-x:hover { opacity: 1 !important; background: var(--br-hover); }
+    .tab-fav { width: 13px; height: 13px; border-radius: 3px; flex-shrink: 0; object-fit: contain; }
+    .tab-fav-fb { width: 13px; height: 13px; display: inline-flex; align-items: center; justify-content: center; color: var(--br-muted); flex-shrink: 0; }
+    .omni-display { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; cursor: text; }
+    .omni-host { color: var(--br-fg); font-weight: 500; }
+    .omni-path { color: var(--br-muted); font-weight: 400; }
+    .omnibox:focus-within .omni-display { display: none; }
+    .omnibox:not(:focus-within) .omnibox-input { position: absolute; opacity: 0; pointer-events: none; width: 0; }
+    .drag-spacer { flex: 1; height: 100%; min-width: 24px; -webkit-app-region: drag; }
+    .win-controls { -webkit-app-region: no-drag; display: flex; align-items: center; gap: 2px; padding-bottom: 3px; flex-shrink: 0; }
+    .nav-row { flex: 1 1 auto; min-height: 0; display: flex; align-items: center; gap: 6px; padding: 0 10px; background: var(--br-bar); border-top: 1px solid var(--br-border); border-bottom: 1px solid var(--br-border); -webkit-app-region: no-drag; box-sizing: border-box; }
+    /* Single-bar Zen-inspired compact layout */
+    body.raycast { flex-direction: row; align-items: center; height: 100vh; padding: 0 10px; gap: 6px; background: #14161b; border-bottom: 1px solid rgba(255,255,255,0.08); box-sizing: border-box; }
+    html[data-on-theme="light"] body.raycast { background: #eff1f4; border-bottom-color: rgba(15,23,42,0.09); }
+    body.raycast .tab-row, body.raycast .nav-row { display: contents; }
+    body.raycast .nav-row > button, body.raycast .omnibox, body.raycast .tabs-scroll, body.raycast #btn-new-tab, body.raycast .drag-spacer, body.raycast .win-controls { -webkit-app-region: no-drag; }
+    body.raycast #btn-back, body.raycast #btn-fwd, body.raycast #btn-reload { background: transparent; border: 0; border-radius: 6px; width: 26px; height: 26px; }
+    body.raycast #btn-back { order: 1; }
+    body.raycast #btn-fwd { order: 2; }
+    body.raycast #btn-reload { order: 3; }
+    body.raycast .omnibox { order: 4; flex: 1.5; min-width: 180px; height: 26px; padding: 0 10px; border-radius: 7px; background: #21252e; border: 1px solid rgba(255,255,255,0.08); box-shadow: none; }
+    html[data-on-theme="light"] body.raycast .omnibox { background: #ffffff; border-color: rgba(15,23,42,0.08); box-shadow: 0 1px 2px rgba(15,23,42,0.04); }
+    body.raycast .omnibox:hover { background: #262b35; }
+    html[data-on-theme="light"] body.raycast .omnibox:hover { background: #ffffff; border-color: rgba(15,23,42,0.14); }
+    body.raycast .omnibox:focus-within { border-color: var(--br-accent); box-shadow: 0 0 0 2px color-mix(in oklch, var(--br-accent) 22%, transparent); }
+    body.raycast .omnibox-input { font-size: 13px; font-weight: 400; }
+    body.raycast .tabs-scroll { order: 5; max-width: 44%; align-items: center; gap: 3px; }
+    body.raycast .tab-chip { height: 26px; min-width: 56px; max-width: 150px; flex: 0 1 140px; border-radius: 6px; border: 1px solid transparent; padding: 0 6px 0 8px; font-size: 12px; }
+    body.raycast .tab-chip[aria-selected="true"] { background: #21252e; border-color: rgba(255,255,255,0.09); }
+    html[data-on-theme="light"] body.raycast .tab-chip[aria-selected="true"] { background: #ffffff; border-color: rgba(15,23,42,0.09); box-shadow: 0 1px 2px rgba(15,23,42,0.04); }
+    body.raycast .tab-chip[aria-selected="true"]::after { display: none; }
+    body.raycast #btn-new-tab { order: 6; margin: 0; width: 26px; height: 26px; }
+    body.raycast .drag-spacer { order: 7; -webkit-app-region: drag; min-width: 16px; max-width: 32px; flex: 0 1 24px; }
+    body.raycast #menu-btn { order: 8; width: 26px; height: 26px; }
+    body.raycast .win-controls { order: 9; padding: 0; border-left: 1px solid var(--br-border); padding-left: 5px; margin-left: 2px; gap: 1px; }
+    body.raycast .win-controls .br-icon-btn { width: 26px; height: 26px; }
+    body.hide-pill .omnibox-pill { display: none; }
+    /* Vertical Sidebar Tabs (Arc / Zen style) — proper horizontal button row! */
+    body.vertical { flex-direction: column; height: 100vh; padding: 8px 10px 10px; gap: 8px; background: var(--br-strip); border-right: 1px solid var(--br-border); box-sizing: border-box; }
+    body.vertical .tab-row, body.vertical .nav-row { display: flex; flex-wrap: nowrap; padding: 0; border: 0; background: transparent; height: auto; flex: none; }
+    body.vertical .tab-row { order: 1; align-items: center; justify-content: flex-end; height: 28px; }
+    body.vertical .tab-row .tabs-scroll { display: none; }
+    body.vertical .tab-row #btn-new-tab { display: none; }
+    body.vertical .tab-row .drag-spacer { flex: 1; height: 100%; }
+    body.vertical .win-controls { padding: 0; }
+    body.vertical .nav-row { order: 2; flex-wrap: wrap; gap: 6px; width: 100%; }
+    body.vertical .omnibox { order: 1; flex: 1 0 100%; width: 100%; height: 32px; box-sizing: border-box; }
+    body.vertical #btn-back { order: 2; }
+    body.vertical #btn-fwd { order: 3; }
+    body.vertical #btn-reload { order: 4; }
+    body.vertical #v-spacer { order: 5; display: block !important; flex: 1; }
+    body.vertical #v-new-tab { order: 6; display: inline-flex !important; }
+    body.vertical #menu-btn { order: 7; }
+    body.vertical #v-tabs-host { order: 3; display: flex !important; flex: 1; flex-direction: column; gap: 3px; overflow-y: auto; overflow-x: hidden; padding-top: 8px; border-top: 1px solid var(--br-border); }
+    body.vertical .tab-chip { max-width: 100%; width: 100%; height: 32px; border-radius: 7px; border: 1px solid transparent; padding: 0 8px 0 10px; box-sizing: border-box; }
+    body.vertical .tab-chip[aria-selected="true"] { background: var(--br-omni); border-color: var(--br-border-strong); box-shadow: inset 3px 0 0 var(--br-accent); }
+    body.vertical #v-collapse { display: inline-flex !important; }
+    body.vertical .tab-chip[aria-selected="true"]::after { display: none; }
+    /* Collapsed Vertical Rail (54px favicon-only) */
+    body.vertical.v-collapsed { padding: 8px 6px 10px; align-items: center; }
+    body.vertical.v-collapsed .tab-row { justify-content: center; }
+    body.vertical.v-collapsed .win-controls, body.vertical.v-collapsed .drag-spacer, body.vertical.v-collapsed .omnibox, body.vertical.v-collapsed #btn-back, body.vertical.v-collapsed #btn-fwd, body.vertical.v-collapsed #btn-reload, body.vertical.v-collapsed #v-spacer { display: none !important; }
+    body.vertical.v-collapsed .nav-row { flex-direction: column; align-items: center; gap: 4px; width: 100%; }
+    body.vertical.v-collapsed .tab-chip { padding: 0; justify-content: center; min-width: 0; width: 34px; height: 34px; margin: 0 auto; }
+    body.vertical.v-collapsed .tab-label, body.vertical.v-collapsed .tab-x { display: none !important; }
+    .omnibox { -webkit-app-region: no-drag; flex: 1; min-width: 0; height: 30px; display: flex; align-items: center; gap: 8px; padding: 0 11px; border-radius: 7px; background: var(--br-omni); border: 1px solid var(--br-border); transition: background 120ms ease, border-color 120ms ease, box-shadow 120ms ease; }
+    .omnibox:hover { background: var(--br-omni-hover); }
+    .omnibox:focus-within { border-color: var(--br-accent); box-shadow: 0 0 0 2px color-mix(in oklch, var(--br-accent) 28%, transparent); background: var(--br-strip); }
+    .omnibox-input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--br-fg); font: inherit; font-size: 13px; }
+    .omnibox-input::placeholder { color: var(--br-muted); }
+    .omnibox-pill { font-size: 10.5px; font-weight: 500; color: var(--br-accent); padding: 1px 6px; border-radius: 4px; background: color-mix(in oklch, var(--br-accent) 16%, transparent); flex-shrink: 0; letter-spacing: 0.01em; }
+    html[data-on-theme="light"] .omnibox-pill { color: #059669; }
+  </style>
+</head>
+<body>
+  <div class="tab-row">
+    <button id="v-collapse" class="br-icon-btn" style="display:none;width:28px;height:26px" type="button" title="Collapse / Expand Sidebar" aria-label="Toggle Sidebar"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg></button>
+    <div id="tabs-list" class="tabs-scroll" role="tablist"></div>
+    <button id="btn-new-tab" class="br-icon-btn" style="width:26px;height:26px;margin-bottom:2px" type="button" title="New Tab" aria-label="New Tab"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg></button>
+    <div class="drag-spacer" title="Drag window"></div>
+    <div class="win-controls">
+      <button id="win-min" class="br-icon-btn" style="width:30px;height:26px" type="button" title="Minimize" aria-label="Minimize"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+      <button id="win-max" class="br-icon-btn" style="width:30px;height:26px" type="button" title="Maximize" aria-label="Maximize"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><rect width="16" height="16" x="4" y="4" rx="2"/></svg></button>
+      <button id="win-close" class="br-icon-btn close" style="width:30px;height:26px" type="button" title="Close" aria-label="Close"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+    </div>
+  </div>
+  <form id="nav-form" class="nav-row">
+    <button id="btn-back" class="br-icon-btn" type="button" title="Back" aria-label="Back"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg></button>
+    <button id="btn-fwd" class="br-icon-btn" type="button" title="Forward" aria-label="Forward"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></button>
+    <button id="btn-reload" class="br-icon-btn" type="button" title="Reload" aria-label="Reload"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg></button>
+    <div class="omnibox" id="omnibox">
+      <span style="color:var(--br-muted);display:inline-flex;flex-shrink:0"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
+      <span id="omni-display" class="omni-display"><span class="omni-host">duckduckgo.com</span></span>
+      <input id="url-input" class="omnibox-input" type="text" placeholder="Search or enter website (e.g. google.com)" value="https://duckduckgo.com" autocomplete="off" />
+      <span class="omnibox-pill" title="Zero history, no persisted cookies, localStorage wiped on exit">Ephemeral</span>
+    </div>
+    <span id="v-spacer" style="display:none"></span>
+    <button id="v-new-tab" class="br-icon-btn" style="display:none" type="button" title="New Tab" aria-label="New Tab"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg></button>
+    <button id="menu-btn" class="br-icon-btn" type="button" title="Menu" aria-label="Menu"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.75"/><circle cx="12" cy="12" r="1.75"/><circle cx="12" cy="19" r="1.75"/></svg></button>
+  </form>
+  <div id="v-tabs-host" style="display:none" role="tablist"></div>
+
+  <script src="./assets/oniya.js" defer></script>
+  <script src="./assets/oniya-select.js" defer></script>
+  <script type="module">
+    const urlInput = document.getElementById("url-input");
+    const omniDisplay = document.getElementById("omni-display");
+    const omniboxEl = document.getElementById("omnibox");
+    const tabsEl = document.getElementById("tabs-list");
+    let currentPrefs = { searchEngine: "duckduckgo", newTabUrl: "https://duckduckgo.com" };
+    window.__applyPrefs = (p) => {
+      if (!p) return;
+      currentPrefs = p;
+      const isVert = p.layout === "vertical" || p.position === "left" || p.position === "right";
+      const isSingle = p.layout === "single" && !isVert;
+      document.documentElement.setAttribute("data-on-theme", p.dark === false ? "light" : "dark");
+      document.documentElement.setAttribute("data-accent", p.accent || "none");
+      document.body.classList.toggle("raycast", isSingle);
+      document.body.classList.toggle("vertical", isVert);
+      document.body.classList.toggle("hide-pill", !p.showPill);
+    };
+    fetch("/api/prefs").then((r) => r.json()).then((p) => { window.__applyPrefs(p); }).catch(() => {});
+    const searchURL = (q) => {
+      const e = encodeURIComponent(q);
+      if (currentPrefs.searchEngine === "brave") return "https://search.brave.com/search?q=" + e;
+      if (currentPrefs.searchEngine === "google") return "https://www.google.com/search?q=" + e;
+      return "https://duckduckgo.com/?q=" + e;
+    };
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+    function updateOmniDisplay(raw) {
+      try {
+        const u = new URL(raw);
+        const p = (u.pathname === "/" ? "" : u.pathname) + (u.search || "");
+        omniDisplay.innerHTML = `<span class="omni-host">${esc(u.hostname)}</span><span class="omni-path">${esc(p)}</span>`;
+      } catch {
+        omniDisplay.innerHTML = `<span class="omni-host">${esc(raw || "")}</span>`;
+      }
+    }
+    omniboxEl.addEventListener("click", () => { urlInput.focus(); urlInput.select(); });
+    urlInput.addEventListener("blur", () => updateOmniDisplay(urlInput.value));
+    updateOmniDisplay(urlInput.value);
+
+    const reportDPI = () => fetch("/api/dpi?scale=" + (window.devicePixelRatio || 1), { method: "POST" }).catch(() => {});
+    reportDPI();
+    window.addEventListener("resize", reportDPI);
+    document.addEventListener("pointerdown", (e) => { if (!e.target.closest("#menu-btn")) fetch("/api/action?cmd=close_menu", { method: "POST" }).catch(() => {}); });
+
+    function renderTabs(tabs) {
+      if (!Array.isArray(tabs) || !tabs.length) return;
+      const html = tabs.map((t) => {
+        let fav = `<span class="tab-fav-fb"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span>`;
+        try {
+          const u = new URL(t.url);
+          if (u.protocol.startsWith("http")) {
+            fav = `<img class="tab-fav" src="${esc(u.origin)}/favicon.ico" alt="" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='inline-flex'" /><span class="tab-fav-fb" style="display:none"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span>`;
+          }
+        } catch {}
+        return `
+        <button class="tab-chip" data-tab-id="${esc(t.id)}" role="tab" aria-selected="${t.active ? "true" : "false"}" type="button">
+          ${fav}
+          <span class="tab-label" title="${esc(t.title)}">${esc(t.title || "New Tab")}</span>
+          ${tabs.length > 1 ? `<span class="tab-x" data-close-tab="${esc(t.id)}" role="button" aria-label="Close tab"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></span>` : ""}
+        </button>`;
+      }).join("");
+      tabsEl.innerHTML = html;
+      const vHost = document.getElementById("v-tabs-host");
+      if (vHost) vHost.innerHTML = html;
+      const active = tabs.find((t) => t.active);
+      if (active && document.activeElement !== urlInput && active.url) {
+        urlInput.value = active.url;
+        updateOmniDisplay(active.url);
+      }
+    }
+
+    const onTabClick = (e) => {
+      const closeBtn = e.target.closest("[data-close-tab]");
+      if (closeBtn) {
+        e.stopPropagation();
+        fetch("/api/tabs/close", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: closeBtn.dataset.closeTab }) }).catch(() => {});
+        return;
+      }
+      const tab = e.target.closest("[data-tab-id]");
+      if (tab) {
+        fetch("/api/tabs/switch", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: tab.dataset.tabId }) }).catch(() => {});
+      }
+    };
+    tabsEl.addEventListener("click", onTabClick);
+    document.getElementById("v-tabs-host").addEventListener("click", onTabClick);
+    document.getElementById("v-new-tab").addEventListener("click", () => {
+      fetch("/api/tabs/new", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url: currentPrefs.newTabUrl || "about:blank" }) }).catch(() => {});
+    });
+
+    document.getElementById("v-collapse").addEventListener("click", () => fetch("/api/action?cmd=toggle_collapse", { method: "POST" }).catch(() => {}));
+    document.getElementById("btn-new-tab").addEventListener("click", () => {
+      fetch("/api/tabs/new", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url: currentPrefs.newTabUrl || "about:blank" }) }).catch(() => {});
+    });
+
+    document.getElementById("nav-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      let raw = urlInput.value.trim();
+      if (!raw) return;
+      if (!/^https?:\/\//i.test(raw)) {
+        raw = !raw.includes(" ") && raw.includes(".") ? "https://" + raw : searchURL(raw);
+      }
+      urlInput.value = raw;
+      urlInput.blur();
+      await fetch("/api/navigate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url: raw }) }).catch(() => {});
+    });
+
+    document.getElementById("btn-back").addEventListener("click", () => fetch("/api/action?cmd=back", { method: "POST" }).catch(() => {}));
+    document.getElementById("btn-fwd").addEventListener("click", () => fetch("/api/action?cmd=forward", { method: "POST" }).catch(() => {}));
+    document.getElementById("btn-reload").addEventListener("click", () => fetch("/api/action?cmd=reload", { method: "POST" }).catch(() => {}));
+    document.getElementById("menu-btn").addEventListener("click", (e) => {
+      const r = e.currentTarget.getBoundingClientRect();
+      fetch(`/api/menu/toggle?x=${r.left}&y=${r.top}&w=${r.width}&h=${r.height}`, { method: "POST" }).catch(() => {});
+    });
+    document.getElementById("win-min").addEventListener("click", () => fetch("/api/action?cmd=win_min", { method: "POST" }).catch(() => {}));
+    document.getElementById("win-max").addEventListener("click", () => fetch("/api/action?cmd=win_max", { method: "POST" }).catch(() => {}));
+    document.getElementById("win-close").addEventListener("click", () => fetch("/api/action?cmd=win_close", { method: "POST" }).catch(() => {}));
+
+    if ("EventSource" in window) {
+      const es = new EventSource("/api/stream");
+      es.addEventListener("tabs", (e) => { try { renderTabs(JSON.parse(e.data)); } catch {} });
+    }
+    fetch("/api/tabs").then((r) => r.json()).then(renderTabs).catch(() => {});
+  </script>
+</body>
+</html>

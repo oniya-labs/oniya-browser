@@ -1,0 +1,87 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Oniya API",
+    "version": "0.5.3"
+  },
+  "paths": {
+    "/api/health": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        },
+        "summary": "Browser session health & privacy flags"
+      }
+    },
+    "/api/requests": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        },
+        "summary": "List intercepted outgoing requests (supports ?type=script&domain=example.com)"
+      }
+    },
+    "/api/requests/clear": {
+      "post": {
+        "responses": {
+          "201": {
+            "description": "Success"
+          }
+        },
+        "summary": "Clear current request log"
+      }
+    },
+    "/api/blocklist": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        },
+        "summary": "List blocked domains"
+      },
+      "post": {
+        "responses": {
+          "201": {
+            "description": "Success"
+          }
+        },
+        "summary": "Add a domain to the live blocker"
+      }
+    },
+    "/api/blocklist/{id}": {
+      "delete": {
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        },
+        "summary": "Remove a domain from the blocklist",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/navigate": {
+      "post": {
+        "responses": {
+          "201": {
+            "description": "Success"
+          }
+        },
+        "summary": "Navigate active CEF browser viewport to URL"
+      }
+    }
+  }
+}

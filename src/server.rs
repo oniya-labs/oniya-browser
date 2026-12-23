@@ -1,0 +1,601 @@
+use rust_embed::RustEmbed;
+use serde::{Deserialize, Serialize};
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::{TcpListener, TcpStream};
+use std::path::PathBuf;
+use std::sync::{mpsc, Arc, Mutex};
+use std::thread;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+#[derive(RustEmbed)]
+#[folder = "ui/"]
+struct UiAssets;
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OutgoingRequest {
+    pub id: String,
+    pub tab_id: String,
+    pub page_host: String,
+    pub method: String,
+    #[serde(rename = "type")]
+    pub res_type: String,
+    pub url: String,
+    pub domain: String,
+    pub status: i32,
+    pub blocked: bool,
+    pub ts: i64,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct BlockEntry {
+    pub id: String,
+    pub domain: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct TabInfo {
+    pub id: String,
+    pub title: String,
+    pub url: String,
+    pub active: bool,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UiPrefs {
+    #[serde(default = "default_layout")]
+    pub layout: String,
+    #[serde(default = "default_position")]
+    pub position: String,
+    #[serde(default = "default_true")]
+    pub dark: bool,
+    #[serde(default = "default_accent")]
+    pub accent: String,
+    #[serde(default = "default_search")]
+    pub search_engine: String,
+    #[serde(default = "default_newtab")]
+    pub new_tab_url: String,
+    #[serde(default)]
+    pub show_pill: bool,
+    #[serde(default = "default_true")]
+    pub webgpu: bool,
+}
+
+fn default_layout() -> String {
+    "single".into()
+}
+fn default_position() -> String {
+    "top".into()
+}
+fn default_accent() -> String {
+    "none".into()
+}
+fn default_search() -> String {
+    "duckduckgo".into()
+}
+fn default_newtab() -> String {
+    "https://duckduckgo.com".into()
+}
+fn default_true() -> bool {
+    true
+}
+
+impl Default for UiPrefs {
+    fn default() -> Self {
+        Self {
+            layout: default_layout(),
+            position: default_position(),
+            dark: true,
+            accent: default_accent(),
+            search_engine: default_search(),
+            new_tab_url: default_newtab(),
+            show_pill: false,
+            webgpu: true,
+        }
+    }
+}
+
+pub fn prefs_path() -> PathBuf {
+    if let Ok(appdata) = std::env::var("APPDATA") {
+        return PathBuf::from(appdata)
+            .join("oniya-browser")
+            .join("prefs.json");
+    }
+    PathBuf::from("prefs.json")
+}
+
+pub fn load_prefs() -> UiPrefs {
+    let mut p = UiPrefs::default();
+    if let Ok(data) = std::fs::read_to_string(prefs_path()) {
+        if let Ok(parsed) = serde_json::from_str::<UiPrefs>(&data) {
+            p = parsed;
+        }
+    }
+    if p.layout.is_empty() {
+        p.layout = "single".into();
+    }
+    if p.position.is_empty() {
+        p.position = "top".into();
+    }
+    if p.accent.is_empty() {
+        p.accent = "none".into();
+    }
+    if p.search_engine.is_empty() {
+        p.search_engine = "duckduckgo".into();
+    }
+    if p.new_tab_url.is_empty() || p.new_tab_url == "about:blank" {
+        p.new_tab_url = "https://duckduckgo.com".into();
+    }
+    p
+}
+
+pub fn save_prefs(p: &UiPrefs) {
+    let fp = prefs_path();
+    if let Some(parent) = fp.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    if let Ok(json) = serde_json::to_string_pretty(p) {
+        let _ = std::fs::write(fp, json);
+    }
+}
+
+#[derive(Debug)]
+pub enum BrowserCmd {
+    Navigate(String),
+    Action(String),
+    MenuAt { x: f64, y: f64, w: f64, h: f64 },
+    NewTab(String),
+    SwitchTab(String),
+    CloseTab(String),
+    Dpi(f64),
+    ModalMove { dx: f64, dy: f64 },
+    PrefsUpdated(UiPrefs),
+}
+
+pub struct AppState {
+    pub requests: Mutex<Vec<OutgoingRequest>>,
+    pub blocklist: Mutex<Vec<BlockEntry>>,
+    pub tabs: Mutex<Vec<TabInfo>>,
+    pub prefs: Mutex<UiPrefs>,
+    clients: Mutex<Vec<mpsc::Sender<String>>>,
+    cmd_tx: mpsc::Sender<BrowserCmd>,
+}
+
+impl AppState {
+    pub fn new(prefs: UiPrefs, cmd_tx: mpsc::Sender<BrowserCmd>) -> Arc<Self> {
+        Arc::new(Self {
+            requests: Mutex::new(Vec::new()),
+            blocklist: Mutex::new(Vec::new()),
+            tabs: Mutex::new(Vec::new()),
+            prefs: Mutex::new(prefs),
+            clients: Mutex::new(Vec::new()),
+            cmd_tx,
+        })
+    }
+
+    pub fn send_cmd(&self, cmd: BrowserCmd) {
+        let _ = self.cmd_tx.send(cmd);
+    }
+
+    fn broadcast(&self, event: &str, data: &str) {
+        let msg = format!("event: {event}\ndata: {data}\n\n");
+        let mut clients = self.clients.lock().unwrap();
+        clients.retain(|tx| tx.send(msg.clone()).is_ok());
+    }
+
+    pub fn set_tabs(&self, tabs: Vec<TabInfo>) {
+        let json = serde_json::to_string(&tabs).unwrap_or_else(|_| "[]".into());
+        *self.tabs.lock().unwrap() = tabs;
+        self.broadcast("tabs", &json);
+    }
+
+    pub fn is_blocked(&self, raw_url: &str) -> bool {
+        let host = extract_host(raw_url).to_ascii_lowercase();
+        if host.is_empty() {
+            return false;
+        }
+        let bl = self.blocklist.lock().unwrap();
+        bl.iter().any(|b| {
+            let d = b.domain.to_ascii_lowercase();
+            host == d || host.ends_with(&format!(".{d}"))
+        })
+    }
+
+    pub fn record_request(&self, req: OutgoingRequest) {
+        let json = serde_json::to_string(&req).unwrap_or_default();
+        {
+            let mut list = self.requests.lock().unwrap();
+            list.insert(0, req);
+            if list.len() > 500 {
+                list.truncate(500);
+            }
+        }
+        if !json.is_empty() {
+            self.broadcast("request", &json);
+        }
+    }
+
+    pub fn update_status(&self, raw_url: &str, status: i32) {
+        if status <= 0 {
+            return;
+        }
+        let updated = {
+            let mut list = self.requests.lock().unwrap();
+            let mut found = None;
+            for item in list.iter_mut() {
+                if item.url == raw_url && item.status == 0 {
+                    item.status = status;
+                    found = serde_json::to_string(item).ok();
+                    break;
+                }
+            }
+            found
+        };
+        if let Some(json) = updated {
+            self.broadcast("request", &json);
+        }
+    }
+}
+
+pub fn now_millis() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0)
+}
+
+pub fn now_nanos() -> u128 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0)
+}
+
+pub fn extract_host(raw_url: &str) -> String {
+    let rest = raw_url
+        .split_once("://")
+        .map(|(_, r)| r)
+        .unwrap_or(raw_url);
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
+    let host_port = authority.rsplit('@').next().unwrap_or(authority);
+    if host_port.starts_with('[') {
+        host_port
+            .split(']')
+            .next()
+            .unwrap_or(host_port)
+            .trim_start_matches('[')
+            .to_string()
+    } else {
+        host_port.split(':').next().unwrap_or("").to_string()
+    }
+}
+
+fn query_param(query: &str, key: &str) -> Option<String> {
+    for pair in query.split('&') {
+        if let Some((k, v)) = pair.split_once('=') {
+            if k == key {
+                return Some(url_decode(v));
+            }
+        }
+    }
+    None
+}
+
+fn url_decode(s: &str) -> String {
+    let bytes = s.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            if let Ok(hex) = std::str::from_utf8(&bytes[i + 1..i + 3]) {
+                if let Ok(val) = u8::from_str_radix(hex, 16) {
+                    out.push(val);
+                    i += 3;
+                    continue;
+                }
+            }
+        } else if bytes[i] == b'+' {
+            out.push(b' ');
+            i += 1;
+            continue;
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+pub fn start_server(state: Arc<AppState>) -> Result<String, String> {
+    let listener = TcpListener::bind("127.0.0.1:0").map_err(|e| e.to_string())?;
+    let port = listener.local_addr().map_err(|e| e.to_string())?.port();
+    let base_url = format!("http://127.0.0.1:{port}");
+
+    thread::spawn(move || {
+        for incoming in listener.incoming().flatten() {
+            let st = state.clone();
+            thread::spawn(move || {
+                let _ = handle_conn(incoming, st);
+            });
+        }
+    });
+
+    Ok(base_url)
+}
+
+fn handle_conn(mut stream: TcpStream, state: Arc<AppState>) -> std::io::Result<()> {
+    let mut reader = BufReader::new(stream.try_clone()?);
+    let mut request_line = String::new();
+    if reader.read_line(&mut request_line)? == 0 {
+        return Ok(());
+    }
+    let parts: Vec<&str> = request_line.trim().split_whitespace().collect();
+    if parts.len() < 2 {
+        return Ok(());
+    }
+    let method = parts[0].to_string();
+    let raw_target = parts[1].to_string();
+    let (path, query) = raw_target
+        .split_once('?')
+        .map(|(p, q)| (p.to_string(), q.to_string()))
+        .unwrap_or_else(|| (raw_target, String::new()));
+
+    let mut content_len = 0usize;
+    loop {
+        let mut line = String::new();
+        if reader.read_line(&mut line)? == 0 || line == "\r\n" || line == "\n" {
+            break;
+        }
+        if let Some((k, v)) = line.split_once(':') {
+            if k.trim().eq_ignore_ascii_case("content-length") {
+                content_len = v.trim().parse().unwrap_or(0);
+            }
+        }
+    }
+    let mut body = vec![0u8; content_len.min(1024 * 1024)];
+    if !body.is_empty() {
+        let _ = reader.read_exact(&mut body);
+    }
+
+    if path == "/api/stream" {
+        let header = "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-cache\r\nConnection: keep-alive\r\n\r\n";
+        stream.write_all(header.as_bytes())?;
+        stream.flush()?;
+        let (tx, rx) = mpsc::channel::<String>();
+        state.clients.lock().unwrap().push(tx);
+        for msg in rx {
+            if stream.write_all(msg.as_bytes()).is_err() || stream.flush().is_err() {
+                break;
+            }
+        }
+        return Ok(());
+    }
+
+    match (method.as_str(), path.as_str()) {
+        ("GET", "/api/health") => {
+            let webgpu = state.prefs.lock().unwrap().webgpu;
+            let body = serde_json::json!({
+                "ok": true,
+                "ephemeral": true,
+                "webgpu": webgpu,
+                "runtime": "rust-cef-arm64",
+                "version": "0.6.0"
+            })
+            .to_string();
+            write_json(&mut stream, 200, &body)
+        }
+        ("GET", "/api/requests") => {
+            let tab_filter = query_param(&query, "tabId").unwrap_or_default();
+            let list = state.requests.lock().unwrap();
+            let out: Vec<&OutgoingRequest> = list
+                .iter()
+                .filter(|r| tab_filter.is_empty() || r.tab_id == tab_filter)
+                .collect();
+            let body = serde_json::to_string(&out).unwrap_or_else(|_| "[]".into());
+            write_json(&mut stream, 200, &body)
+        }
+        ("POST", "/api/requests/clear") => {
+            state.requests.lock().unwrap().clear();
+            write_json(&mut stream, 200, r#"{"cleared":true}"#)
+        }
+        ("GET", "/api/blocklist") => {
+            let bl = state.blocklist.lock().unwrap();
+            let body = serde_json::to_string(&*bl).unwrap_or_else(|_| "[]".into());
+            write_json(&mut stream, 200, &body)
+        }
+        ("POST", "/api/blocklist") => {
+            #[derive(Deserialize)]
+            struct Req {
+                domain: String,
+            }
+            let req: Req = serde_json::from_slice(&body).unwrap_or(Req {
+                domain: String::new(),
+            });
+            let dom = req.domain.trim().to_ascii_lowercase();
+            if dom.is_empty() {
+                return write_json(&mut stream, 400, r#"{"error":"domain required"}"#);
+            }
+            let entry = BlockEntry {
+                id: format!("{}", now_nanos()),
+                domain: dom,
+            };
+            state.blocklist.lock().unwrap().push(entry.clone());
+            let json = serde_json::to_string(&entry).unwrap();
+            write_json(&mut stream, 201, &json)
+        }
+        ("DELETE", p) if p.starts_with("/api/blocklist/") => {
+            let id = &p["/api/blocklist/".len()..];
+            state.blocklist.lock().unwrap().retain(|b| b.id != id);
+            let json = serde_json::json!({ "deleted": id }).to_string();
+            write_json(&mut stream, 200, &json)
+        }
+        ("POST", "/api/navigate") => {
+            #[derive(Deserialize)]
+            struct Req {
+                url: String,
+            }
+            if let Ok(req) = serde_json::from_slice::<Req>(&body) {
+                if !req.url.is_empty() {
+                    state.send_cmd(BrowserCmd::Navigate(req.url.clone()));
+                }
+                let json = serde_json::json!({ "navigated": req.url }).to_string();
+                return write_json(&mut stream, 200, &json);
+            }
+            write_json(&mut stream, 200, r#"{"ok":true}"#)
+        }
+        ("POST", "/api/action") | ("GET", "/api/action") => {
+            if let Some(cmd) = query_param(&query, "cmd") {
+                if !cmd.is_empty() {
+                    state.send_cmd(BrowserCmd::Action(cmd));
+                }
+            }
+            write_json(&mut stream, 200, r#"{"ok":true}"#)
+        }
+        ("POST", "/api/menu/toggle") => {
+            let pf = |k: &str| {
+                query_param(&query, k)
+                    .and_then(|v| v.parse::<f64>().ok())
+                    .unwrap_or(0.0)
+            };
+            state.send_cmd(BrowserCmd::MenuAt {
+                x: pf("x"),
+                y: pf("y"),
+                w: pf("w"),
+                h: pf("h"),
+            });
+            write_json(&mut stream, 200, r#"{"ok":true}"#)
+        }
+        ("GET", "/api/prefs") => {
+            let p = state.prefs.lock().unwrap().clone();
+            let json = serde_json::to_string(&p).unwrap();
+            write_json(&mut stream, 200, &json)
+        }
+        ("POST", "/api/prefs") => {
+            let p = {
+                let mut cur = state.prefs.lock().unwrap();
+                if let Ok(val) = serde_json::from_slice::<serde_json::Value>(&body) {
+                    if let Ok(mut cur_val) = serde_json::to_value(&*cur) {
+                        if let (Some(dst), Some(src)) = (cur_val.as_object_mut(), val.as_object()) {
+                            for (k, v) in src {
+                                dst.insert(k.clone(), v.clone());
+                            }
+                        }
+                        if let Ok(merged) = serde_json::from_value::<UiPrefs>(cur_val) {
+                            *cur = merged;
+                        }
+                    }
+                }
+                cur.clone()
+            };
+            save_prefs(&p);
+            state.send_cmd(BrowserCmd::PrefsUpdated(p.clone()));
+            let json = serde_json::to_string(&p).unwrap();
+            write_json(&mut stream, 200, &json)
+        }
+        ("POST", "/api/modal/move") => {
+            let dx = query_param(&query, "dx")
+                .and_then(|v| v.parse::<f64>().ok())
+                .unwrap_or(0.0);
+            let dy = query_param(&query, "dy")
+                .and_then(|v| v.parse::<f64>().ok())
+                .unwrap_or(0.0);
+            if dx != 0.0 || dy != 0.0 {
+                state.send_cmd(BrowserCmd::ModalMove { dx, dy });
+            }
+            write_json(&mut stream, 200, r#"{"ok":true}"#)
+        }
+        ("POST", "/api/dpi") => {
+            if let Some(s) = query_param(&query, "scale").and_then(|v| v.parse::<f64>().ok()) {
+                if (1.0..=4.0).contains(&s) {
+                    state.send_cmd(BrowserCmd::Dpi(s));
+                }
+            }
+            write_json(&mut stream, 200, r#"{"ok":true}"#)
+        }
+        ("GET", "/api/tabs") => {
+            let tabs = state.tabs.lock().unwrap();
+            let json = serde_json::to_string(&*tabs).unwrap_or_else(|_| "[]".into());
+            write_json(&mut stream, 200, &json)
+        }
+        ("POST", "/api/tabs/new") => {
+            #[derive(Deserialize, Default)]
+            struct Req {
+                url: Option<String>,
+            }
+            let req: Req = serde_json::from_slice(&body).unwrap_or_default();
+            let fallback = state.prefs.lock().unwrap().new_tab_url.clone();
+            let target = req.url.filter(|u| !u.is_empty()).unwrap_or(fallback);
+            state.send_cmd(BrowserCmd::NewTab(target));
+            write_json(&mut stream, 200, r#"{"ok":true}"#)
+        }
+        ("POST", "/api/tabs/switch") => {
+            #[derive(Deserialize)]
+            struct Req {
+                id: String,
+            }
+            if let Ok(req) = serde_json::from_slice::<Req>(&body) {
+                if !req.id.is_empty() {
+                    state.send_cmd(BrowserCmd::SwitchTab(req.id));
+                }
+            }
+            write_json(&mut stream, 200, r#"{"ok":true}"#)
+        }
+        ("POST", "/api/tabs/close") => {
+            #[derive(Deserialize)]
+            struct Req {
+                id: String,
+            }
+            if let Ok(req) = serde_json::from_slice::<Req>(&body) {
+                if !req.id.is_empty() {
+                    state.send_cmd(BrowserCmd::CloseTab(req.id));
+                }
+            }
+            write_json(&mut stream, 200, r#"{"ok":true}"#)
+        }
+        _ => {
+            let asset_path = path.trim_start_matches('/');
+            let asset_path = if asset_path.is_empty() {
+                "index.html"
+            } else {
+                asset_path
+            };
+            if let Some(content) = UiAssets::get(asset_path) {
+                let mime = mime_guess::from_path(asset_path).first_or_octet_stream();
+                let header = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: {}\r\nContent-Length: {}\r\nCache-Control: no-cache\r\nConnection: close\r\n\r\n",
+                    mime.as_ref(),
+                    content.data.len()
+                );
+                stream.write_all(header.as_bytes())?;
+                stream.write_all(&content.data)?;
+                stream.flush()
+            } else {
+                let msg = b"Not Found";
+                let header = format!(
+                    "HTTP/1.1 404 Not Found\r\nContent-Type: text/plain\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    msg.len()
+                );
+                stream.write_all(header.as_bytes())?;
+                stream.write_all(msg)?;
+                stream.flush()
+            }
+        }
+    }
+}
+
+fn write_json(stream: &mut TcpStream, status: u16, body: &str) -> std::io::Result<()> {
+    let reason = match status {
+        200 => "OK",
+        201 => "Created",
+        400 => "Bad Request",
+        404 => "Not Found",
+        _ => "OK",
+    };
+    let header = format!(
+        "HTTP/1.1 {status} {reason}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        body.len()
+    );
+    stream.write_all(header.as_bytes())?;
+    stream.write_all(body.as_bytes())?;
+    stream.flush()
+}
