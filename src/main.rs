@@ -698,6 +698,13 @@ wrap_task! {
     }
 }
 
+#[cfg(target_os = "windows")]
+type OsKeyEvent<'a> = Option<&'a mut cef::sys::MSG>;
+#[cfg(target_os = "linux")]
+type OsKeyEvent<'a> = Option<&'a mut cef::sys::XEvent>;
+#[cfg(target_os = "macos")]
+type OsKeyEvent<'a> = *mut u8;
+
 wrap_keyboard_handler! {
     struct CmdKHandler {
         ctrl: SharedCtrl,
@@ -707,13 +714,13 @@ wrap_keyboard_handler! {
             &self,
             _browser: Option<&mut Browser>,
             event: Option<&KeyEvent>,
-            _os_event: Option<&mut cef::sys::MSG>,
+            _os_event: OsKeyEvent<'_>,
             is_keyboard_shortcut: Option<&mut ::std::os::raw::c_int>,
         ) -> ::std::os::raw::c_int {
             if let Some(ev) = event {
-                let ctrl_down = (ev.modifiers & 4) != 0; // EVENTFLAG_CONTROL_DOWN
+                let mod_down = (ev.modifiers & (4 | 128)) != 0; // CONTROL_DOWN | COMMAND_DOWN
                 if ev.type_ == KeyEventType::RAWKEYDOWN
-                    && ctrl_down
+                    && mod_down
                     && (ev.windows_key_code == b'K' as i32 || ev.windows_key_code == b'k' as i32)
                 {
                     if let Some(sc) = is_keyboard_shortcut {
