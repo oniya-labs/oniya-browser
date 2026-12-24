@@ -68,13 +68,26 @@ const headCommon = `
       --br-accent-fg: var(--on-accent-fg, #ffffff);
       --br-hover: rgba(15, 23, 42, 0.06);
     }
+    html[data-on-preset] {
+      --br-strip: var(--on-bg);
+      --br-bar: var(--on-surface);
+      --br-omni: var(--on-surface-muted);
+      --br-omni-hover: color-mix(in oklch, var(--on-surface-muted) 88%, var(--on-fg) 12%);
+      --br-border: var(--on-border);
+      --br-border-strong: color-mix(in oklch, var(--on-border) 80%, var(--on-fg) 20%);
+      --br-fg: var(--on-fg);
+      --br-muted: var(--on-fg-muted);
+      --br-accent: var(--on-accent);
+      --br-accent-fg: var(--on-accent-fg);
+      --br-hover: color-mix(in oklch, var(--on-fg) 8%, transparent);
+    }
     html, body { margin: 0; padding: 0; font-family: "DM Sans", var(--on-font-sans, system-ui, -apple-system, sans-serif); background: var(--br-bar); color: var(--br-fg); overflow: hidden; }
     button, input, select, textarea { font-family: inherit; }
     .br-icon-btn { -webkit-app-region: no-drag; width: 30px; height: 30px; padding: 0; border: 0; border-radius: var(--on-radius-sm, 6px); background: transparent; color: var(--br-muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; transition: background 120ms ease, color 120ms ease; }
     .br-icon-btn:hover { background: var(--br-hover); color: var(--br-fg); }
     .br-icon-btn.close:hover { background: #e11d48; color: #fff; }
   </style>
-  <script>try{var t=localStorage.getItem("on-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-on-theme",t);}catch(e){}window.__syncThemeFromPrefs=function(){fetch("/api/prefs").then(function(r){return r.json();}).then(function(p){var d=document.documentElement;d.setAttribute("data-on-theme",p.dark===false?"light":"dark");d.setAttribute("data-accent",p.accent||"none");if(["blue","emerald","violet","rose","amber"].indexOf(p.accent)>=0)d.setAttribute("data-on-palette",p.accent);else d.removeAttribute("data-on-palette");}).catch(function(){});};window.__syncThemeFromPrefs();</script>
+  <script>try{var t=localStorage.getItem("on-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-on-theme",t);}catch(e){}window.__syncThemeFromPrefs=function(){fetch("/api/prefs").then(function(r){return r.json();}).then(function(p){var d=document.documentElement;d.setAttribute("data-on-theme",p.dark===false?"light":"dark");d.setAttribute("data-accent",p.accent||"none");if(["blue","emerald","violet","rose","amber"].indexOf(p.accent)>=0)d.setAttribute("data-on-palette",p.accent);else d.removeAttribute("data-on-palette");if(p.preset&&p.preset!=="none")d.setAttribute("data-on-preset",p.preset);else d.removeAttribute("data-on-preset");}).catch(function(){});};window.__syncThemeFromPrefs();</script>
 `;
 
 const icon = (name, size = 14) => `<i class="on-icon on-icon-${name}" style="--on-icon-size:${size}px" aria-hidden="true"></i>`;
@@ -207,6 +220,7 @@ const toolbarHtml = `<!doctype html>
     body.dock.dock-float.dock-collapsed .omnibox,
     body.dock.dock-float.dock-collapsed .tabs-scroll,
     body.dock.dock-float.dock-collapsed #btn-new-tab,
+    body.dock.dock-float.dock-collapsed #btn-plugins,
     body.dock.dock-float.dock-collapsed #menu-btn,
     body.dock.dock-float.dock-collapsed .win-controls { display: none !important; }
     body.hide-pill .omnibox-pill { display: none; }
@@ -225,15 +239,19 @@ const toolbarHtml = `<!doctype html>
     body.vertical .omnibox .on-icon { --on-icon-size: 16px !important; }
     body.vertical .nav-row .br-icon-btn, body.vertical #v-collapse { width: 34px; height: 34px; border-radius: 8px; }
     body.vertical #btn-back .on-icon, body.vertical #btn-fwd .on-icon, body.vertical #v-new-tab .on-icon { --on-icon-size: 21px !important; }
-    body.vertical #btn-reload .on-icon, body.vertical #menu-btn .on-icon { --on-icon-size: 16px !important; }
+    body.vertical #btn-reload .on-icon, body.vertical #btn-plugins .on-icon, body.vertical #menu-btn .on-icon { --on-icon-size: 16px !important; }
     body.vertical #v-collapse .on-icon { --on-icon-size: 17px !important; }
     body.vertical #btn-back { order: 2; }
     body.vertical #btn-fwd { order: 3; }
     body.vertical #btn-reload { order: 4; }
     body.vertical #v-spacer { order: 5; display: block !important; flex: 1; }
-    body.vertical #v-new-tab { order: 6; display: inline-flex !important; }
+    body.vertical #btn-plugins { order: 6; }
     body.vertical #menu-btn { order: 7; }
     body.vertical #v-tabs-host { order: 3; display: flex !important; flex: 1; flex-direction: column; gap: 3px; overflow-y: auto; overflow-x: hidden; padding-top: 8px; border-top: 1px solid var(--br-border); }
+    .v-new-tab-btn { width: 100%; height: 32px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--br-muted); display: flex; align-items: center; gap: 8px; padding: 0 8px 0 10px; font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; flex-shrink: 0; box-sizing: border-box; transition: background 120ms ease, color 120ms ease; }
+    .v-new-tab-btn:hover { background: var(--br-hover); color: var(--br-fg); }
+    body.vertical.v-collapsed .v-new-tab-btn { width: 34px; height: 34px; padding: 0; justify-content: center; margin: 0 auto; }
+    body.vertical.v-collapsed .v-new-tab-btn span { display: none; }
     body.vertical .tab-chip { max-width: 100%; width: 100%; height: 32px; border-radius: 7px; border: 1px solid transparent; padding: 0 8px 0 10px; box-sizing: border-box; }
     body.vertical .tab-chip[aria-selected="true"] { background: var(--br-omni); border-color: var(--br-border-strong); box-shadow: inset 3px 0 0 var(--br-accent); }
     body.vertical #v-collapse { display: inline-flex !important; }
@@ -281,7 +299,7 @@ const toolbarHtml = `<!doctype html>
       <span class="omnibox-pill" title="Zero history, no persisted cookies, localStorage wiped on exit">Ephemeral</span>
     </div>
     <span id="v-spacer" style="display:none"></span>
-    <button id="v-new-tab" class="br-icon-btn" style="display:none" type="button" title="New Tab" aria-label="New Tab">${ICONS.plus}</button>
+    <button id="btn-plugins" class="br-icon-btn" type="button" title="Plugins &amp; Marketplace" aria-label="Plugins"><i class="on-icon on-icon-layers" style="--on-icon-size:16px" aria-hidden="true"></i></button>
     <button id="menu-btn" class="br-icon-btn" type="button" title="Menu" aria-label="Menu">${ICONS.moreV}</button>
   </form>
   <div id="v-tabs-host" style="display:none" role="tablist"></div>
@@ -371,7 +389,7 @@ const toolbarHtml = `<!doctype html>
       }).join("");
       tabsEl.innerHTML = html;
       const vHost = document.getElementById("v-tabs-host");
-      if (vHost) vHost.innerHTML = html;
+      if (vHost) vHost.innerHTML = html + \`<button class="v-new-tab-btn" type="button" data-new-tab="1" title="New Tab" aria-label="New Tab"><i class="on-icon on-icon-plus" style="--on-icon-size:16px;flex-shrink:0" aria-hidden="true"></i><span>New Tab</span></button>\`;
       const active = tabs.find((t) => t.active);
       window.__latestTabs = tabs;
       const pc = document.getElementById("dock-pill-count");
@@ -407,6 +425,10 @@ const toolbarHtml = `<!doctype html>
         fetch("/api/tabs/close", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: closeBtn.dataset.closeTab }) }).catch(() => {});
         return;
       }
+      if (e.target.closest("[data-new-tab]")) {
+        fetch("/api/tabs/new", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url: currentPrefs.newTabUrl || "about:blank" }) }).catch(() => {});
+        return;
+      }
       const tab = e.target.closest("[data-tab-id]");
       if (tab) {
         fetch("/api/tabs/switch", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: tab.dataset.tabId }) }).catch(() => {});
@@ -420,9 +442,6 @@ const toolbarHtml = `<!doctype html>
     };
     tabsEl.addEventListener("dblclick", onTabDblClick);
     document.getElementById("v-tabs-host").addEventListener("dblclick", onTabDblClick);
-    document.getElementById("v-new-tab").addEventListener("click", () => {
-      fetch("/api/tabs/new", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url: currentPrefs.newTabUrl || "about:blank" }) }).catch(() => {});
-    });
 
     document.getElementById("v-collapse").addEventListener("click", () => fetch("/api/action?cmd=toggle_collapse", { method: "POST" }).catch(() => {}));
     const syncDockCollapseIcon = () => {
@@ -477,6 +496,7 @@ const toolbarHtml = `<!doctype html>
     document.getElementById("btn-back").addEventListener("click", () => fetch("/api/action?cmd=back", { method: "POST" }).catch(() => {}));
     document.getElementById("btn-fwd").addEventListener("click", () => fetch("/api/action?cmd=forward", { method: "POST" }).catch(() => {}));
     document.getElementById("btn-reload").addEventListener("click", () => fetch("/api/action?cmd=reload", { method: "POST" }).catch(() => {}));
+    document.getElementById("btn-plugins").addEventListener("click", () => fetch("/api/action?cmd=open_plugins", { method: "POST" }).catch(() => {}));
     document.getElementById("menu-btn").addEventListener("click", (e) => {
       const r = e.currentTarget.getBoundingClientRect();
       fetch(\`/api/menu/toggle?x=\${r.left}&y=\${r.top}&w=\${r.width}&h=\${r.height}\`, { method: "POST" }).catch(() => {});
@@ -592,13 +612,14 @@ const inspectorHtml = `<!doctype html>
     #m-head { flex: 0 0 70px; padding: 12px 18px 12px 22px; background: transparent; border-bottom: 1px solid var(--br-border); display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: move; user-select: none; box-sizing: border-box; }
     .i-head-title { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
     .i-head-top { display: flex; align-items: center; gap: 8px; }
-    .i-head-top strong { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.2; }
+    .i-head-top strong { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.2; white-space: nowrap; }
     .i-head-sub { font-size: 12px; color: var(--br-muted); line-height: 1.3; }
     .i-head-right { display: flex; align-items: center; gap: 8px; }
     #req-search { width: 220px; height: 32px; min-height: 32px; font-size: 12px; border-radius: 8px; background: var(--br-strip); border: 1px solid var(--br-border); }
     #m-body { flex: 1; overflow: auto; scrollbar-width: thin; padding: 12px 16px; background: var(--br-bar); }
     #m-body .on-table-wrap { border: 1px solid var(--br-border); border-radius: 10px; background: var(--br-strip); overflow: hidden; }
-    #m-body .on-table { font-size: 12px; }
+    #m-body .on-table { font-size: 12px; width: 100%; table-layout: fixed; }
+    #m-body .on-table td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     #m-body .on-table thead th { position: sticky; top: 0; z-index: 2; background: var(--br-strip); color: var(--br-muted); font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; padding: 9px 14px; border-bottom: 1px solid var(--br-border); }
     #m-body .on-table tbody td { padding: 8px 14px; border-bottom: 1px solid var(--br-border); vertical-align: middle; background: var(--br-bar); }
     #m-body .on-table tbody tr:last-child td { border-bottom: 0; }
@@ -838,9 +859,9 @@ const settingsHtml = `<!doctype html>
     .theme-mini.light i { display: block; height: 9px; background: #eef0f3; border-bottom: 1px solid #e2e8f0; }
     .theme-mini.dark { background: #181b22; }
     .theme-mini.dark i { display: block; height: 9px; background: #111318; border-bottom: 1px solid rgba(255,255,255,0.08); }
-    #seg-layout, #seg-position, #seg-scale { display: inline-flex; background: var(--br-bar); border: 1px solid var(--br-border); border-radius: 999px; padding: 3px; gap: 2px; flex-wrap: nowrap; white-space: nowrap; align-self: flex-start; max-width: 100%; box-sizing: border-box; }
+    #seg-layout, #seg-position, #seg-scrollbar, #seg-scale { display: inline-flex; background: var(--br-bar); border: 1px solid var(--br-border); border-radius: 999px; padding: 3px; gap: 2px; flex-wrap: nowrap; white-space: nowrap; align-self: flex-start; max-width: 100%; box-sizing: border-box; }
     #seg-scale { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); width: 100%; }
-    #seg-layout .on-btn, #seg-position .on-btn { height: 26px; padding: 0 11px; border-radius: 999px; font-size: 12px; color: var(--br-muted); outline: none; border: 0; }
+    #seg-layout .on-btn, #seg-position .on-btn, #seg-scrollbar .on-btn { height: 26px; padding: 0 11px; border-radius: 999px; font-size: 12px; color: var(--br-muted); outline: none; border: 0; }
     #seg-scale .on-btn { height: 26px; padding: 0 4px; min-width: 0; width: 100%; justify-content: center; border-radius: 999px; font-size: 11px; color: var(--br-muted); outline: none; border: 0; }
     .on-btn[data-active="true"] { background: var(--br-accent) !important; color: var(--br-accent-fg) !important; font-weight: 600; box-shadow: none !important; }
     #seg-accent { display: inline-flex; flex-direction: row; gap: 8px; align-items: center; }
@@ -853,6 +874,21 @@ const settingsHtml = `<!doctype html>
     .on-field { margin: 0; }
     #sel-search { width: 100%; height: 34px; font-size: 12.5px; border-radius: 8px; background-color: var(--br-bar); border: 1px solid var(--br-border); color: var(--br-fg); padding: 0 28px 0 10px; }
     #inp-newtab { width: 100%; height: 34px; font-size: 12.5px; border-radius: 8px; background: var(--br-bar); border: 1px solid var(--br-border); color: var(--br-fg); }
+    .mp-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+    .mp-pill { border: 1px solid var(--br-border); background: var(--br-bar); color: var(--br-muted); border-radius: 999px; padding: 4px 11px; font: inherit; font-size: 11.5px; font-weight: 500; cursor: pointer; }
+    .mp-pill[data-active="true"] { background: var(--br-accent); color: var(--br-accent-fg); border-color: transparent; font-weight: 600; }
+    .mp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .mp-card { background: var(--br-strip); border: 1px solid var(--br-border); border-radius: 12px; padding: 12px 13px; display: flex; flex-direction: column; gap: 8px; }
+    .mp-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+    .mp-id { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .mp-ico { width: 30px; height: 30px; border-radius: 8px; background: color-mix(in oklch, var(--br-accent) 14%, var(--br-bar)); color: var(--br-accent); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .mp-id > div > strong { font-size: 13px; font-weight: 600; display: block; line-height: 1.2; }
+    .mp-id > div > span { font-size: 10.5px; color: var(--br-muted); display: block; }
+    .mp-desc { font-size: 11.5px; color: var(--br-muted); line-height: 1.35; margin: 0; }
+    .mp-cfg { display: flex; gap: 6px; align-items: center; }
+    .mp-cfg .on-input { height: 28px; font-size: 11.5px; padding: 0 8px; flex: 1; min-width: 0; }
+    .mp-act { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: auto; padding-top: 2px; }
+    .mp-inst[data-variant="ghost"] { padding-left: 0; padding-right: 8px; }
     #md-src-hidden { display: none; }
   </style>
 </head>
@@ -866,6 +902,7 @@ const settingsHtml = `<!doctype html>
       <button class="s-nav-btn" type="button" role="tab" aria-selected="true" data-tab="appearance"><i class="on-icon on-icon-sun" style="--on-icon-size:16px" aria-hidden="true"></i> Appearance</button>
       <button class="s-nav-btn" type="button" role="tab" aria-selected="false" data-tab="layout"><i class="on-icon on-icon-columns" style="--on-icon-size:16px" aria-hidden="true"></i> Layout</button>
       <button class="s-nav-btn" type="button" role="tab" aria-selected="false" data-tab="privacy"><i class="on-icon on-icon-shield-check" style="--on-icon-size:16px" aria-hidden="true"></i> Privacy &amp; Search</button>
+      <button class="s-nav-btn" type="button" role="tab" aria-selected="false" data-tab="plugins"><i class="on-icon on-icon-sliders" style="--on-icon-size:16px" aria-hidden="true"></i> Marketplace</button>
     </nav>
     <div class="s-actions">
       <div class="s-act-label">Tools</div>
@@ -883,11 +920,12 @@ const settingsHtml = `<!doctype html>
     <div id="s-body">
       <div class="bento" data-panel="appearance">
         <div class="b-card">
-          <div class="b-head"><strong>Theme</strong><span>Pick your vibe.</span></div>
+          <div class="b-head"><strong>Theme</strong><span>Pick your vibe or Oniya preset.</span></div>
           <div class="theme-cards" id="seg-theme">
             <button class="theme-tile" type="button" data-val="light"><span class="theme-mini light"><i></i></span><span>Light</span></button>
             <button class="theme-tile" type="button" data-val="dark"><span class="theme-mini dark"><i></i></span><span>Dark</span></button>
           </div>
+          <div class="pref-row" style="gap:10px;margin-top:4px"><div style="min-width:0;flex:1"><strong>Oniya Theme</strong></div><select id="sel-preset" class="on-select" style="width:124px;height:30px;font-size:12px;padding:0 24px 0 9px;flex-shrink:0"><option value="none">Default</option><option value="classic">Classic</option><option value="ocean">Ocean</option><option value="nordic">Nordic</option><option value="obsidian">Obsidian</option><option value="matcha">Matcha</option><option value="glass">Glass</option><option value="minimal">Minimal</option><option value="espresso">Espresso</option><option value="cyberpunk">Cyberpunk</option><option value="terminal">Terminal</option><option value="blueprint">Blueprint</option><option value="platinum">Platinum</option><option value="newspaper">Newspaper</option><option value="brutal">Brutal</option><option value="arcade">Arcade</option><option value="comic">Comic</option><option value="pastel">Pastel</option><option value="swiss">Swiss</option></select></div>
         </div>
         <div class="b-card">
           <div class="b-head"><strong>Accent Color</strong><span>Tints chrome and highlights.</span></div>
@@ -906,7 +944,7 @@ const settingsHtml = `<!doctype html>
         <div class="b-card">
           <div class="b-head"><strong>Preferences</strong><span>Fine-tune browser behavior.</span></div>
           <div class="pref-row" style="gap:10px"><div style="min-width:0;flex:1"><strong>Match Webpage Theme</strong><span>Apply Dark/Light mode to sites</span></div><input id="chk-web-theme" class="on-switch" type="checkbox" /></div>
-          <div class="pref-row" style="gap:10px"><div style="min-width:0;flex:1"><strong>Force Font</strong><span>Google Fonts or system</span></div><select id="sel-force-font" class="on-select" style="width:118px;height:30px;font-size:12px;padding:0 24px 0 9px;flex-shrink:0"><option value="none">Site Default</option><option value="dm-sans">DM Sans</option><option value="inter">Inter</option><option value="jakarta">Plus Jakarta</option><option value="space-grotesk">Space Grotesk</option><option value="jetbrains-mono">JetBrains Mono</option><option value="playfair">Playfair Display</option><option value="system">System UI</option><option value="serif">Serif</option><option value="mono">Monospace</option><option value="custom">Google Font...</option></select></div>
+          <div class="pref-row" style="gap:10px"><div style="min-width:0;flex:1"><strong>Force Font</strong></div><select id="sel-force-font" class="on-select" style="width:118px;height:30px;font-size:12px;padding:0 24px 0 9px;flex-shrink:0"><option value="none">Site Default</option><option value="dm-sans">DM Sans</option><option value="inter">Inter</option><option value="jakarta">Plus Jakarta</option><option value="space-grotesk">Space Grotesk</option><option value="jetbrains-mono">JetBrains Mono</option><option value="playfair">Playfair Display</option><option value="system">System UI</option><option value="serif">Serif</option><option value="mono">Monospace</option><option value="custom">Google Font...</option></select></div>
           <div id="row-custom-font" hidden style="padding:2px 0 4px"><input id="inp-custom-font" class="on-input" type="text" style="height:30px;font-size:12px" placeholder="Google Font name (e.g. Poppins, Lora)" /></div>
           <div class="pref-row" style="gap:10px"><div style="min-width:0;flex:1"><strong>Show Ephemeral Pill</strong><span>Badge inside address bar</span></div><input id="chk-pill" class="on-switch" type="checkbox" /></div>
         </div>
@@ -934,6 +972,23 @@ const settingsHtml = `<!doctype html>
         <div class="b-card span-2" id="card-dock-float" hidden>
           <div class="pref-row"><div><strong>Floating Dock</strong><span>Float the dock at the top over the webpage</span></div><input id="chk-dock-float" class="on-switch" type="checkbox" /></div>
         </div>
+        <div class="b-card span-2">
+          <div class="b-head"><strong>Scrollbar Position</strong><span>Choose which edge shows the page scrollbar.</span></div>
+          <div id="seg-scrollbar" class="on-row">
+            <button class="on-btn" data-variant="ghost" data-size="sm" type="button" data-val="right">Right</button>
+            <button class="on-btn" data-variant="ghost" data-size="sm" type="button" data-val="left">Left</button>
+            <button class="on-btn" data-variant="ghost" data-size="sm" type="button" data-val="none">None</button>
+          </div>
+        </div>
+        <div class="b-card span-2">
+          <div class="b-head"><strong>Webpage Corners</strong><span>Round the inner edges next to the toolbar.</span></div>
+          <div id="seg-corners" class="on-row">
+            <button class="on-btn" data-variant="ghost" data-size="sm" type="button" data-val="0">None</button>
+            <button class="on-btn" data-variant="ghost" data-size="sm" type="button" data-val="10">Subtle</button>
+            <button class="on-btn" data-variant="ghost" data-size="sm" type="button" data-val="18">Rounded</button>
+            <button class="on-btn" data-variant="ghost" data-size="sm" type="button" data-val="26">Pill</button>
+          </div>
+        </div>
       </div>
 
       <div class="bento" data-panel="privacy" hidden>
@@ -954,6 +1009,19 @@ const settingsHtml = `<!doctype html>
           <div class="pref-row"><div><strong>Hardware WebGPU</strong><span>Zero history · Applies on restart</span></div><input id="chk-webgpu" class="on-switch" type="checkbox" /></div>
         </div>
       </div>
+
+      <div data-panel="plugins" hidden>
+        <div class="mp-bar" id="mp-cats">
+          <button class="mp-pill" type="button" data-cat="All" data-active="true">All</button>
+          <button class="mp-pill" type="button" data-cat="Installed">Installed</button>
+          <button class="mp-pill" type="button" data-cat="Tools">Tools</button>
+          <button class="mp-pill" type="button" data-cat="Privacy">Privacy</button>
+          <button class="mp-pill" type="button" data-cat="Network">Network</button>
+          <button class="mp-pill" type="button" data-cat="Media">Media</button>
+        </div>
+        <div id="mp-grid" class="mp-grid"></div>
+        <div id="mp-toast" style="margin-top:10px;font-size:11.5px;color:var(--br-muted)"></div>
+      </div>
     </div>
   </main>
   <div id="md-src-hidden" aria-hidden="true">${settingsMd.html.replace(/id="/g, 'data-md-id="')}</div>
@@ -963,15 +1031,19 @@ const settingsHtml = `<!doctype html>
       appearance: ["Appearance", "Make Oniya Browser feel like yours."],
       layout: ["Layout", "Customize toolbar and tab placement."],
       privacy: ["Privacy & Search", "Zero history, ephemeral storage & search defaults."],
+      plugins: ["Marketplace", "Pure Oniya UI + Rust plugins (zero Chrome extensions)."],
     };
-    document.getElementById("s-nav").addEventListener("click", (e) => {
-      const btn = e.target.closest("[data-tab]");
+    const switchTab = (tab) => {
+      const btn = document.querySelector(\`#s-nav [data-tab="\${tab}"]\`);
       if (!btn) return;
-      const tab = btn.dataset.tab;
       document.querySelectorAll("#s-nav [data-tab]").forEach((b) => b.setAttribute("aria-selected", String(b === btn)));
       document.querySelectorAll("#s-body [data-panel]").forEach((p) => { p.hidden = p.dataset.panel !== tab; });
       document.getElementById("s-page-title").textContent = META[tab][0];
       document.getElementById("s-page-sub").textContent = META[tab][1];
+    };
+    document.getElementById("s-nav").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-tab]");
+      if (btn) switchTab(btn.dataset.tab);
     });
     const ACCENTS = [["none","No Accent","transparent","1px solid var(--br-border-strong)"],["blue","Blue","#3b82f6",""],["zinc","Zinc","#a1a1aa",""],["emerald","Emerald","#10b981",""],["violet","Violet","#8b5cf6",""],["rose","Rose","#f43f5e",""],["amber","Amber","#f59e0b",""]];
     document.getElementById("seg-accent").innerHTML = ACCENTS.map(([v, t, bg, bd]) => \`<button class="swatch" type="button" data-val="\${v}" style="background:\${bg};\${bd ? "border:" + bd : ""}" title="\${t}"></button>\`).join("");
@@ -990,6 +1062,9 @@ const settingsHtml = `<!doctype html>
       });
       markSeg("seg-layout", prefs.layout);
       markSeg("seg-position", prefs.position);
+      const effScroll = (!prefs.scrollbar || prefs.scrollbar === "auto") ? (prefs.layout === "vertical" && prefs.position === "right" ? "left" : "right") : prefs.scrollbar;
+      markSeg("seg-scrollbar", effScroll);
+      markSeg("seg-corners", String(prefs.cornerRadius ?? 18));
       markSeg("seg-theme", prefs.dark ? "dark" : "light");
       markSeg("seg-scale", String(prefs.scale || 1));
       markSeg("seg-accent", prefs.accent || "none");
@@ -999,6 +1074,7 @@ const settingsHtml = `<!doctype html>
       document.getElementById("chk-dock-float").checked = !!prefs.dockFloat;
       document.getElementById("card-dock-float").hidden = prefs.layout !== "dock";
       document.getElementById("card-position").hidden = prefs.layout === "dock" && !!prefs.dockFloat;
+      document.getElementById("sel-preset").value = prefs.preset || "none";
       const ff = prefs.forceFont || "none";
       const isCustomFf = ff.startsWith("custom:");
       document.getElementById("sel-force-font").value = isCustomFf ? "custom" : ff;
@@ -1010,6 +1086,7 @@ const settingsHtml = `<!doctype html>
     document.getElementById("seg-layout").addEventListener("click", (e) => {
       const b = e.target.closest("[data-val]");
       if (!b) return;
+      const wasVertRight = prefs.layout === "vertical" && prefs.position === "right";
       const layout = b.dataset.val;
       const patch = { layout };
       if (layout === "vertical" && prefs.position !== "left" && prefs.position !== "right") patch.position = "left";
@@ -1018,9 +1095,29 @@ const settingsHtml = `<!doctype html>
         else if (prefs.position !== "top" && prefs.position !== "bottom") patch.position = "bottom";
       }
       if (layout !== "vertical" && layout !== "dock" && (prefs.position === "left" || prefs.position === "right")) patch.position = "top";
+      const nextPos = patch.position || prefs.position;
+      const isVertRight = layout === "vertical" && nextPos === "right";
+      if (prefs.scrollbar !== "none") {
+        if (!wasVertRight && isVertRight) patch.scrollbar = "left";
+        else if (wasVertRight && !isVertRight) patch.scrollbar = "right";
+      }
       save(patch);
     });
-    document.getElementById("seg-position").addEventListener("click", (e) => { const b = e.target.closest("[data-val]"); if (b) save({ position: b.dataset.val }); });
+    document.getElementById("seg-position").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-val]");
+      if (!b) return;
+      const wasVertRight = prefs.layout === "vertical" && prefs.position === "right";
+      const position = b.dataset.val;
+      const patch = { position };
+      const isVertRight = prefs.layout === "vertical" && position === "right";
+      if (prefs.scrollbar !== "none") {
+        if (!wasVertRight && isVertRight) patch.scrollbar = "left";
+        else if (wasVertRight && !isVertRight) patch.scrollbar = "right";
+      }
+      save(patch);
+    });
+    document.getElementById("seg-scrollbar").addEventListener("click", (e) => { const b = e.target.closest("[data-val]"); if (b) save({ scrollbar: b.dataset.val }); });
+    document.getElementById("seg-corners").addEventListener("click", (e) => { const b = e.target.closest("[data-val]"); if (b) save({ cornerRadius: Number(b.dataset.val) }); });
     document.getElementById("seg-theme").addEventListener("click", (e) => { const b = e.target.closest("[data-val]"); if (b) save({ dark: b.dataset.val === "dark" }); });
     document.getElementById("seg-scale").addEventListener("click", (e) => { const b = e.target.closest("[data-val]"); if (b) save({ scale: Number(b.dataset.val) || 1 }); });
     document.getElementById("seg-accent").addEventListener("click", (e) => { const b = e.target.closest("[data-val]"); if (b) save({ accent: b.dataset.val }); });
@@ -1028,6 +1125,7 @@ const settingsHtml = `<!doctype html>
     document.getElementById("chk-web-theme").addEventListener("change", (e) => save({ webTheme: e.target.checked }));
     document.getElementById("chk-webgpu").addEventListener("change", (e) => save({ webgpu: e.target.checked }));
     document.getElementById("chk-dock-float").addEventListener("change", (e) => save(e.target.checked ? { dockFloat: true, position: "top" } : { dockFloat: false }));
+    document.getElementById("sel-preset").addEventListener("change", (e) => save({ preset: e.target.value || "none" }));
     document.getElementById("sel-force-font").addEventListener("change", (e) => {
       const v = e.target.value || "none";
       if (v === "custom") {
@@ -1053,10 +1151,78 @@ const settingsHtml = `<!doctype html>
       await fetch("/api/tabs/new", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({}) }).catch(() => {});
       fetch("/api/action?cmd=close_settings", { method: "POST" }).catch(() => {});
     });
-    window.__refreshSettings = () => {
+    let plugins = [], mpCat = "All";
+    const escMp = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const renderPlugins = () => {
+      const list = plugins.filter((p) => mpCat === "All" ? true : mpCat === "Installed" ? p.installed : p.category === mpCat);
+      const grid = document.getElementById("mp-grid");
+      if (!list.length) { grid.innerHTML = '<div style="grid-column:1/-1;padding:24px;text-align:center;color:var(--br-muted);font-size:12.5px">No plugins in this category.</div>'; return; }
+      grid.innerHTML = list.map((p) => {
+        const hasCfg = p.id === "dns_doh" || p.id === "vpn_proxy";
+        const canRun = p.installed && p.enabled && !hasCfg;
+        const runLabel = p.id === "screenshot" ? "Capture" : p.id === "player_mini" ? "Pop Video" : "Open";
+        return \`<div class="mp-card" data-pid="\${escMp(p.id)}">
+          <div class="mp-top">
+            <div class="mp-id"><span class="mp-ico"><i class="on-icon \${escMp(p.icon)}" style="--on-icon-size:16px" aria-hidden="true"></i></span><div><strong>\${escMp(p.name)}</strong><span>\${escMp(p.category)} · v\${escMp(p.version)}</span></div></div>
+            \${p.installed ? \`<input class="on-switch mp-enable" type="checkbox" \${p.enabled ? "checked" : ""} title="Enable/Disable" />\` : ""}
+          </div>
+          <p class="mp-desc">\${escMp(p.description)}</p>
+          \${hasCfg && p.installed ? \`<div class="mp-cfg"><input class="on-input mp-val" type="text" value="\${escMp(p.value)}" placeholder="\${p.id === "dns_doh" ? "DoH URL" : "socks5://127.0.0.1:1080"}" /><button class="on-btn mp-save" data-variant="ghost" data-size="sm" type="button">Save</button></div>\` : ""}
+          <div class="mp-act">
+            <button class="on-btn mp-inst" data-variant="\${p.installed ? "ghost" : "primary"}" data-size="sm" type="button">\${p.installed ? "Uninstall" : "Install"}</button>
+            \${canRun ? \`<button class="on-btn mp-run" data-variant="primary" data-size="sm" type="button">\${runLabel}</button>\` : (hasCfg && p.installed && p.enabled ? '<span style="font-size:10.5px;color:var(--br-muted)">Applies on restart</span>' : "")}
+          </div>
+        </div>\`;
+      }).join("");
+    };
+    const loadPlugins = () => fetch("/api/plugins").then((r) => r.json()).then((arr) => { plugins = arr || []; renderPlugins(); }).catch(() => {});
+    document.getElementById("mp-cats").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-cat]");
+      if (!b) return;
+      mpCat = b.dataset.cat;
+      document.querySelectorAll("#mp-cats .mp-pill").forEach((el) => { el.dataset.active = String(el === b); });
+      renderPlugins();
+    });
+    const togglePlugin = async (payload) => {
+      plugins = await fetch("/api/plugins/toggle", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) }).then((r) => r.json()).catch(() => plugins);
+      renderPlugins();
+    };
+    document.getElementById("mp-grid").addEventListener("click", async (e) => {
+      const card = e.target.closest("[data-pid]");
+      if (!card) return;
+      const id = card.dataset.pid;
+      const p = plugins.find((x) => x.id === id);
+      if (!p) return;
+      if (e.target.closest(".mp-inst")) {
+        const nextInst = !p.installed;
+        await togglePlugin({ id, installed: nextInst, enabled: nextInst });
+      } else if (e.target.closest(".mp-save")) {
+        const val = card.querySelector(".mp-val")?.value?.trim() || "";
+        await togglePlugin({ id, value: val });
+        document.getElementById("mp-toast").textContent = p.name + " configuration saved (applies on restart).";
+      } else if (e.target.closest(".mp-run")) {
+        await fetch("/api/plugins/run", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id }) }).catch(() => {});
+        if (id === "screenshot") {
+          document.getElementById("mp-toast").textContent = "Capturing active tab...";
+          setTimeout(async () => {
+            const s = await fetch("/api/screenshot/last").then((r) => r.json()).catch(() => ({}));
+            document.getElementById("mp-toast").textContent = s.path ? ("Saved screenshot: " + s.path) : "Screenshot triggered.";
+          }, 450);
+        }
+      }
+    });
+    document.getElementById("mp-grid").addEventListener("change", async (e) => {
+      if (!e.target.classList.contains("mp-enable")) return;
+      const id = e.target.closest("[data-pid]")?.dataset.pid;
+      if (id) await togglePlugin({ id, enabled: e.target.checked });
+    });
+    window.__refreshSettings = (tab) => {
       window.__syncThemeFromPrefs && window.__syncThemeFromPrefs();
+      const targetTab = tab || new URLSearchParams(location.search).get("tab");
+      if (targetTab) switchTab(targetTab);
       fetch("/api/requests").then((r) => r.json()).then((arr) => { document.getElementById("req-count").textContent = String(arr.length); }).catch(() => {});
       fetch("/api/prefs").then((r) => r.json()).then((p) => { prefs = p; syncUI(); }).catch(() => {});
+      loadPlugins();
     };
     window.__refreshSettings();
     window.addEventListener("keydown", (e) => { if (e.key === "Escape") fetch("/api/action?cmd=close_settings", { method: "POST" }).catch(() => {}); });
@@ -1085,7 +1251,8 @@ const cmdHtml = `<!doctype html>
   <title>Command Palette</title>
   <style>
     body { display: flex; flex-direction: column; width: 100%; height: 100vh; border: 1px solid var(--br-border-strong); background: var(--br-bar); box-sizing: border-box; overflow: hidden; }
-    #cmd-head { flex: 0 0 48px; padding: 0 14px; border-bottom: 1px solid var(--br-border); background: var(--br-strip); flex-wrap: nowrap; }
+    #cmd-head { flex: 0 0 48px; padding: 0 14px; border-bottom: 1px solid var(--br-border); background: #14171d; flex-wrap: nowrap; }
+    html[data-on-theme="light"] #cmd-head { background: #f8fafc; }
     #cmd-head .on-field { flex: 1; margin: 0; }
     #cmd-head .on-input { border: 0; background: transparent; box-shadow: none !important; outline: none !important; padding: 4px 8px; border-radius: 6px; font-size: 13.5px; color: var(--br-fg); }
     #cmd-head .on-input:focus { border: 0 !important; box-shadow: none !important; outline: none !important; }
@@ -1110,7 +1277,7 @@ ${cmdMd.html}
     listEl.classList.add("on-cmd-list");
     listEl.setAttribute("role", "listbox");
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-    let tabs = [], prefs = { searchEngine: "duckduckgo", newTabUrl: "https://duckduckgo.com", layout: "single", dark: true }, items = [], activeIdx = 0, tabsFirst = false;
+    let tabs = [], plugins = [], prefs = { searchEngine: "duckduckgo", newTabUrl: "https://duckduckgo.com", layout: "single", dark: true }, items = [], activeIdx = -1, tabsFirst = false;
     const closeCmd = () => fetch("/api/action?cmd=close_cmd", { method: "POST" }).catch(() => {});
     const searchURL = (q) => {
       const e = prefs.searchEngine || "duckduckgo";
@@ -1151,13 +1318,18 @@ ${cmdMd.html}
         });
       };
       if (tabsFirst) pushTabs();
+      plugins.filter((p) => p.installed && p.enabled && !["dns_doh", "vpn_proxy"].includes(p.id)).forEach((p) => {
+        if (!ql || p.name.toLowerCase().includes(ql) || p.category.toLowerCase().includes(ql)) {
+          out.push({ group: "Plugins", icon: p.icon, label: p.name, kbd: p.category, run: async () => { await fetch("/api/plugins/run", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: p.id }) }); if (p.id === "screenshot" || p.id === "player_mini") closeCmd(); } });
+        }
+      });
       actions.forEach((a) => { if (!ql || a.label.toLowerCase().includes(ql) || (a.kbd || "").toLowerCase().includes(ql)) out.push({ group: "Commands", ...a }); });
       if (!tabsFirst) pushTabs();
       return out;
     }
     function render() {
       items = buildItems();
-      if (activeIdx >= items.length) activeIdx = Math.max(0, items.length - 1);
+      if (activeIdx >= items.length) activeIdx = Math.max(-1, items.length - 1);
       if (!items.length) { listEl.innerHTML = '<div style="padding:20px;text-align:center;font-size:12.5px;color:var(--br-muted)">No matching commands</div>'; return; }
       let lastGroup = "";
       listEl.innerHTML = items.map((it, idx) => {
@@ -1170,10 +1342,10 @@ ${cmdMd.html}
     }
     async function refresh(checkPrefill = false) {
       try {
-        const reqs = [fetch("/api/tabs").then((r) => r.json()).catch(() => []), fetch("/api/prefs").then((r) => r.json()).catch(() => prefs)];
+        const reqs = [fetch("/api/tabs").then((r) => r.json()).catch(() => []), fetch("/api/prefs").then((r) => r.json()).catch(() => prefs), fetch("/api/plugins").then((r) => r.json()).catch(() => [])];
         if (checkPrefill) reqs.push(fetch("/api/cmd-prefill").then((r) => r.json()).catch(() => ({ url: null })));
-        const [t, p, pre] = await Promise.all(reqs);
-        tabs = t || []; prefs = p || prefs;
+        const [t, p, pl, pre] = await Promise.all(reqs);
+        tabs = t || []; prefs = p || prefs; plugins = pl || [];
         if (checkPrefill && pre && pre.url && !input.value) {
           if (pre.url === "__TABS__") tabsFirst = true;
           else input.value = pre.url;
@@ -1185,11 +1357,11 @@ ${cmdMd.html}
     window.__openCmd = (initialUrl) => {
       tabsFirst = initialUrl === "__TABS__";
       input.value = tabsFirst ? "" : (initialUrl || "");
-      activeIdx = 0;
+      activeIdx = -1;
       refresh(false);
       setTimeout(() => { input.focus(); if (input.value) input.select(); }, 20);
     };
-    input.addEventListener("input", () => { activeIdx = 0; render(); });
+    input.addEventListener("input", () => { activeIdx = input.value.trim() ? 0 : -1; render(); });
     listEl.addEventListener("mousemove", (e) => {
       const btn = e.target.closest("[data-idx]");
       if (!btn) return;
@@ -1199,9 +1371,9 @@ ${cmdMd.html}
     listEl.addEventListener("click", (e) => { const btn = e.target.closest("[data-idx]"); if (!btn) return; const item = items[Number(btn.dataset.idx)]; if (item && item.run) item.run(); });
     window.addEventListener("keydown", (e) => {
       if (e.key === "Escape" || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k")) { e.preventDefault(); closeCmd(); }
-      else if (e.key === "ArrowDown") { e.preventDefault(); if (items.length) { activeIdx = (activeIdx + 1) % items.length; render(); } }
-      else if (e.key === "ArrowUp") { e.preventDefault(); if (items.length) { activeIdx = (activeIdx - 1 + items.length) % items.length; render(); } }
-      else if (e.key === "Enter") { e.preventDefault(); const item = items[activeIdx]; if (item && item.run) item.run(); }
+      else if (e.key === "ArrowDown") { e.preventDefault(); if (items.length) { activeIdx = activeIdx < 0 ? 0 : (activeIdx + 1) % items.length; render(); } }
+      else if (e.key === "ArrowUp") { e.preventDefault(); if (items.length) { activeIdx = activeIdx <= 0 ? items.length - 1 : activeIdx - 1; render(); } }
+      else if (e.key === "Enter") { e.preventDefault(); const item = activeIdx >= 0 ? items[activeIdx] : items[0]; if (item && item.run) item.run(); }
     });
     refresh(true);
   </script>
@@ -1291,8 +1463,417 @@ const certHtml = `<!doctype html>
 </html>
 `;
 
+const cookiesHtml = `<!doctype html>
+<html lang="en" data-on-theme="light">
+<head>
+  ${headCommon}
+  <title>Cookies Inspector</title>
+  <style>
+    body { display: flex; flex-direction: column; width: 100%; height: 100vh; border: 1px solid var(--br-border-strong); background: var(--br-bar); box-sizing: border-box; overflow: hidden; }
+    #ck-head { flex: 0 0 58px; padding: 10px 14px 10px 18px; background: var(--br-strip); border-bottom: 1px solid var(--br-border); display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: move; user-select: none; box-sizing: border-box; }
+    .ck-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .ck-title strong { font-size: 15px; font-weight: 600; display: block; line-height: 1.2; }
+    .ck-title span { font-size: 11.5px; color: var(--br-muted); display: block; }
+    .ck-acts { display: flex; align-items: center; gap: 6px; }
+    #ck-list { flex: 1; overflow-y: auto; padding: 10px 14px; display: flex; flex-direction: column; gap: 6px; }
+    .ck-row { background: var(--br-strip); border: 1px solid var(--br-border); border-radius: 9px; padding: 8px 11px; display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12px; }
+    .ck-main { min-width: 0; flex: 1; }
+    .ck-main strong { font-size: 12.5px; font-weight: 600; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ck-main span { font-size: 11px; color: var(--br-muted); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ck-tags { display: flex; gap: 4px; flex-shrink: 0; }
+  </style>
+</head>
+<body>
+  <div id="ck-head">
+    <div class="ck-title">
+      <i class="on-icon on-icon-shield-check" style="--on-icon-size:20px;color:var(--br-accent)" aria-hidden="true"></i>
+      <div><strong>Cookies Inspector</strong><span id="ck-sub">0 cookies in session</span></div>
+    </div>
+    <div class="ck-acts">
+      <button id="ck-ref" class="on-btn" data-variant="ghost" data-size="sm" type="button">Refresh</button>
+      <button id="ck-clr" class="on-btn" data-variant="ghost" data-size="sm" type="button">Clear All</button>
+      <button id="ck-close" class="br-icon-btn close" style="width:32px;height:32px;border-radius:8px" type="button" title="Close (Esc)" aria-label="Close">${icon("x", 18)}</button>
+    </div>
+  </div>
+  <div id="ck-list"></div>
+  <script type="module">
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const render = (arr) => {
+      document.getElementById("ck-sub").textContent = arr.length + " cookies in session";
+      const el = document.getElementById("ck-list");
+      if (!arr.length) { el.innerHTML = '<div style="padding:28px;text-align:center;color:var(--br-muted);font-size:12.5px">No cookies stored in this session.</div>'; return; }
+      el.innerHTML = arr.map((c) => \`<div class="ck-row"><div class="ck-main"><strong>\${esc(c.name)}</strong><span>\${esc(c.domain)}\${esc(c.path)}</span></div><div class="ck-tags">\${c.secure ? '<span class="on-badge" data-variant="accent">Secure</span>' : ""}\${c.httponly ? '<span class="on-badge">HttpOnly</span>' : ""}</div></div>\`).join("");
+    };
+    window.__refreshCookies = async () => {
+      window.__syncThemeFromPrefs && window.__syncThemeFromPrefs();
+      await fetch("/api/plugins/run", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: "cookies_refresh" }) }).catch(() => {});
+      setTimeout(async () => {
+        const arr = await fetch("/api/cookies").then((r) => r.json()).catch(() => []);
+        render(arr || []);
+      }, 250);
+    };
+    document.getElementById("ck-ref").addEventListener("click", () => window.__refreshCookies());
+    document.getElementById("ck-clr").addEventListener("click", async () => {
+      await fetch("/api/cookies/clear", { method: "POST" }).catch(() => {});
+      render([]);
+    });
+    document.getElementById("ck-close").addEventListener("click", () => fetch("/api/action?cmd=close_modal", { method: "POST" }).catch(() => {}));
+    window.addEventListener("keydown", (e) => { if (e.key === "Escape") fetch("/api/action?cmd=close_modal", { method: "POST" }).catch(() => {}); });
+    window.__refreshCookies();
+  </script>
+</body>
+</html>
+`;
+
+const historyHtml = `<!doctype html>
+<html lang="en" data-on-theme="light">
+<head>
+  ${headCommon}
+  <title>Session History</title>
+  <style>
+    body { display: flex; flex-direction: column; width: 100%; height: 100vh; border: 1px solid var(--br-border-strong); background: var(--br-bar); box-sizing: border-box; overflow: hidden; }
+    #hs-head { flex: 0 0 58px; padding: 10px 14px 10px 18px; background: var(--br-strip); border-bottom: 1px solid var(--br-border); display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: move; user-select: none; box-sizing: border-box; }
+    .hs-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .hs-title strong { font-size: 15px; font-weight: 600; display: block; line-height: 1.2; }
+    .hs-title span { font-size: 11.5px; color: var(--br-muted); display: block; }
+    .hs-acts { display: flex; align-items: center; gap: 6px; }
+    #hs-list { flex: 1; overflow-y: auto; padding: 10px 14px; display: flex; flex-direction: column; gap: 6px; }
+    .hs-row { width: 100%; text-align: left; background: var(--br-strip); border: 1px solid var(--br-border); border-radius: 9px; padding: 8px 11px; display: flex; align-items: center; justify-content: space-between; gap: 10px; font: inherit; color: var(--br-fg); cursor: pointer; }
+    .hs-row:hover { background: var(--br-hover); }
+    .hs-main { min-width: 0; flex: 1; }
+    .hs-main strong { font-size: 12.5px; font-weight: 600; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .hs-main span { font-size: 11px; color: var(--br-muted); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  </style>
+</head>
+<body>
+  <div id="hs-head">
+    <div class="hs-title">
+      <i class="on-icon on-icon-clock" style="--on-icon-size:20px;color:var(--br-accent)" aria-hidden="true"></i>
+      <div><strong>Session History</strong><span id="hs-sub">0 visited pages</span></div>
+    </div>
+    <div class="hs-acts">
+      <button id="hs-clr" class="on-btn" data-variant="ghost" data-size="sm" type="button">Clear</button>
+      <button id="hs-close" class="br-icon-btn close" style="width:32px;height:32px;border-radius:8px" type="button" title="Close (Esc)" aria-label="Close">${icon("x", 18)}</button>
+    </div>
+  </div>
+  <div id="hs-list"></div>
+  <script type="module">
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const render = (arr) => {
+      document.getElementById("hs-sub").textContent = arr.length + " visited pages";
+      const el = document.getElementById("hs-list");
+      if (!arr.length) { el.innerHTML = '<div style="padding:28px;text-align:center;color:var(--br-muted);font-size:12.5px">No visited pages recorded yet.</div>'; return; }
+      el.innerHTML = arr.map((h) => \`<button class="hs-row" type="button" data-url="\${esc(h.url)}"><div class="hs-main"><strong>\${esc(h.title || h.url)}</strong><span>\${esc(h.url)}</span></div><span style="font-size:11px;color:var(--br-muted);flex-shrink:0">\${new Date(h.ts * 1000).toLocaleTimeString()}</span></button>\`).join("");
+    };
+    window.__refreshHistory = async () => {
+      window.__syncThemeFromPrefs && window.__syncThemeFromPrefs();
+      const arr = await fetch("/api/history").then((r) => r.json()).catch(() => []);
+      render(arr || []);
+    };
+    document.getElementById("hs-list").addEventListener("click", async (e) => {
+      const btn = e.target.closest("[data-url]");
+      if (!btn) return;
+      await fetch("/api/navigate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url: btn.dataset.url }) }).catch(() => {});
+      fetch("/api/action?cmd=close_modal", { method: "POST" }).catch(() => {});
+    });
+    document.getElementById("hs-clr").addEventListener("click", async () => {
+      await fetch("/api/history/clear", { method: "POST" }).catch(() => {});
+      render([]);
+    });
+    document.getElementById("hs-close").addEventListener("click", () => fetch("/api/action?cmd=close_modal", { method: "POST" }).catch(() => {}));
+    window.addEventListener("keydown", (e) => { if (e.key === "Escape") fetch("/api/action?cmd=close_modal", { method: "POST" }).catch(() => {}); });
+    window.__refreshHistory();
+  </script>
+</body>
+</html>
+`;
+
+const pluginsHtml = `<!doctype html>
+<html lang="en" data-on-theme="light">
+<head>
+  ${headCommon}
+  <title>Plugins</title>
+  <style>
+    body { display: flex; flex-direction: column; width: 100%; height: 100vh; border: 1px solid var(--br-border-strong); background: var(--br-bar); box-sizing: border-box; overflow: hidden; }
+    #pl-head { flex: 0 0 48px; padding: 0 14px; border-bottom: 1px solid var(--br-border); background: var(--br-strip); display: flex; align-items: center; gap: 10px; flex-wrap: nowrap; }
+    #pl-input { flex: 1; border: 0; background: transparent; box-shadow: none !important; outline: none !important; padding: 4px 6px; font: inherit; font-size: 13.5px; color: var(--br-fg); }
+    #pl-list { flex: 1; max-height: none; padding: 6px; gap: 2px; overflow-y: auto; display: flex; flex-direction: column; }
+    .cmd-group { padding: 6px 10px 4px; font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--br-muted); }
+    .on-cmd-item { width: 100%; padding: 8px 10px; border-radius: 7px; font-size: 12.5px; color: var(--br-fg); gap: 10px; border: 0; background: transparent; display: flex; align-items: center; justify-content: space-between; cursor: pointer; text-align: left; font-family: inherit; }
+    .on-cmd-item[data-active="true"] { background: color-mix(in oklch, var(--br-accent) 18%, var(--br-omni)); }
+    .on-cmd-item .cmd-left { display: inline-flex; align-items: center; gap: 9px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .on-cmd-item .cmd-sub { font-size: 11px; color: var(--br-muted); margin-left: 6px; }
+    .on-cmd-item .on-kbd { flex-shrink: 0; }
+    #pl-foot { flex: 0 0 28px; padding: 0 12px; background: var(--br-strip); border-top: 1px solid var(--br-border); font-size: 11px; color: var(--br-muted); display: flex; align-items: center; justify-content: space-between; flex-wrap: nowrap; }
+  </style>
+</head>
+<body>
+  <div id="pl-head">
+    <i class="on-icon on-icon-layers" style="--on-icon-size:16px;color:var(--br-accent);flex-shrink:0" aria-hidden="true"></i>
+    <input id="pl-input" type="text" placeholder="Run plugin or open Marketplace..." autocomplete="off" />
+    <button id="pl-close" class="br-icon-btn close" style="width:28px;height:28px;border-radius:7px;flex-shrink:0" type="button" title="Close (Esc)" aria-label="Close">${icon("x", 16)}</button>
+  </div>
+  <div id="pl-list" class="on-cmd-list" role="listbox"></div>
+  <div id="pl-foot">
+    <span>↑↓ Navigate · Enter Run · Esc Close</span>
+    <span>Pure Oniya + Rust</span>
+  </div>
+  <script type="module">
+    const input = document.getElementById("pl-input");
+    const listEl = document.getElementById("pl-list");
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    let allPlugins = [], items = [], activeIdx = -1;
+    const closePl = () => fetch("/api/action?cmd=close_modal", { method: "POST" }).catch(() => {});
+    function buildItems() {
+      const ql = input.value.trim().toLowerCase(), out = [];
+      const active = allPlugins.filter((p) => p.installed && p.enabled && !["dns_doh", "vpn_proxy"].includes(p.id));
+      active.forEach((p) => {
+        if (!ql || p.name.toLowerCase().includes(ql) || p.category.toLowerCase().includes(ql)) {
+          out.push({
+            group: "Enabled Plugins",
+            icon: p.icon,
+            label: p.name,
+            sub: p.description,
+            kbd: p.category,
+            run: async () => {
+              await fetch("/api/plugins/run", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: p.id }) }).catch(() => {});
+              if (p.id === "player_mini") closePl();
+            },
+          });
+        }
+      });
+      if (!ql || "marketplace".includes(ql) || "plugins".includes(ql) || "install".includes(ql)) {
+        out.push({
+          group: "Marketplace",
+          icon: "on-icon-sliders",
+          label: "Browse Plugin Marketplace",
+          sub: "Install or configure Screenshot, Cookies, History, DoH, VPN",
+          kbd: "Settings",
+          run: () => fetch("/api/action?cmd=open_marketplace", { method: "POST" }).catch(() => {}),
+        });
+      }
+      return out;
+    }
+    function render() {
+      items = buildItems();
+      if (activeIdx >= items.length) activeIdx = Math.max(-1, items.length - 1);
+      if (!items.length) { listEl.innerHTML = '<div style="padding:20px;text-align:center;font-size:12.5px;color:var(--br-muted)">No matching plugins</div>'; return; }
+      let lastGroup = "";
+      listEl.innerHTML = items.map((it, idx) => {
+        let head = "";
+        if (it.group !== lastGroup) { lastGroup = it.group; head = \`<div class="cmd-group">\${esc(it.group)}</div>\`; }
+        return head + \`<button type="button" class="on-cmd-item" data-idx="\${idx}" data-active="\${idx === activeIdx}"><span class="cmd-left"><i class="on-icon \${esc(it.icon)}" style="--on-icon-size:15px;color:var(--br-muted)" aria-hidden="true"></i><span>\${esc(it.label)}</span><span class="cmd-sub">\${esc(it.sub)}</span></span><kbd class="on-kbd">\${esc(it.kbd)}</kbd></button>\`;
+      }).join("");
+    }
+    window.__refreshPlugins = async () => {
+      window.__syncThemeFromPrefs && window.__syncThemeFromPrefs();
+      allPlugins = await fetch("/api/plugins").then((r) => r.json()).catch(() => []);
+      input.value = "";
+      activeIdx = -1;
+      render();
+      setTimeout(() => input.focus(), 20);
+    };
+    input.addEventListener("input", () => { activeIdx = input.value.trim() ? 0 : -1; render(); });
+    listEl.addEventListener("mousemove", (e) => {
+      const btn = e.target.closest("[data-idx]");
+      if (!btn) return;
+      const idx = Number(btn.dataset.idx);
+      if (idx !== activeIdx) { activeIdx = idx; listEl.querySelectorAll(".on-cmd-item").forEach((el, i) => { el.dataset.active = String(i === activeIdx); }); }
+    });
+    listEl.addEventListener("click", (e) => { const btn = e.target.closest("[data-idx]"); if (!btn) return; const it = items[Number(btn.dataset.idx)]; if (it && it.run) it.run(); });
+    document.getElementById("pl-close").addEventListener("click", closePl);
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") { e.preventDefault(); closePl(); }
+      else if (e.key === "ArrowDown") { e.preventDefault(); if (items.length) { activeIdx = activeIdx < 0 ? 0 : (activeIdx + 1) % items.length; render(); } }
+      else if (e.key === "ArrowUp") { e.preventDefault(); if (items.length) { activeIdx = activeIdx <= 0 ? items.length - 1 : activeIdx - 1; render(); } }
+      else if (e.key === "Enter") { e.preventDefault(); const it = activeIdx >= 0 ? items[activeIdx] : items[0]; if (it && it.run) it.run(); }
+    });
+    window.__refreshPlugins();
+  </script>
+</body>
+</html>
+`;
+
+const screenshotHtml = `<!doctype html>
+<html lang="en" data-on-theme="light">
+<head>
+  ${headCommon}
+  <title>Screenshot</title>
+  <style>
+    body { display: flex; flex-direction: column; width: 100%; height: 100vh; border: 1px solid var(--br-border-strong); background: var(--br-bar); box-sizing: border-box; overflow: hidden; }
+    #sh-bar { flex: 0 0 48px; padding: 0 10px 0 12px; background: var(--br-strip); border-bottom: 1px solid var(--br-border); display: flex; align-items: center; gap: 6px; cursor: move; user-select: none; box-sizing: border-box; flex-wrap: nowrap; overflow: hidden; }
+    #sh-bar .on-btn { white-space: nowrap; flex-shrink: 0; }
+    .sh-sep { width: 1px; height: 18px; background: var(--br-border); margin: 0 1px; flex-shrink: 0; }
+    #sh-body { flex: 1; padding: 10px 12px; display: flex; flex-direction: column; justify-content: center; gap: 8px; overflow: hidden; box-sizing: border-box; }
+    .sh-cfg { display: flex; flex-direction: column; gap: 7px; background: var(--br-strip); border: 1px solid var(--br-border); border-radius: 10px; padding: 8px 10px; }
+    .sh-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }
+    .sh-prev { display: flex; align-items: center; gap: 10px; background: var(--br-strip); border: 1px solid var(--br-border); border-radius: 10px; padding: 8px 10px; }
+    .sh-prev img { width: 76px; height: 48px; object-fit: cover; border-radius: 6px; border: 1px solid var(--br-border); background: #000; flex-shrink: 0; }
+    .sh-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+    .sh-info strong { font-size: 12px; font-weight: 600; color: var(--br-fg); }
+    .sh-info span { font-size: 11px; color: var(--br-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  </style>
+</head>
+<body>
+  <div id="sh-bar">
+    <i class="on-icon on-icon-camera" style="--on-icon-size:16px;color:var(--br-accent);flex-shrink:0" aria-hidden="true"></i>
+    <button id="sh-area" class="on-btn" data-variant="primary" data-size="sm" type="button"><i class="on-icon on-icon-square" style="--on-icon-size:13px" aria-hidden="true"></i> Area</button>
+    <button id="sh-view" class="on-btn" data-variant="ghost" data-size="sm" type="button"><i class="on-icon on-icon-eye" style="--on-icon-size:13px" aria-hidden="true"></i> Visible</button>
+    <button id="sh-full" class="on-btn" data-variant="ghost" data-size="sm" type="button"><i class="on-icon on-icon-maximize" style="--on-icon-size:13px" aria-hidden="true"></i> Full Page</button>
+    <span style="flex:1;min-width:4px"></span>
+    <span class="sh-sep"></span>
+    <button id="sh-gear" class="br-icon-btn" style="width:28px;height:28px;border-radius:7px;flex-shrink:0" type="button" title="Screenshot Settings" aria-label="Settings"><i class="on-icon on-icon-sliders" style="--on-icon-size:15px" aria-hidden="true"></i></button>
+    <button id="sh-close" class="br-icon-btn close" style="width:28px;height:28px;border-radius:7px;flex-shrink:0" type="button" title="Close (Esc)" aria-label="Close">${icon("x", 16)}</button>
+  </div>
+  <div id="sh-body">
+    <div id="sh-cfg" class="sh-cfg" hidden>
+      <div class="sh-row"><span><strong>Auto-save captures</strong></span><input id="sh-auto" class="on-switch" type="checkbox" checked /></div>
+      <div class="sh-row"><input id="sh-dir" class="on-input" style="height:28px;font-size:11.5px;flex:1;min-width:0" placeholder="Save folder (default: ~/Pictures/Oniya)" /><button id="sh-save-cfg" class="on-btn" data-variant="primary" data-size="sm" type="button">Apply</button></div>
+    </div>
+    <div id="sh-status" style="font-size:12px;color:var(--br-muted);text-align:center">Select Area, Visible, or Full Page to capture.</div>
+    <div id="sh-prev" class="sh-prev" hidden>
+      <img id="sh-img" alt="Preview" />
+      <div class="sh-info"><strong id="sh-state">Captured</strong><span id="sh-path">Ready</span></div>
+      <button id="sh-save-btn" class="on-btn" data-variant="primary" data-size="sm" type="button" hidden>Save</button>
+    </div>
+  </div>
+  <script type="module">
+    let cfg = { autoSave: true, saveDir: "" };
+    const statusEl = document.getElementById("sh-status");
+    const prevEl = document.getElementById("sh-prev");
+    const cfgEl = document.getElementById("sh-cfg");
+    const loadCfg = async () => {
+      const all = await fetch("/api/plugins").then((r) => r.json()).catch(() => []);
+      const pl = (all || []).find((p) => p.id === "screenshot");
+      if (pl && pl.value) { try { cfg = { ...cfg, ...JSON.parse(pl.value) }; } catch {} }
+      document.getElementById("sh-auto").checked = cfg.autoSave !== false;
+      document.getElementById("sh-dir").value = cfg.saveDir || "";
+    };
+    const cropAndUpload = (url, crop) => new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        const sx = Math.max(0, Math.round(crop[0] * img.naturalWidth));
+        const sy = Math.max(0, Math.round(crop[1] * img.naturalHeight));
+        const sw = Math.max(1, Math.min(img.naturalWidth - sx, Math.round(crop[2] * img.naturalWidth)));
+        const sh = Math.max(1, Math.min(img.naturalHeight - sy, Math.round(crop[3] * img.naturalHeight)));
+        const cv = document.createElement("canvas");
+        cv.width = sw; cv.height = sh;
+        cv.getContext("2d").drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
+        cv.toBlob(async (blob) => {
+          if (!blob) { resolve({}); return; }
+          const out = await fetch("/api/screenshot/cropped", { method: "POST", body: blob }).then((r) => r.json()).catch(() => ({}));
+          resolve(out || {});
+        }, "image/png");
+      };
+      img.onerror = () => resolve({});
+      img.src = url;
+    });
+    let pollTmr = 0;
+    const pollResult = () => {
+      clearTimeout(pollTmr);
+      cfgEl.hidden = true;
+      prevEl.hidden = true;
+      statusEl.hidden = false;
+      statusEl.textContent = "Capturing...";
+      let tries = 0;
+      const step = async () => {
+        tries++;
+        const res = await fetch("/api/screenshot/last").then((r) => r.json()).catch(() => ({}));
+        if (res.error) {
+          pollTmr = 0;
+          statusEl.textContent = "Capture failed: " + res.error;
+          return;
+        }
+        if (res.hasPreview) {
+          pollTmr = 0;
+          const rawUrl = "/api/screenshot/preview.png?t=" + Date.now();
+          let finalRes = res;
+          if (Array.isArray(res.crop) && res.crop.length === 4) {
+            finalRes = await cropAndUpload(rawUrl, res.crop);
+          }
+          statusEl.hidden = true;
+          prevEl.hidden = false;
+          document.getElementById("sh-img").src = "/api/screenshot/preview.png?t=" + Date.now();
+          if (finalRes.path) {
+            document.getElementById("sh-state").textContent = "Saved to folder";
+            document.getElementById("sh-path").textContent = finalRes.path;
+            document.getElementById("sh-save-btn").hidden = true;
+          } else {
+            document.getElementById("sh-state").textContent = "Preview ready";
+            document.getElementById("sh-path").textContent = cfg.saveDir || "~/Pictures/Oniya";
+            document.getElementById("sh-save-btn").hidden = false;
+          }
+          return;
+        }
+        if (tries < 30) pollTmr = setTimeout(step, 180);
+        else { pollTmr = 0; statusEl.textContent = "Capture timed out — try again."; }
+      };
+      pollTmr = setTimeout(step, 180);
+    };
+    window.__refreshShot = async (fromRegion = false) => {
+      window.__syncThemeFromPrefs && window.__syncThemeFromPrefs();
+      await loadCfg();
+      if (fromRegion) pollResult();
+    };
+    const runCap = async (mode) => {
+      await fetch("/api/screenshot/capture", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ mode }) }).catch(() => {});
+      if (mode !== "select") pollResult();
+    };
+    document.getElementById("sh-area").addEventListener("click", () => runCap("select"));
+    document.getElementById("sh-view").addEventListener("click", () => runCap("viewport"));
+    document.getElementById("sh-full").addEventListener("click", () => runCap("full"));
+    document.getElementById("sh-gear").addEventListener("click", () => {
+      const show = cfgEl.hidden;
+      cfgEl.hidden = !show;
+      if (show) {
+        statusEl.hidden = true;
+        prevEl.hidden = true;
+      } else {
+        if (!pollTmr && statusEl.textContent === "Capturing...") {
+          statusEl.textContent = "Select Area, Visible, or Full Page to capture.";
+        }
+        statusEl.hidden = false;
+      }
+    });
+    document.getElementById("sh-save-cfg").addEventListener("click", async () => {
+      cfg = { autoSave: document.getElementById("sh-auto").checked, saveDir: document.getElementById("sh-dir").value.trim() };
+      await fetch("/api/plugins/toggle", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: "screenshot", value: JSON.stringify(cfg) }) }).catch(() => {});
+      cfgEl.hidden = true;
+      statusEl.hidden = false;
+      statusEl.textContent = "Settings saved.";
+    });
+    document.getElementById("sh-save-btn").addEventListener("click", async () => {
+      const res = await fetch("/api/screenshot/save", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ saveDir: cfg.saveDir }) }).then((r) => r.json()).catch(() => ({}));
+      if (res.path) {
+        document.getElementById("sh-state").textContent = "Saved to folder";
+        document.getElementById("sh-path").textContent = res.path;
+        document.getElementById("sh-save-btn").hidden = true;
+      }
+    });
+    document.getElementById("sh-close").addEventListener("click", () => fetch("/api/action?cmd=close_modal", { method: "POST" }).catch(() => {}));
+    window.addEventListener("keydown", (e) => { if (e.key === "Escape") fetch("/api/action?cmd=close_modal", { method: "POST" }).catch(() => {}); });
+    const shBar = document.getElementById("sh-bar");
+    let shDrag = null, shPend = { x: 0, y: 0 }, shBusy = false;
+    const shFlush = () => {
+      if (shBusy || (!shPend.x && !shPend.y)) return;
+      const { x, y } = shPend; shPend = { x: 0, y: 0 }; shBusy = true;
+      fetch("/api/modal/move?dx=" + x + "&dy=" + y, { method: "POST" }).catch(() => {}).finally(() => { shBusy = false; shFlush(); });
+    };
+    shBar.addEventListener("pointerdown", (e) => { if (e.target.closest("button")) return; shDrag = { x: e.screenX, y: e.screenY }; shBar.setPointerCapture(e.pointerId); });
+    shBar.addEventListener("pointermove", (e) => { if (!shDrag) return; shPend.x += e.screenX - shDrag.x; shPend.y += e.screenY - shDrag.y; shDrag = { x: e.screenX, y: e.screenY }; shFlush(); });
+    shBar.addEventListener("pointerup", () => { shDrag = null; });
+    window.__refreshShot();
+  </script>
+</body>
+</html>
+`;
+
 fs.writeFileSync(path.join(uiDir, "index.html"), toolbarHtml);
 fs.writeFileSync(path.join(uiDir, "cert.html"), certHtml);
+fs.writeFileSync(path.join(uiDir, "plugins.html"), pluginsHtml);
+fs.writeFileSync(path.join(uiDir, "screenshot.html"), screenshotHtml);
+fs.writeFileSync(path.join(uiDir, "cookies.html"), cookiesHtml);
+fs.writeFileSync(path.join(uiDir, "history.html"), historyHtml);
 fs.writeFileSync(path.join(uiDir, "menu.html"), menuHtml);
 fs.writeFileSync(path.join(uiDir, "inspector.html"), inspectorHtml);
 fs.writeFileSync(path.join(uiDir, "settings.html"), settingsHtml);

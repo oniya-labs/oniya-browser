@@ -83,11 +83,11 @@ struct Controller {
     active_id: String,
     tab_seq: usize,
     menu_popup: Option<PopupWin>,
-    inspector_popup: Option<PopupWin>,
-    settings_popup: Option<PopupWin>,
-    cmd_popup: Option<PopupWin>,
-    cert_popup: Option<PopupWin>,
+    modal_popup: Option<PopupWin>,
+    modal_kind: &'static str,
+    modal_size: (i32, i32),
     dock_overlay: Option<OverlayController>,
+    dev_tools_reg: Option<Registration>,
 }
 
 type SharedCtrl = StdRc<RefCell<Controller>>;
@@ -111,11 +111,11 @@ impl Controller {
             active_id: String::new(),
             tab_seq: 0,
             menu_popup: None,
-            inspector_popup: None,
-            settings_popup: None,
-            cmd_popup: None,
-            cert_popup: None,
+            modal_popup: None,
+            modal_kind: "",
+            modal_size: (0, 0),
             dock_overlay: None,
+            dev_tools_reg: None,
         }
     }
 
@@ -204,12 +204,21 @@ impl Controller {
             ),
             None => "document.documentElement.removeAttribute('data-on-palette');".to_string(),
         };
+        let preset_js = if self.prefs.preset != "none" && !self.prefs.preset.is_empty() {
+            format!(
+                "document.documentElement.setAttribute('data-on-preset',{p});",
+                p = serde_json::to_string(&self.prefs.preset).unwrap()
+            )
+        } else {
+            "document.documentElement.removeAttribute('data-on-preset');".to_string()
+        };
         let js = format!(
             "document.documentElement.setAttribute('data-on-theme',{t});\
              document.documentElement.setAttribute('data-accent',{a});\
              document.documentElement.setAttribute('data-layout',{lay});\
              document.documentElement.setAttribute('data-position',{pos});\
              {pal}\
+             {pre}\
              if(document.body){{\
              document.body.classList.toggle('raycast',{single});\
              document.body.classList.toggle('dock',{dock});\
@@ -225,6 +234,7 @@ impl Controller {
             lay = serde_json::to_string(&self.prefs.layout).unwrap(),
             pos = serde_json::to_string(&self.prefs.position).unwrap(),
             pal = palette_js,
+            pre = preset_js,
             single = is_single,
             dock = is_dock,
             dfloat = is_dock_float,
@@ -239,23 +249,15 @@ impl Controller {
         let popup_js = format!(
             "document.documentElement.setAttribute('data-on-theme',{t});\
              document.documentElement.setAttribute('data-accent',{a});\
-             {pal}",
+             {pal}{pre}",
             t = serde_json::to_string(theme).unwrap(),
             a = serde_json::to_string(&self.prefs.accent).unwrap(),
             pal = palette_js,
+            pre = preset_js
         );
         let zoom = (self.prefs.scale.clamp(0.75, 2.5)).ln() / 1.2_f64.ln();
         apply_zoom(self.toolbar_browser(), zoom);
-        for p in [
-            &self.menu_popup,
-            &self.inspector_popup,
-            &self.settings_popup,
-            &self.cmd_popup,
-            &self.cert_popup,
-        ]
-        .into_iter()
-        .flatten()
-        {
+        for p in [&self.menu_popup, &self.modal_popup].into_iter().flatten() {
             Self::exec_js(p.view.browser(), &popup_js);
             apply_zoom(p.view.browser(), zoom);
         }
@@ -266,10 +268,12 @@ impl Controller {
             self.prefs.dark,
         );
         let ff_js = force_font_js(&self.prefs.force_font);
+        let cr_js = webpage_corners_js(&self.prefs);
         for t in &self.tabs {
             Self::exec_js(t.view.browser(), &wt_js);
             Self::exec_js(t.view.browser(), &dp_js);
             Self::exec_js(t.view.browser(), &ff_js);
+            Self::exec_js(t.view.browser(), &cr_js);
             apply_zoom(t.view.browser(), zoom);
         }
     }
@@ -394,7 +398,7 @@ if(m){{const a=m[4]===undefined?1:parseFloat(m[4]);if(a>0.1){{const lum=(0.299*+
 if(isDark){{if(old)old.remove();return;}}
 if(!old){{
   const s=document.createElement("style");s.id=id;
-  s.textContent="html{{background:#111318!important;filter:invert(0.92) hue-rotate(180deg)}}img,video,picture,canvas,svg,[style*='background-image']{{filter:invert(1) hue-rotate(180deg)}}";
+  s.textContent="html{{background:#111318!important;filter:invert(1) hue-rotate(180deg)}}img,video,picture,canvas,svg,[style*='background-image']{{filter:invert(1) hue-rotate(180deg)}}#__oniya_corners{{filter:invert(1) hue-rotate(180deg)!important}}";
   (document.head||document.documentElement).appendChild(s);
 }}
 }})();"#,
@@ -460,6 +464,78 @@ s.textContent={css};
 }})();"#,
         link_js = link_js,
         css = serde_json::to_string(&format!("{sel}{{font-family:{stack}!important}}")).unwrap()
+    )
+}
+
+fn webpage_corners_js(prefs: &UiPrefs) -> String {
+    let is_vert = prefs.layout == "vertical" || prefs.position == "left" || prefs.position == "right";
+    let swap_scroll = prefs.scrollbar == "left"
+        || ((prefs.scrollbar == "auto" || prefs.scrollbar.is_empty()) && is_vert && prefs.position == "right");
+    let hide_scroll = prefs.scrollbar == "none";
+    let rtl_js = if hide_scroll {
+        r#"let st=document.getElementById("__oniya_rtl_scroll");if(!st){st=document.createElement("style");st.id="__oniya_rtl_scroll";(document.head||document.documentElement).appendChild(st);}st.textContent="html,body{scrollbar-width:none!important}html::-webkit-scrollbar,body::-webkit-scrollbar{display:none!important;width:0!important;height:0!important}";"#
+    } else if swap_scroll {
+        r#"let st=document.getElementById("__oniya_rtl_scroll");if(!st){st=document.createElement("style");st.id="__oniya_rtl_scroll";(document.head||document.documentElement).appendChild(st);}st.textContent="html{overflow:hidden!important;height:100%!important}body{height:100%!important;overflow-y:auto!important;overflow-x:hidden!important;direction:rtl!important}body>*{direction:ltr!important}";"#
+    } else {
+        r#"const st=document.getElementById("__oniya_rtl_scroll");if(st)st.remove();"#
+    };
+    let r = prefs.corner_radius.clamp(0, 32);
+    if r == 0 || (prefs.layout == "dock" && prefs.dock_float) {
+        return format!(
+            r#"(()=>{{{rtl_js}const e=document.getElementById("__oniya_corners");if(e)e.remove();}})();"#,
+            rtl_js = rtl_js
+        );
+    }
+    let strip = if prefs.dark {
+        match prefs.accent.as_str() {
+            "blue" => "#1c1f24",
+            "emerald" => "#1b2021",
+            "violet" => "#1e1d26",
+            "rose" => "#231c20",
+            "amber" => "#211e1a",
+            _ => "#191b20",
+        }
+    } else {
+        match prefs.accent.as_str() {
+            "blue" => "#dfe8f6",
+            "emerald" => "#ddefea",
+            "violet" => "#e8e6f6",
+            "rose" => "#f5e4ea",
+            "amber" => "#f5ece0",
+            _ => "#eef0f3",
+        }
+    };
+    let (c1, c2) = if is_vert {
+        if prefs.position == "right" {
+            (format!("top:0;right:0;background:radial-gradient(circle at 0 {r}px,transparent {r}px,C {r}.5px)"),
+             format!("bottom:0;right:0;background:radial-gradient(circle at 0 0,transparent {r}px,C {r}.5px)"))
+        } else {
+            (format!("top:0;left:0;background:radial-gradient(circle at {r}px {r}px,transparent {r}px,C {r}.5px)"),
+             format!("bottom:0;left:0;background:radial-gradient(circle at {r}px 0,transparent {r}px,C {r}.5px)"))
+        }
+    } else if prefs.position == "bottom" {
+        (format!("bottom:0;left:0;background:radial-gradient(circle at {r}px 0,transparent {r}px,C {r}.5px)"),
+         format!("bottom:0;right:0;background:radial-gradient(circle at 0 0,transparent {r}px,C {r}.5px)"))
+    } else {
+        (format!("top:0;left:0;background:radial-gradient(circle at {r}px {r}px,transparent {r}px,C {r}.5px)"),
+         format!("top:0;right:0;background:radial-gradient(circle at 0 {r}px,transparent {r}px,C {r}.5px)"))
+    };
+    let s1 = c1.replace('C', strip);
+    let s2 = c2.replace('C', strip);
+    format!(
+        r#"(()=>{{
+{rtl_js}
+const id="__oniya_corners";
+let h=document.getElementById(id);
+if(!h){{h=document.createElement("div");h.id=id;h.style.cssText="all:initial;position:fixed;inset:0;pointer-events:none;z-index:2147483646";const a=document.createElement("div"),b=document.createElement("div");h.appendChild(a);h.appendChild(b);(document.documentElement||document.body).appendChild(h);}}
+const base="position:fixed;width:{r}px;height:{r}px;pointer-events:none;";
+h.children[0].style.cssText=base+{s1};
+h.children[1].style.cssText=base+{s2};
+}})();"#,
+        rtl_js = rtl_js,
+        r = r,
+        s1 = serde_json::to_string(&s1).unwrap(),
+        s2 = serde_json::to_string(&s2).unwrap()
     )
 }
 
@@ -694,80 +770,97 @@ fn close_tab(ctrl: &SharedCtrl, id: &str) {
     }
 }
 
-fn ensure_popup(ctrl: &SharedCtrl, kind: &'static str, path: &str, w: i32, h: i32) {
-    let already = {
-        let c = ctrl.borrow();
-        match kind {
-            "menu" => c.menu_popup.is_some(),
-            "inspector" => c.inspector_popup.is_some(),
-            "settings" => c.settings_popup.is_some(),
-            "cmd" => c.cmd_popup.is_some(),
-            "cert" => c.cert_popup.is_some(),
-            _ => true,
+fn open_modal(
+    ctrl: &SharedCtrl,
+    kind: &'static str,
+    path: &str,
+    x: i32,
+    y: i32,
+    w: i32,
+    h: i32,
+    js: Option<&str>,
+) {
+    let old_popup = {
+        let mut c = ctrl.borrow_mut();
+        if c.modal_popup.is_some() && c.modal_size != (w, h) {
+            c.modal_kind = "";
+            c.modal_size = (0, 0);
+            c.modal_popup.take()
+        } else {
+            None
         }
     };
-    if already {
-        return;
+    if let Some(old) = old_popup {
+        old.window.close();
     }
-    let url_str = format!("{}/{}", ctrl.borrow().base_url, path);
-    let url = cef_str(&url_str);
-    let settings = BrowserSettings::default();
-    let mut client = ChromeClient::new(ctrl.clone());
-    let mut pop_del = AlloyViewDelegate::new();
-    let Some(bview) = browser_view_create(
-        Some(&mut client),
-        Some(&url),
-        Some(&settings),
-        None,
-        None,
-        Some(&mut pop_del),
-    ) else {
-        return;
-    };
-    let mut delegate = PopupWindowDelegate::new(ctrl.clone(), kind, bview.clone(), w, h);
-    let Some(win) = window_create_top_level(Some(&mut delegate)) else {
-        return;
-    };
-    win.set_always_on_top(1);
-    let pop = PopupWin {
-        window: win,
-        view: bview,
-        visible: false,
-    };
-    let mut c = ctrl.borrow_mut();
-    match kind {
-        "menu" => c.menu_popup = Some(pop),
-        "inspector" => c.inspector_popup = Some(pop),
-        "settings" => c.settings_popup = Some(pop),
-        "cmd" => c.cmd_popup = Some(pop),
-        "cert" => c.cert_popup = Some(pop),
-        _ => {}
-    }
-}
-
-fn show_popup_at(ctrl: &SharedCtrl, kind: &'static str, x: i32, y: i32, w: i32, h: i32, js: Option<&str>) {
-    let target = {
+    let (created_now, same_kind, target) = {
         let mut c = ctrl.borrow_mut();
-        let pop = match kind {
-            "menu" => c.menu_popup.as_mut(),
-            "inspector" => c.inspector_popup.as_mut(),
-            "settings" => c.settings_popup.as_mut(),
-            "cmd" => c.cmd_popup.as_mut(),
-            "cert" => c.cert_popup.as_mut(),
-            _ => None,
-        };
-        pop.map(|p| {
-            p.visible = true;
-            (p.window.clone(), p.view.clone())
-        })
+        if c.modal_popup.is_none() {
+            let url_str = format!("{}/{}", c.base_url, path);
+            let url = cef_str(&url_str);
+            let settings = BrowserSettings::default();
+            let mut client = ChromeClient::new(ctrl.clone());
+            let mut pop_del = AlloyViewDelegate::new();
+            let bview = browser_view_create(
+                Some(&mut client),
+                Some(&url),
+                Some(&settings),
+                None,
+                None,
+                Some(&mut pop_del),
+            );
+            if let Some(bv) = bview {
+                let mut delegate = PopupWindowDelegate::new(ctrl.clone(), "modal", bv.clone(), w, h);
+                if let Some(win) = window_create_top_level(Some(&mut delegate)) {
+                    win.set_always_on_top(1);
+                    c.modal_popup = Some(PopupWin {
+                        window: win,
+                        view: bv,
+                        visible: false,
+                    });
+                    c.modal_kind = kind;
+                    c.modal_size = (w, h);
+                }
+            }
+            (true, false, c.modal_popup.as_mut().map(|p| { p.visible = true; (p.window.clone(), p.view.clone()) }))
+        } else {
+            let same = c.modal_kind == kind;
+            let nav_url = if !same {
+                c.modal_kind = kind;
+                Some(format!("{}/{}", c.base_url, path))
+            } else {
+                None
+            };
+            let t = c.modal_popup.as_mut().map(|p| {
+                p.visible = true;
+                (p.window.clone(), p.view.clone(), nav_url)
+            });
+            (false, same, t.map(|(win, view, nu)| {
+                if let Some(u) = nu {
+                    if let Some(b) = view.browser() {
+                        if let Some(f) = b.main_frame() {
+                            let cs = cef_str(&u);
+                            f.load_url(Some(&cs));
+                        }
+                    }
+                }
+                (win, view)
+            }))
+        }
     };
+    let _ = created_now;
+    hide_popup(ctrl, "menu", None);
     if let Some((win, view)) = target {
         win.set_bounds(Some(&Rect { x, y, width: w, height: h }));
         win.set_always_on_top(1);
         win.show();
+        win.set_bounds(Some(&Rect { x, y, width: w, height: h }));
+        win.layout();
         ctrl.borrow().apply_chrome_prefs();
-        if let Some(code) = js {
-            Controller::exec_js(view.browser(), code);
+        if same_kind {
+            if let Some(code) = js {
+                Controller::exec_js(view.browser(), code);
+            }
         }
     }
 }
@@ -777,10 +870,7 @@ fn hide_popup(ctrl: &SharedCtrl, kind: &'static str, js: Option<&str>) {
         let mut c = ctrl.borrow_mut();
         let pop = match kind {
             "menu" => c.menu_popup.as_mut(),
-            "inspector" => c.inspector_popup.as_mut(),
-            "settings" => c.settings_popup.as_mut(),
-            "cmd" => c.cmd_popup.as_mut(),
-            "cert" => c.cert_popup.as_mut(),
+            "modal" | "inspector" | "settings" | "cmd" | "cert" => c.modal_popup.as_mut(),
             _ => None,
         };
         pop.and_then(|p| {
@@ -817,8 +907,6 @@ fn open_cmd_with_url(ctrl: &SharedCtrl, initial_url: Option<&str>) {
     });
     let w = ((540.0 * s).round() as i32).min((bounds.width - 40).max(400));
     let h = ((380.0 * s).round() as i32).min((bounds.height - 40).max(280));
-    ensure_popup(ctrl, "cmd", "cmd.html", w, h);
-    hide_popup(ctrl, "menu", None);
     let x = bounds.x + (bounds.width - w) / 2;
     let y = bounds.y + ((bounds.height - h) / 3).max(56);
     let js = match initial_url {
@@ -828,18 +916,16 @@ fn open_cmd_with_url(ctrl: &SharedCtrl, initial_url: Option<&str>) {
         ),
         None => "window.__openCmd && window.__openCmd();".to_string(),
     };
-    show_popup_at(ctrl, "cmd", x, y, w, h, Some(&js));
+    open_modal(ctrl, "cmd", "cmd.html", x, y, w, h, Some(&js));
 }
 
 fn toggle_cmd(ctrl: &SharedCtrl) {
-    let vis = ctrl
-        .borrow()
-        .cmd_popup
-        .as_ref()
-        .map(|p| p.visible)
-        .unwrap_or(false);
+    let vis = {
+        let c = ctrl.borrow();
+        c.modal_kind == "cmd" && c.modal_popup.as_ref().map(|p| p.visible).unwrap_or(false)
+    };
     if vis {
-        hide_popup(ctrl, "cmd", None);
+        hide_popup(ctrl, "modal", None);
     } else {
         open_cmd(ctrl);
     }
@@ -863,17 +949,16 @@ fn handle_cmd(ctrl: &SharedCtrl, cmd: BrowserCmd) {
         }
         BrowserCmd::ModalMove { dx, dy } => {
             let c = ctrl.borrow();
-            for pop in [&c.inspector_popup, &c.settings_popup, &c.cert_popup].into_iter().flatten() {
-                if !pop.visible {
-                    continue;
+            if let Some(pop) = &c.modal_popup {
+                if pop.visible {
+                    let b = pop.window.bounds();
+                    pop.window.set_bounds(Some(&Rect {
+                        x: b.x + dx as i32,
+                        y: b.y + dy as i32,
+                        width: b.width,
+                        height: b.height,
+                    }));
                 }
-                let b = pop.window.bounds();
-                pop.window.set_bounds(Some(&Rect {
-                    x: b.x + dx as i32,
-                    y: b.y + dy as i32,
-                    width: b.width,
-                    height: b.height,
-                }));
             }
         }
         BrowserCmd::WindowMove { dx, dy } => {
@@ -938,15 +1023,16 @@ fn handle_cmd(ctrl: &SharedCtrl, cmd: BrowserCmd) {
                     (
                         c.main_window.as_ref().map(|w| w.bounds()).unwrap_or_default(),
                         c.prefs.scale.clamp(0.75, 2.5),
-                        c.settings_popup.as_ref().map(|sp| sp.visible).unwrap_or(false),
+                        c.modal_kind == "settings" && c.modal_popup.as_ref().map(|sp| sp.visible).unwrap_or(false),
                     )
                 };
                 if vis {
                     let w = ((760.0 * s).round() as i32).min((wb.width - 40).max(520));
                     let h = ((480.0 * s).round() as i32).min((wb.height - 40).max(360));
-                    show_popup_at(
+                    open_modal(
                         ctrl,
                         "settings",
+                        "settings.html",
                         wb.x + (wb.width - w) / 2,
                         wb.y + (wb.height - h) / 2,
                         w,
@@ -963,19 +1049,19 @@ fn handle_cmd(ctrl: &SharedCtrl, cmd: BrowserCmd) {
                 (
                     c.main_window.as_ref().map(|w| w.bounds()).unwrap_or_default(),
                     c.prefs.scale.clamp(0.75, 2.5),
-                    c.settings_popup.as_ref().map(|sp| sp.visible).unwrap_or(false),
+                    c.modal_kind == "settings" && c.modal_popup.as_ref().map(|sp| sp.visible).unwrap_or(false),
                 )
             };
             if vis {
-                hide_popup(ctrl, "settings", None);
+                hide_popup(ctrl, "modal", None);
                 return;
             }
             let w = ((760.0 * s).round() as i32).min((wb.width - 40).max(520));
             let h = ((480.0 * s).round() as i32).min((wb.height - 40).max(360));
-            ensure_popup(ctrl, "settings", "settings.html", w, h);
-            show_popup_at(
+            open_modal(
                 ctrl,
                 "settings",
+                "settings.html",
                 wb.x + (wb.width - w) / 2,
                 wb.y + (wb.height - h) / 2,
                 w,
@@ -1059,10 +1145,10 @@ fn handle_cmd(ctrl: &SharedCtrl, cmd: BrowserCmd) {
                 };
                 let w = ((420.0 * s).round() as i32).min((wb.width - 40).max(340));
                 let h = ((360.0 * s).round() as i32).min((wb.height - 40).max(300));
-                ensure_popup(ctrl, "cert", "cert.html", w, h);
-                show_popup_at(
+                open_modal(
                     ctrl,
                     "cert",
+                    "cert.html",
                     wb.x + (wb.width - w) / 2,
                     wb.y + (wb.height - h) / 2,
                     w,
@@ -1070,14 +1156,13 @@ fn handle_cmd(ctrl: &SharedCtrl, cmd: BrowserCmd) {
                     Some("window.__refreshCert && window.__refreshCert();"),
                 );
             }
-            "close_cert" => hide_popup(ctrl, "cert", None),
+            "close_cert" | "close_cmd" | "close_settings" | "close_modal" => hide_popup(ctrl, "modal", None),
             "open_cmd_url" => {
                 let u = ctrl.borrow().active_url();
                 open_cmd_with_url(ctrl, Some(&u));
             }
-            "close_cmd" => hide_popup(ctrl, "cmd", None),
             "close_menu" => hide_popup(ctrl, "menu", None),
-            "open_settings" => {
+            "open_settings" | "open_marketplace" => {
                 let (wb, s) = {
                     let c = ctrl.borrow();
                     (
@@ -1087,19 +1172,48 @@ fn handle_cmd(ctrl: &SharedCtrl, cmd: BrowserCmd) {
                 };
                 let w = ((760.0 * s).round() as i32).min((wb.width - 40).max(520));
                 let h = ((480.0 * s).round() as i32).min((wb.height - 40).max(360));
-                ensure_popup(ctrl, "settings", "settings.html", w, h);
-                hide_popup(ctrl, "menu", None);
-                show_popup_at(
+                let path = if act == "open_marketplace" {
+                    "settings.html?tab=plugins"
+                } else {
+                    "settings.html"
+                };
+                let js = if act == "open_marketplace" {
+                    "window.__refreshSettings && window.__refreshSettings('plugins');"
+                } else {
+                    "window.__refreshSettings && window.__refreshSettings();"
+                };
+                open_modal(
                     ctrl,
                     "settings",
+                    path,
                     wb.x + (wb.width - w) / 2,
                     wb.y + (wb.height - h) / 2,
                     w,
                     h,
-                    None,
+                    Some(js),
                 );
             }
-            "close_settings" => hide_popup(ctrl, "settings", None),
+            "open_plugins" => {
+                let (wb, s) = {
+                    let c = ctrl.borrow();
+                    (
+                        c.main_window.as_ref().map(|w| w.bounds()).unwrap_or_default(),
+                        c.prefs.scale.clamp(0.75, 2.5),
+                    )
+                };
+                let w = ((540.0 * s).round() as i32).min((wb.width - 40).max(380));
+                let h = ((300.0 * s).round() as i32).min((wb.height - 40).max(240));
+                open_modal(
+                    ctrl,
+                    "plugins",
+                    "plugins.html",
+                    wb.x + (wb.width - w) / 2,
+                    wb.y + (wb.height - h) / 2,
+                    w,
+                    h,
+                    Some("window.__refreshPlugins && window.__refreshPlugins();"),
+                );
+            }
             "open_inspector" => {
                 let (wb, s) = {
                     let c = ctrl.borrow();
@@ -1108,13 +1222,12 @@ fn handle_cmd(ctrl: &SharedCtrl, cmd: BrowserCmd) {
                         c.prefs.scale.clamp(0.75, 2.5),
                     )
                 };
-                let w = ((960.0 * s).round() as i32).min((wb.width - 40).max(520));
-                let h = ((590.0 * s).round() as i32).min((wb.height - 40).max(380));
-                ensure_popup(ctrl, "inspector", "inspector.html", w, h);
-                hide_popup(ctrl, "menu", None);
-                show_popup_at(
+                let w = ((1140.0 * s).round() as i32).min((wb.width - 40).max(520));
+                let h = ((620.0 * s).round() as i32).min((wb.height - 40).max(380));
+                open_modal(
                     ctrl,
                     "inspector",
+                    "inspector.html",
                     wb.x + (wb.width - w) / 2,
                     wb.y + (wb.height - h) / 2,
                     w,
@@ -1125,7 +1238,7 @@ fn handle_cmd(ctrl: &SharedCtrl, cmd: BrowserCmd) {
             "close_inspector" => {
                 hide_popup(
                     ctrl,
-                    "inspector",
+                    "modal",
                     Some("window.__setInspectorVisible && window.__setInspectorVisible(false);"),
                 );
             }
@@ -1165,6 +1278,335 @@ fn handle_cmd(ctrl: &SharedCtrl, cmd: BrowserCmd) {
             }
             _ => {}
         },
+        BrowserCmd::PluginsUpdated => {}
+        BrowserCmd::PluginRun { id } => match id.as_str() {
+            "screenshot" => {
+                let (wb, s) = {
+                    let c = ctrl.borrow();
+                    (
+                        c.main_window.as_ref().map(|w| w.bounds()).unwrap_or_default(),
+                        c.prefs.scale.clamp(0.75, 2.5),
+                    )
+                };
+                let w = ((480.0 * s).round() as i32).min((wb.width - 40).max(380));
+                let h = ((148.0 * s).round() as i32).min((wb.height - 40).max(130));
+                open_modal(
+                    ctrl,
+                    "screenshot",
+                    "screenshot.html",
+                    wb.x + (wb.width - w) / 2,
+                    wb.y + 72,
+                    w,
+                    h,
+                    Some("window.__refreshShot && window.__refreshShot();"),
+                );
+            }
+            "cookies" | "cookies_refresh" => {
+                let state = ctrl.borrow().state.clone();
+                state.cookies.lock().unwrap().clear();
+                if let Some(mgr) = cookie_manager_get_global_manager(None) {
+                    let mut visitor = CookieCollector::new(state, Arc::new(std::sync::Mutex::new(Vec::new())));
+                    mgr.visit_all_cookies(Some(&mut visitor));
+                }
+                if id == "cookies" {
+                    let (wb, s) = {
+                        let c = ctrl.borrow();
+                        (
+                            c.main_window.as_ref().map(|w| w.bounds()).unwrap_or_default(),
+                            c.prefs.scale.clamp(0.75, 2.5),
+                        )
+                    };
+                    let w = ((640.0 * s).round() as i32).min((wb.width - 40).max(420));
+                    let h = ((460.0 * s).round() as i32).min((wb.height - 40).max(320));
+                    open_modal(
+                        ctrl,
+                        "cookies",
+                        "cookies.html",
+                        wb.x + (wb.width - w) / 2,
+                        wb.y + (wb.height - h) / 2,
+                        w,
+                        h,
+                        Some("window.__refreshCookies && window.__refreshCookies();"),
+                    );
+                }
+            }
+            "cookies_clear" => {
+                if let Some(mgr) = cookie_manager_get_global_manager(None) {
+                    mgr.delete_cookies(None, None, None);
+                }
+                ctrl.borrow().state.cookies.lock().unwrap().clear();
+            }
+            "history" => {
+                let (wb, s) = {
+                    let c = ctrl.borrow();
+                    (
+                        c.main_window.as_ref().map(|w| w.bounds()).unwrap_or_default(),
+                        c.prefs.scale.clamp(0.75, 2.5),
+                    )
+                };
+                let w = ((680.0 * s).round() as i32).min((wb.width - 40).max(420));
+                let h = ((480.0 * s).round() as i32).min((wb.height - 40).max(320));
+                open_modal(
+                    ctrl,
+                    "history",
+                    "history.html",
+                    wb.x + (wb.width - w) / 2,
+                    wb.y + (wb.height - h) / 2,
+                    w,
+                    h,
+                    Some("window.__refreshHistory && window.__refreshHistory();"),
+                );
+            }
+            "player_mini" => {
+                if let Some(b) = ctrl.borrow().active_browser() {
+                    if let Some(f) = b.main_frame() {
+                        let js = cef_str(
+                            "(()=>{const v=document.querySelector('video');if(!v)return;if(document.pictureInPictureElement){document.exitPictureInPicture().catch(()=>{});}else if(v.requestPictureInPicture){v.requestPictureInPicture().catch(()=>{});}})()",
+                        );
+                        let u = cef_str("");
+                        f.execute_java_script(Some(&js), Some(&u), 0);
+                    }
+                }
+            }
+            _ => {}
+        },
+        BrowserCmd::ScreenshotCapture { mode, x, y, w, h } => {
+            if mode == "select" {
+                hide_popup(ctrl, "modal", None);
+                if let Some(b) = ctrl.borrow().active_browser() {
+                    if let Some(f) = b.main_frame() {
+                        let js = cef_str(
+                            r#"(()=>{if(document.getElementById("__oniya_crop_ov"))return;
+const ov=document.createElement("div");ov.id="__oniya_crop_ov";
+ov.style.cssText="all:initial;position:fixed;inset:0;z-index:2147483647;cursor:crosshair;background:rgba(0,0,0,0.28);user-select:none;";
+const box=document.createElement("div");
+box.style.cssText="position:fixed;border:2px solid #3b82f6;background:rgba(59,130,246,0.14);box-shadow:0 0 0 9999px rgba(0,0,0,0.28);display:none;pointer-events:none;border-radius:4px;";
+const tag=document.createElement("div");
+tag.style.cssText="position:fixed;top:14px;left:50%;transform:translateX(-50%);padding:6px 12px;border-radius:999px;background:#111318;color:#fff;font:500 12px/1.2 sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.35);pointer-events:none;";
+tag.textContent="Drag to capture area · Esc to cancel";
+ov.appendChild(box);ov.appendChild(tag);(document.documentElement||document.body).appendChild(ov);
+let sx=0,sy=0,drag=false;
+const cleanup=(ok)=>{window.removeEventListener("keydown",onKey,true);ov.remove();if(!ok)console.log("__ONIYA_CROP_CANCEL__");};
+const onKey=(e)=>{if(e.key==="Escape"){e.preventDefault();cleanup(false);}};
+window.addEventListener("keydown",onKey,true);
+ov.addEventListener("mousedown",(e)=>{if(e.button!==0)return;drag=true;sx=e.clientX;sy=e.clientY;box.style.display="block";box.style.left=sx+"px";box.style.top=sy+"px";box.style.width="0";box.style.height="0";});
+ov.addEventListener("mousemove",(e)=>{if(!drag)return;const lx=Math.min(sx,e.clientX),ty=Math.min(sy,e.clientY),rw=Math.abs(e.clientX-sx),rh=Math.abs(e.clientY-sy);box.style.left=lx+"px";box.style.top=ty+"px";box.style.width=rw+"px";box.style.height=rh+"px";tag.textContent=Math.round(rw)+" × "+Math.round(rh)+" px";});
+ov.addEventListener("mouseup",(e)=>{if(!drag)return;drag=false;const lx=Math.min(sx,e.clientX),ty=Math.min(sy,e.clientY),rw=Math.abs(e.clientX-sx),rh=Math.abs(e.clientY-sy);const ok=rw>6&&rh>6;const vw=window.innerWidth||1,vh=window.innerHeight||1;const rect={x:Math.max(0,lx/vw),y:Math.max(0,ty/vh),w:Math.min(1,rw/vw),h:Math.min(1,rh/vh)};cleanup(ok);if(ok){requestAnimationFrame(()=>requestAnimationFrame(()=>{console.log("__ONIYA_CROP__:"+JSON.stringify(rect));}));}});
+})();"#,
+                        );
+                        let u = cef_str("");
+                        f.execute_java_script(Some(&js), Some(&u), 0);
+                    }
+                }
+                return;
+            }
+            if mode == "full" {
+                if let Some(b) = ctrl.borrow().active_browser() {
+                    if let Some(f) = b.main_frame() {
+                        let js = cef_str(
+                            r#"(()=>{const el=document.documentElement;console.log("__ONIYA_FULL__:"+JSON.stringify({w:Math.max(el.scrollWidth||0,window.innerWidth||800),h:Math.max(el.scrollHeight||0,window.innerHeight||600)}));})();"#,
+                        );
+                        let u = cef_str("");
+                        f.execute_java_script(Some(&js), Some(&u), 0);
+                    }
+                }
+                return;
+            }
+            let (browser, state, zoom) = {
+                let c = ctrl.borrow();
+                (c.active_browser(), c.state.clone(), c.prefs.scale.clamp(0.75, 2.5))
+            };
+            *state.last_screenshot.lock().unwrap() = None;
+            *state.last_screenshot_bytes.lock().unwrap() = None;
+            *state.last_screenshot_error.lock().unwrap() = None;
+            *state.last_screenshot_crop.lock().unwrap() = if mode == "region" && w > 0.0 && h > 0.0 {
+                Some([x, y, w, h])
+            } else {
+                None
+            };
+            if let Some(b) = browser {
+                if let Some(host) = b.host() {
+                    let mut obs = CaptureObserver::new(state);
+                    let reg = host.add_dev_tools_message_observer(Some(&mut obs));
+                    ctrl.borrow_mut().dev_tools_reg = reg;
+                    let mut params = dictionary_value_create();
+                    if let Some(ref p) = params {
+                        let kf = cef_str("fromSurface");
+                        p.set_bool(Some(&kf), 1);
+                        if mode == "full_clip" {
+                            let k = cef_str("captureBeyondViewport");
+                            p.set_bool(Some(&k), 1);
+                            if let Some(mut clip) = dictionary_value_create() {
+                                let (kx, ky, kw, kh, ks) = (
+                                    cef_str("x"),
+                                    cef_str("y"),
+                                    cef_str("width"),
+                                    cef_str("height"),
+                                    cef_str("scale"),
+                                );
+                                clip.set_double(Some(&kx), 0.0);
+                                clip.set_double(Some(&ky), 0.0);
+                                clip.set_double(Some(&kw), (w * zoom).max(1.0));
+                                clip.set_double(Some(&kh), (h * zoom).clamp(1.0, 16384.0));
+                                clip.set_double(Some(&ks), 1.0);
+                                let kc = cef_str("clip");
+                                p.set_dictionary(Some(&kc), Some(&mut clip));
+                            }
+                        }
+                    }
+                    let method = cef_str("Page.captureScreenshot");
+                    let sent = host.execute_dev_tools_method(1, Some(&method), params.as_mut());
+                    if sent == 0 {
+                        eprintln!("[oniya] execute_dev_tools_method returned 0");
+                        *ctrl.borrow().state.last_screenshot_error.lock().unwrap() =
+                            Some("DevTools rejected capture request".into());
+                    }
+                }
+            }
+            if mode == "region" {
+                let (wb, s) = {
+                    let c = ctrl.borrow();
+                    (
+                        c.main_window.as_ref().map(|w| w.bounds()).unwrap_or_default(),
+                        c.prefs.scale.clamp(0.75, 2.5),
+                    )
+                };
+                let mw = ((480.0 * s).round() as i32).min((wb.width - 40).max(380));
+                let mh = ((148.0 * s).round() as i32).min((wb.height - 40).max(130));
+                open_modal(
+                    ctrl,
+                    "screenshot",
+                    "screenshot.html",
+                    wb.x + (wb.width - mw) / 2,
+                    wb.y + 72,
+                    mw,
+                    mh,
+                    Some("window.__refreshShot && window.__refreshShot(true);"),
+                );
+            }
+        }
+    }
+}
+
+fn decode_b64(input: &str) -> Vec<u8> {
+    let mut out = Vec::with_capacity(input.len() * 3 / 4);
+    let mut buf: u32 = 0;
+    let mut bits: u8 = 0;
+    for b in input.bytes() {
+        let val = match b {
+            b'A'..=b'Z' => b - b'A',
+            b'a'..=b'z' => b - b'a' + 26,
+            b'0'..=b'9' => b - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            b'=' | b'\n' | b'\r' | b' ' | b'\t' => continue,
+            _ => continue,
+        };
+        buf = (buf << 6) | (val as u32);
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push(((buf >> bits) & 0xFF) as u8);
+        }
+    }
+    out
+}
+
+wrap_dev_tools_message_observer! {
+    struct CaptureObserver {
+        state: Arc<AppState>,
+    }
+    impl DevToolsMessageObserver {
+        fn on_dev_tools_method_result(
+            &self,
+            _browser: Option<&mut Browser>,
+            _message_id: ::std::os::raw::c_int,
+            success: ::std::os::raw::c_int,
+            result: Option<&[u8]>,
+        ) {
+            if success == 0 {
+                let msg = result
+                    .map(|b| String::from_utf8_lossy(b).to_string())
+                    .unwrap_or_else(|| "DevTools capture failed".into());
+                eprintln!("[oniya] Page.captureScreenshot failed: {msg}");
+                *self.state.last_screenshot_error.lock().unwrap() = Some(msg);
+                return;
+            }
+            let Some(bytes) = result else { return; };
+            let Ok(v) = serde_json::from_slice::<serde_json::Value>(bytes) else { return; };
+            let Some(b64) = v.get("data").and_then(|d| d.as_str()) else { return; };
+            let png = decode_b64(b64);
+            if png.is_empty() {
+                return;
+            }
+            let ts = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_millis())
+                .unwrap_or(0);
+            *self.state.last_screenshot_bytes.lock().unwrap() = Some(png.clone());
+            if self.state.last_screenshot_crop.lock().unwrap().is_some() {
+                return;
+            }
+            let (auto_save, save_dir) = {
+                let list = self.state.plugins.lock().unwrap();
+                let raw = list
+                    .iter()
+                    .find(|p| p.id == "screenshot")
+                    .map(|p| p.value.as_str())
+                    .unwrap_or("");
+                if let Ok(cfg) = serde_json::from_str::<serde_json::Value>(raw) {
+                    (
+                        cfg.get("autoSave").and_then(|x| x.as_bool()).unwrap_or(true),
+                        cfg.get("saveDir").and_then(|x| x.as_str()).unwrap_or("").to_string(),
+                    )
+                } else {
+                    (true, String::new())
+                }
+            };
+            if auto_save {
+                let dir = server::resolve_shot_dir(&save_dir);
+                let _ = std::fs::create_dir_all(&dir);
+                let fp = dir.join(format!("oniya-screenshot-{ts}.png"));
+                if std::fs::write(&fp, &png).is_ok() {
+                    *self.state.last_screenshot.lock().unwrap() =
+                        Some(fp.to_string_lossy().to_string());
+                }
+            }
+        }
+    }
+}
+
+wrap_cookie_visitor! {
+    struct CookieCollector {
+        state: Arc<AppState>,
+        items: Arc<std::sync::Mutex<Vec<server::CookieEntry>>>,
+    }
+    impl CookieVisitor {
+        fn visit(
+            &self,
+            cookie: Option<&Cookie>,
+            count: ::std::os::raw::c_int,
+            total: ::std::os::raw::c_int,
+            _delete_cookie: Option<&mut ::std::os::raw::c_int>,
+        ) -> ::std::os::raw::c_int {
+            if let Some(ck) = cookie {
+                let mut items = self.items.lock().unwrap();
+                if items.len() < 500 {
+                    items.push(server::CookieEntry {
+                        name: ck.name.to_string(),
+                        domain: ck.domain.to_string(),
+                        path: ck.path.to_string(),
+                        secure: ck.secure != 0,
+                        httponly: ck.httponly != 0,
+                    });
+                }
+            }
+            if count + 1 >= total {
+                let collected = std::mem::take(&mut *self.items.lock().unwrap());
+                *self.state.cookies.lock().unwrap() = collected;
+            }
+            1
+        }
     }
 }
 
@@ -1261,6 +1703,55 @@ wrap_display_handler! {
                     c.sync_tabs();
                 }
             }
+        }
+
+        fn on_console_message(
+            &self,
+            _browser: Option<&mut Browser>,
+            _level: LogSeverity,
+            message: Option<&CefString>,
+            _source: Option<&CefString>,
+            _line: ::std::os::raw::c_int,
+        ) -> ::std::os::raw::c_int {
+            let msg = cef_opt_to_string(message);
+            if msg == "__ONIYA_CROP_CANCEL__" {
+                self.ctrl
+                    .borrow()
+                    .state
+                    .send_cmd(BrowserCmd::PluginRun { id: "screenshot".into() });
+                return 1;
+            }
+            if let Some(rest) = msg.strip_prefix("__ONIYA_FULL__:") {
+                if let Ok(v) = serde_json::from_str::<serde_json::Value>(rest) {
+                    let w = v.get("w").and_then(|n| n.as_f64()).unwrap_or(1280.0);
+                    let h = v.get("h").and_then(|n| n.as_f64()).unwrap_or(800.0);
+                    self.ctrl.borrow().state.send_cmd(BrowserCmd::ScreenshotCapture {
+                        mode: "full_clip".into(),
+                        x: 0.0,
+                        y: 0.0,
+                        w,
+                        h,
+                    });
+                }
+                return 1;
+            }
+            if let Some(rest) = msg.strip_prefix("__ONIYA_CROP__:") {
+                if let Ok(v) = serde_json::from_str::<serde_json::Value>(rest) {
+                    let x = v.get("x").and_then(|n| n.as_f64()).unwrap_or(0.0);
+                    let y = v.get("y").and_then(|n| n.as_f64()).unwrap_or(0.0);
+                    let w = v.get("w").and_then(|n| n.as_f64()).unwrap_or(0.0);
+                    let h = v.get("h").and_then(|n| n.as_f64()).unwrap_or(0.0);
+                    self.ctrl.borrow().state.send_cmd(BrowserCmd::ScreenshotCapture {
+                        mode: "region".into(),
+                        x,
+                        y,
+                        w,
+                        h,
+                    });
+                }
+                return 1;
+            }
+            0
         }
     }
 }
@@ -1372,16 +1863,49 @@ wrap_load_handler! {
             if f.is_main() == 0 {
                 return;
             }
-            let (dark, web_theme, scale, dock_pad, force_font) = {
+            let (dark, web_theme, scale, dock_pad, force_font, corners_js, rec_history, state) = {
                 let c = self.ctrl.borrow();
+                let rec = c
+                    .state
+                    .plugins
+                    .lock()
+                    .unwrap()
+                    .iter()
+                    .any(|p| p.id == "history" && p.installed && p.enabled);
                 (
                     c.prefs.dark,
                     c.prefs.web_theme,
                     c.prefs.scale,
                     c.prefs.layout == "dock" && c.prefs.dock_float && !c.dock_collapsed,
                     c.prefs.force_font.clone(),
+                    webpage_corners_js(&c.prefs),
+                    rec,
+                    c.state.clone(),
                 )
             };
+            if rec_history {
+                let url_str = CefString::from(&f.url()).to_string();
+                if !url_str.is_empty() && !url_str.starts_with("http://127.0.0.1:") {
+                    let title = browser
+                        .as_ref()
+                        .and_then(|b| {
+                            let c = self.ctrl.borrow();
+                            c.tabs.iter().find(|t| t.view.browser().map(|tb| tb.identifier()) == Some(b.identifier())).map(|t| t.title.clone())
+                        })
+                        .unwrap_or_else(|| url_str.clone());
+                    let ts = std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .map(|d| d.as_secs() as i64)
+                        .unwrap_or(0);
+                    let mut h = state.history.lock().unwrap();
+                    if h.first().map(|e| e.url.as_str()) != Some(url_str.as_str()) {
+                        h.insert(0, server::HistoryEntry { url: url_str, title, ts });
+                        if h.len() > 500 {
+                            h.truncate(500);
+                        }
+                    }
+                }
+            }
             if (scale - 1.0).abs() > 0.01 {
                 if let Some(b) = browser {
                     if let Some(h) = b.host() {
@@ -1403,6 +1927,11 @@ wrap_load_handler! {
                 let ff = cef_str(&force_font_js(&force_font));
                 let url = cef_str("");
                 f.execute_java_script(Some(&ff), Some(&url), 0);
+            }
+            {
+                let cr = cef_str(&corners_js);
+                let url = cef_str("");
+                f.execute_java_script(Some(&cr), Some(&url), 0);
             }
             let js = cef_str(
                 r#"(()=>{if(window.__oniyaSwipeInit)return;window.__oniyaSwipeInit=true;
@@ -1655,7 +2184,7 @@ wrap_window_delegate! {
         fn on_window_destroyed(&self, _window: Option<&mut Window>) {
             let pops: Vec<Window> = {
                 let c = self.ctrl.borrow();
-                [&c.menu_popup, &c.inspector_popup, &c.settings_popup, &c.cmd_popup, &c.cert_popup]
+                [&c.menu_popup, &c.modal_popup]
                     .into_iter()
                     .flatten()
                     .map(|p| p.window.clone())
@@ -1723,10 +2252,21 @@ wrap_window_delegate! {
             if active == 0 {
                 let cmd = match self.kind {
                     "menu" => Some("close_menu"),
-                    "cmd" => Some("close_cmd"),
-                    "settings" => Some("close_settings"),
-                    "inspector" => Some("close_inspector"),
-                    "cert" => Some("close_cert"),
+                    "modal" | "cmd" | "settings" | "inspector" | "cert" => {
+                        let my_id = self.view.browser().map(|b| b.identifier());
+                        let c = self.ctrl.borrow();
+                        let cur_id = c
+                            .modal_popup
+                            .as_ref()
+                            .filter(|p| p.visible)
+                            .and_then(|p| p.view.browser())
+                            .map(|b| b.identifier());
+                        if my_id.is_some() && my_id == cur_id {
+                            Some("close_modal")
+                        } else {
+                            None
+                        }
+                    }
                     _ => None,
                 };
                 if let Some(c) = cmd {
@@ -1738,6 +2278,9 @@ wrap_window_delegate! {
             1
         }
         fn can_close(&self, _window: Option<&mut Window>) -> ::std::os::raw::c_int {
+            1
+        }
+        fn can_resize(&self, _window: Option<&mut Window>) -> ::std::os::raw::c_int {
             1
         }
         fn initial_bounds(&self, _window: Option<&mut Window>) -> Rect {
@@ -1815,13 +2358,61 @@ wrap_app! {
                 cl.append_switch(Some(&s1));
                 cl.append_switch(Some(&s2));
             }
-            let bg = cef_str("disable-background-networking");
-            let sy = cef_str("disable-sync");
             let ov_k = cef_str("overscroll-history-navigation");
             let ov_v = cef_str("1");
-            cl.append_switch(Some(&bg));
-            cl.append_switch(Some(&sy));
             cl.append_switch_with_value(Some(&ov_k), Some(&ov_v));
+            for sw in [
+                "disable-background-networking",
+                "disable-background-mode",
+                "disable-sync",
+                "disable-extensions",
+                "disable-component-update",
+                "disable-default-apps",
+                "disable-print-preview",
+                "disable-speech-api",
+                "disable-speech-synthesis-api",
+                "disable-domain-reliability",
+                "disable-client-side-phishing-detection",
+                "disable-breakpad",
+                "disable-crash-reporter",
+                "disable-field-trial-config",
+                "metrics-recording-only",
+                "no-report-upload",
+                "no-pings",
+                "process-per-site",
+                "enable-quic",
+            ] {
+                let s = cef_str(sw);
+                cl.append_switch(Some(&s));
+            }
+            for (k, v) in [
+                ("renderer-process-limit", "4"),
+                ("disk-cache-size", "1"),
+                ("media-cache-size", "1"),
+                ("disable-features", "OptimizationGuideModelDownloading,OptimizationHints,OptimizationGuideOnDeviceModel,OnDeviceModelService,MediaRouter,DialMediaRouteProvider,Translate,BackForwardCache,AutofillServerCommunication,Btm,PrivacySandboxSettings4,BrowsingTopics,Fledge,InterestFeedContentSuggestions,SafeBrowsingAsyncRealTimeCheck,PasswordLeakDetection,NetworkTimeServiceQuerying,MetricsReporting"),
+            ] {
+                let ck = cef_str(k);
+                let cv = cef_str(v);
+                cl.append_switch_with_value(Some(&ck), Some(&cv));
+            }
+            for pl in server::load_plugins() {
+                if !pl.installed || !pl.enabled {
+                    continue;
+                }
+                let val = pl.value.trim();
+                if pl.id == "dns_doh" && !val.is_empty() {
+                    let k1 = cef_str("dns-over-https-mode");
+                    let v1 = cef_str("secure");
+                    let k2 = cef_str("dns-over-https-templates");
+                    let v2 = cef_str(val);
+                    cl.append_switch_with_value(Some(&k1), Some(&v1));
+                    cl.append_switch_with_value(Some(&k2), Some(&v2));
+                } else if pl.id == "vpn_proxy" && !val.is_empty() {
+                    let k = cef_str("proxy-server");
+                    let v = cef_str(val);
+                    cl.append_switch_with_value(Some(&k), Some(&v));
+                }
+            }
         }
 
         fn browser_process_handler(&self) -> Option<BrowserProcessHandler> {

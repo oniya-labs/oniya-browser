@@ -76,6 +76,9 @@ jobs:
           $out = "dist/${{ matrix.artifact }}"
           New-Item -ItemType Directory -Force -Path $out | Out-Null
           Copy-Item -Recurse -Force "target/${{ matrix.target }}/release/*" $out -Exclude "*.pdb","*.rlib","*.lib","*.d","build","deps","examples","incremental",".fingerprint"
+          if (Test-Path "$out/locales") {
+            Get-ChildItem "$out/locales" -File | Where-Object { $_.Name -ne "en-US.pak" } | Remove-Item -Force
+          }
           Compress-Archive -Path "$out/*" -DestinationPath "dist/${{ matrix.artifact }}.zip" -Force
 
       - name: Package Unix artifact
@@ -84,6 +87,12 @@ jobs:
           mkdir -p "dist/${{ matrix.artifact }}"
           cp -r "target/${{ matrix.target }}/release/"* "dist/${{ matrix.artifact }}/" || true
           rm -rf "dist/${{ matrix.artifact }}/"{build,deps,examples,incremental,.fingerprint}
+          if [ -d "dist/${{ matrix.artifact }}/locales" ]; then
+            find "dist/${{ matrix.artifact }}/locales" -type f ! -name "en-US.pak" -delete
+          fi
+          if [ "${{ runner.os }}" = "Linux" ]; then
+            strip --strip-unneeded "dist/${{ matrix.artifact }}/oniya-browser-rs" "dist/${{ matrix.artifact }}/"*.so 2>/dev/null || true
+          fi
           tar -czf "dist/${{ matrix.artifact }}.tar.gz" -C dist "${{ matrix.artifact }}"
 
       - uses: actions/upload-artifact@v4

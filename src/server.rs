@@ -81,6 +81,12 @@ pub struct UiPrefs {
     pub dock_float: bool,
     #[serde(default = "default_force_font")]
     pub force_font: String,
+    #[serde(default = "default_preset")]
+    pub preset: String,
+    #[serde(default = "default_scrollbar")]
+    pub scrollbar: String,
+    #[serde(default = "default_corner_radius")]
+    pub corner_radius: i32,
 }
 
 fn default_layout() -> String {
@@ -107,6 +113,15 @@ fn default_true() -> bool {
 fn default_force_font() -> String {
     "none".into()
 }
+fn default_preset() -> String {
+    "none".into()
+}
+fn default_scrollbar() -> String {
+    "auto".into()
+}
+fn default_corner_radius() -> i32 {
+    18
+}
 
 impl Default for UiPrefs {
     fn default() -> Self {
@@ -123,6 +138,9 @@ impl Default for UiPrefs {
             scale: 1.0,
             dock_float: false,
             force_font: default_force_font(),
+            preset: default_preset(),
+            scrollbar: default_scrollbar(),
+            corner_radius: default_corner_radius(),
         }
     }
 }
@@ -161,6 +179,7 @@ pub fn load_prefs() -> UiPrefs {
     if p.scale < 0.75 || p.scale > 2.5 {
         p.scale = 1.0;
     }
+    p.corner_radius = p.corner_radius.clamp(0, 32);
     p
 }
 
@@ -172,6 +191,161 @@ pub fn save_prefs(p: &UiPrefs) {
     if let Ok(json) = serde_json::to_string_pretty(p) {
         let _ = std::fs::write(fp, json);
     }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PluginInfo {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    pub category: String,
+    pub icon: String,
+    pub version: String,
+    pub installed: bool,
+    pub enabled: bool,
+    #[serde(default)]
+    pub value: String,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct HistoryEntry {
+    pub url: String,
+    pub title: String,
+    pub ts: i64,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct CookieEntry {
+    pub name: String,
+    pub domain: String,
+    pub path: String,
+    pub secure: bool,
+    pub httponly: bool,
+}
+
+pub fn default_plugins() -> Vec<PluginInfo> {
+    vec![
+        PluginInfo {
+            id: "screenshot".into(),
+            name: "Screenshot".into(),
+            description: "Capture region, visible, or full page to PNG.".into(),
+            category: "Tools".into(),
+            icon: "on-icon-camera".into(),
+            version: "1.0.0".into(),
+            installed: false,
+            enabled: false,
+            value: r#"{"autoSave":true,"saveDir":""}"#.into(),
+        },
+        PluginInfo {
+            id: "cookies".into(),
+            name: "Cookies Inspector".into(),
+            description: "Inspect and clear live session cookies.".into(),
+            category: "Privacy".into(),
+            icon: "on-icon-shield-check".into(),
+            version: "1.0.0".into(),
+            installed: false,
+            enabled: false,
+            value: String::new(),
+        },
+        PluginInfo {
+            id: "history".into(),
+            name: "Session History".into(),
+            description: "Opt-in visited pages log (off by default).".into(),
+            category: "Privacy".into(),
+            icon: "on-icon-clock".into(),
+            version: "1.0.0".into(),
+            installed: false,
+            enabled: false,
+            value: String::new(),
+        },
+        PluginInfo {
+            id: "player_mini".into(),
+            name: "PlayerMini".into(),
+            description: "Pop active video into an always-on-top mini player.".into(),
+            category: "Media".into(),
+            icon: "on-icon-play".into(),
+            version: "1.0.0".into(),
+            installed: false,
+            enabled: false,
+            value: String::new(),
+        },
+        PluginInfo {
+            id: "dns_doh".into(),
+            name: "DNS over HTTPS".into(),
+            description: "Encrypt DNS queries (Cloudflare, Quad9, AdGuard, Custom).".into(),
+            category: "Network".into(),
+            icon: "on-icon-globe".into(),
+            version: "1.0.0".into(),
+            installed: false,
+            enabled: false,
+            value: "https://cloudflare-dns.com/dns-query".into(),
+        },
+        PluginInfo {
+            id: "vpn_proxy".into(),
+            name: "VPN Proxy".into(),
+            description: "Route browser traffic via local SOCKS5 / HTTP / WARP tunnel.".into(),
+            category: "Network".into(),
+            icon: "on-icon-lock".into(),
+            version: "1.0.0".into(),
+            installed: false,
+            enabled: false,
+            value: "socks5://127.0.0.1:1080".into(),
+        },
+    ]
+}
+
+fn plugins_path() -> std::path::PathBuf {
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            if dir.join("plugins.json").exists() {
+                return dir.join("plugins.json");
+            }
+        }
+    }
+    std::path::PathBuf::from("plugins.json")
+}
+
+pub fn load_plugins() -> Vec<PluginInfo> {
+    let mut catalog = default_plugins();
+    let fp = plugins_path();
+    if let Ok(data) = std::fs::read_to_string(&fp) {
+        if let Ok(saved) = serde_json::from_str::<Vec<PluginInfo>>(&data) {
+            for item in &mut catalog {
+                if let Some(s) = saved.iter().find(|x| x.id == item.id) {
+                    item.installed = s.installed;
+                    item.enabled = s.enabled;
+                    if !s.value.is_empty() {
+                        item.value = s.value.clone();
+                    }
+                }
+            }
+        }
+    }
+    catalog
+}
+
+pub fn save_plugins(list: &[PluginInfo]) {
+    let fp = plugins_path();
+    if let Ok(json) = serde_json::to_string_pretty(list) {
+        let _ = std::fs::write(fp, json);
+    }
+}
+
+pub fn resolve_shot_dir(raw: &str) -> PathBuf {
+    let t = raw.trim();
+    if !t.is_empty() {
+        if let Some(rest) = t.strip_prefix("~/") {
+            if let Ok(h) = std::env::var("HOME") {
+                return PathBuf::from(h).join(rest);
+            }
+        }
+        return PathBuf::from(t);
+    }
+    if let Ok(h) = std::env::var("HOME") {
+        return PathBuf::from(h).join("Pictures").join("Oniya");
+    }
+    PathBuf::from("screenshots")
 }
 
 #[derive(Debug)]
@@ -187,6 +361,9 @@ pub enum BrowserCmd {
     WindowMove { dx: f64, dy: f64 },
     DockMove { dx: f64, dy: f64 },
     PrefsUpdated(UiPrefs),
+    PluginsUpdated,
+    PluginRun { id: String },
+    ScreenshotCapture { mode: String, x: f64, y: f64, w: f64, h: f64 },
 }
 
 pub struct AppState {
@@ -194,6 +371,13 @@ pub struct AppState {
     pub blocklist: Mutex<Vec<BlockEntry>>,
     pub tabs: Mutex<Vec<TabInfo>>,
     pub prefs: Mutex<UiPrefs>,
+    pub plugins: Mutex<Vec<PluginInfo>>,
+    pub history: Mutex<Vec<HistoryEntry>>,
+    pub cookies: Mutex<Vec<CookieEntry>>,
+    pub last_screenshot: Mutex<Option<String>>,
+    pub last_screenshot_bytes: Mutex<Option<Vec<u8>>>,
+    pub last_screenshot_crop: Mutex<Option<[f64; 4]>>,
+    pub last_screenshot_error: Mutex<Option<String>>,
     pub cert: Mutex<CertInfo>,
     pub cmd_prefill: Mutex<Option<String>>,
     clients: Mutex<Vec<mpsc::Sender<String>>>,
@@ -207,6 +391,13 @@ impl AppState {
             blocklist: Mutex::new(Vec::new()),
             tabs: Mutex::new(Vec::new()),
             prefs: Mutex::new(prefs),
+            plugins: Mutex::new(load_plugins()),
+            history: Mutex::new(Vec::new()),
+            cookies: Mutex::new(Vec::new()),
+            last_screenshot: Mutex::new(None),
+            last_screenshot_bytes: Mutex::new(None),
+            last_screenshot_crop: Mutex::new(None),
+            last_screenshot_error: Mutex::new(None),
             cert: Mutex::new(CertInfo::default()),
             cmd_prefill: Mutex::new(None),
             clients: Mutex::new(Vec::new()),
@@ -625,6 +816,175 @@ fn handle_conn(mut stream: TcpStream, state: Arc<AppState>) -> std::io::Result<(
             state.send_cmd(BrowserCmd::DockMove { dx, dy });
             write_json(&mut stream, 200, r#"{"ok":true}"#)
         }
+        ("GET", "/api/plugins") => {
+            let list = state.plugins.lock().unwrap();
+            let json = serde_json::to_string(&*list).unwrap_or_else(|_| "[]".into());
+            write_json(&mut stream, 200, &json)
+        }
+        ("POST", "/api/plugins/toggle") => {
+            #[derive(Deserialize)]
+            #[serde(rename_all = "camelCase")]
+            struct Req {
+                id: String,
+                installed: Option<bool>,
+                enabled: Option<bool>,
+                value: Option<String>,
+            }
+            if let Ok(req) = serde_json::from_slice::<Req>(&body) {
+                let mut list = state.plugins.lock().unwrap();
+                if let Some(p) = list.iter_mut().find(|x| x.id == req.id) {
+                    if let Some(i) = req.installed {
+                        p.installed = i;
+                        if !i {
+                            p.enabled = false;
+                        }
+                    }
+                    if let Some(e) = req.enabled {
+                        p.enabled = e;
+                        if e {
+                            p.installed = true;
+                        }
+                    }
+                    if let Some(v) = req.value {
+                        p.value = v;
+                    }
+                    save_plugins(&list);
+                    state.send_cmd(BrowserCmd::PluginsUpdated);
+                }
+            }
+            let list = state.plugins.lock().unwrap();
+            let json = serde_json::to_string(&*list).unwrap_or_else(|_| "[]".into());
+            write_json(&mut stream, 200, &json)
+        }
+        ("POST", "/api/plugins/run") => {
+            #[derive(Deserialize)]
+            struct Req {
+                id: String,
+            }
+            if let Ok(req) = serde_json::from_slice::<Req>(&body) {
+                state.send_cmd(BrowserCmd::PluginRun { id: req.id });
+            }
+            write_json(&mut stream, 200, r#"{"ok":true}"#)
+        }
+        ("GET", "/api/history") => {
+            let hist = state.history.lock().unwrap();
+            let json = serde_json::to_string(&*hist).unwrap_or_else(|_| "[]".into());
+            write_json(&mut stream, 200, &json)
+        }
+        ("POST", "/api/history/clear") => {
+            state.history.lock().unwrap().clear();
+            write_json(&mut stream, 200, r#"{"ok":true}"#)
+        }
+        ("GET", "/api/cookies") => {
+            state.send_cmd(BrowserCmd::PluginRun { id: "cookies_refresh".into() });
+            let list = state.cookies.lock().unwrap();
+            let json = serde_json::to_string(&*list).unwrap_or_else(|_| "[]".into());
+            write_json(&mut stream, 200, &json)
+        }
+        ("POST", "/api/cookies/clear") => {
+            state.send_cmd(BrowserCmd::PluginRun { id: "cookies_clear".into() });
+            write_json(&mut stream, 200, r#"{"ok":true}"#)
+        }
+        ("POST", "/api/screenshot/capture") => {
+            #[derive(Deserialize, Default)]
+            struct Req {
+                mode: Option<String>,
+                x: Option<f64>,
+                y: Option<f64>,
+                w: Option<f64>,
+                h: Option<f64>,
+            }
+            let req: Req = serde_json::from_slice(&body).unwrap_or_default();
+            state.send_cmd(BrowserCmd::ScreenshotCapture {
+                mode: req.mode.unwrap_or_else(|| "viewport".into()),
+                x: req.x.unwrap_or(0.0),
+                y: req.y.unwrap_or(0.0),
+                w: req.w.unwrap_or(0.0),
+                h: req.h.unwrap_or(0.0),
+            });
+            write_json(&mut stream, 200, r#"{"ok":true}"#)
+        }
+        ("POST", "/api/screenshot/save") => {
+            #[derive(Deserialize, Default)]
+            #[serde(rename_all = "camelCase")]
+            struct Req {
+                save_dir: Option<String>,
+            }
+            let req: Req = serde_json::from_slice(&body).unwrap_or_default();
+            let bytes = state.last_screenshot_bytes.lock().unwrap().clone();
+            let Some(png) = bytes else {
+                return write_json(&mut stream, 404, r#"{"error":"no capture"}"#);
+            };
+            let dir = resolve_shot_dir(req.save_dir.as_deref().unwrap_or(""));
+            let _ = std::fs::create_dir_all(&dir);
+            let ts = now_nanos() / 1_000_000;
+            let fp = dir.join(format!("oniya-screenshot-{ts}.png"));
+            if std::fs::write(&fp, &png).is_ok() {
+                let s = fp.to_string_lossy().to_string();
+                *state.last_screenshot.lock().unwrap() = Some(s.clone());
+                let json = serde_json::json!({ "path": s }).to_string();
+                return write_json(&mut stream, 200, &json);
+            }
+            write_json(&mut stream, 500, r#"{"error":"write failed"}"#)
+        }
+        ("GET", "/api/screenshot/preview.png") => {
+            let bytes = state.last_screenshot_bytes.lock().unwrap().clone();
+            if let Some(png) = bytes {
+                return write_bytes(&mut stream, "200 OK", "image/png", &png);
+            }
+            write_bytes(&mut stream, "404 Not Found", "text/plain", b"no preview")
+        }
+        ("POST", "/api/screenshot/cropped") => {
+            if body.is_empty() {
+                return write_json(&mut stream, 400, r#"{"error":"empty"}"#);
+            }
+            *state.last_screenshot_bytes.lock().unwrap() = Some(body.clone());
+            *state.last_screenshot_crop.lock().unwrap() = None;
+            let (auto_save, save_dir) = {
+                let list = state.plugins.lock().unwrap();
+                let raw = list
+                    .iter()
+                    .find(|p| p.id == "screenshot")
+                    .map(|p| p.value.as_str())
+                    .unwrap_or("");
+                if let Ok(cfg) = serde_json::from_str::<serde_json::Value>(raw) {
+                    (
+                        cfg.get("autoSave").and_then(|x| x.as_bool()).unwrap_or(true),
+                        cfg.get("saveDir").and_then(|x| x.as_str()).unwrap_or("").to_string(),
+                    )
+                } else {
+                    (true, String::new())
+                }
+            };
+            let mut saved_path: Option<String> = None;
+            if auto_save {
+                let dir = resolve_shot_dir(&save_dir);
+                let _ = std::fs::create_dir_all(&dir);
+                let ts = now_nanos() / 1_000_000;
+                let fp = dir.join(format!("oniya-screenshot-{ts}.png"));
+                if std::fs::write(&fp, &body).is_ok() {
+                    let s = fp.to_string_lossy().to_string();
+                    *state.last_screenshot.lock().unwrap() = Some(s.clone());
+                    saved_path = Some(s);
+                }
+            }
+            let json = serde_json::json!({ "path": saved_path, "hasPreview": true }).to_string();
+            write_json(&mut stream, 200, &json)
+        }
+        ("GET", "/api/screenshot/last") => {
+            let path = state.last_screenshot.lock().unwrap().clone();
+            let has_bytes = state.last_screenshot_bytes.lock().unwrap().is_some();
+            let crop = *state.last_screenshot_crop.lock().unwrap();
+            let error = state.last_screenshot_error.lock().unwrap().clone();
+            let json = serde_json::to_string(&serde_json::json!({
+                "path": path,
+                "hasPreview": has_bytes,
+                "crop": crop,
+                "error": error
+            }))
+            .unwrap_or_else(|_| r#"{"path":null,"hasPreview":false,"crop":null,"error":null}"#.into());
+            write_json(&mut stream, 200, &json)
+        }
         _ => {
             let asset_path = path.trim_start_matches('/');
             let asset_path = if asset_path.is_empty() {
@@ -654,6 +1014,16 @@ fn handle_conn(mut stream: TcpStream, state: Arc<AppState>) -> std::io::Result<(
             }
         }
     }
+}
+
+fn write_bytes(stream: &mut TcpStream, status: &str, mime: &str, body: &[u8]) -> std::io::Result<()> {
+    let header = format!(
+        "HTTP/1.1 {status}\r\nContent-Type: {mime}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n",
+        body.len()
+    );
+    stream.write_all(header.as_bytes())?;
+    stream.write_all(body)?;
+    stream.flush()
 }
 
 fn write_json(stream: &mut TcpStream, status: u16, body: &str) -> std::io::Result<()> {

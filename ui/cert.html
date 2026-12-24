@@ -41,13 +41,26 @@
       --br-accent-fg: var(--on-accent-fg, #ffffff);
       --br-hover: rgba(15, 23, 42, 0.06);
     }
+    html[data-on-preset] {
+      --br-strip: var(--on-bg);
+      --br-bar: var(--on-surface);
+      --br-omni: var(--on-surface-muted);
+      --br-omni-hover: color-mix(in oklch, var(--on-surface-muted) 88%, var(--on-fg) 12%);
+      --br-border: var(--on-border);
+      --br-border-strong: color-mix(in oklch, var(--on-border) 80%, var(--on-fg) 20%);
+      --br-fg: var(--on-fg);
+      --br-muted: var(--on-fg-muted);
+      --br-accent: var(--on-accent);
+      --br-accent-fg: var(--on-accent-fg);
+      --br-hover: color-mix(in oklch, var(--on-fg) 8%, transparent);
+    }
     html, body { margin: 0; padding: 0; font-family: "DM Sans", var(--on-font-sans, system-ui, -apple-system, sans-serif); background: var(--br-bar); color: var(--br-fg); overflow: hidden; }
     button, input, select, textarea { font-family: inherit; }
     .br-icon-btn { -webkit-app-region: no-drag; width: 30px; height: 30px; padding: 0; border: 0; border-radius: var(--on-radius-sm, 6px); background: transparent; color: var(--br-muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; transition: background 120ms ease, color 120ms ease; }
     .br-icon-btn:hover { background: var(--br-hover); color: var(--br-fg); }
     .br-icon-btn.close:hover { background: #e11d48; color: #fff; }
   </style>
-  <script>try{var t=localStorage.getItem("on-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-on-theme",t);}catch(e){}window.__syncThemeFromPrefs=function(){fetch("/api/prefs").then(function(r){return r.json();}).then(function(p){var d=document.documentElement;d.setAttribute("data-on-theme",p.dark===false?"light":"dark");d.setAttribute("data-accent",p.accent||"none");if(["blue","emerald","violet","rose","amber"].indexOf(p.accent)>=0)d.setAttribute("data-on-palette",p.accent);else d.removeAttribute("data-on-palette");}).catch(function(){});};window.__syncThemeFromPrefs();</script>
+  <script>try{var t=localStorage.getItem("on-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-on-theme",t);}catch(e){}window.__syncThemeFromPrefs=function(){fetch("/api/prefs").then(function(r){return r.json();}).then(function(p){var d=document.documentElement;d.setAttribute("data-on-theme",p.dark===false?"light":"dark");d.setAttribute("data-accent",p.accent||"none");if(["blue","emerald","violet","rose","amber"].indexOf(p.accent)>=0)d.setAttribute("data-on-palette",p.accent);else d.removeAttribute("data-on-palette");if(p.preset&&p.preset!=="none")d.setAttribute("data-on-preset",p.preset);else d.removeAttribute("data-on-preset");}).catch(function(){});};window.__syncThemeFromPrefs();</script>
 
   <title>Connection Security</title>
   <style>

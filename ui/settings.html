@@ -41,13 +41,26 @@
       --br-accent-fg: var(--on-accent-fg, #ffffff);
       --br-hover: rgba(15, 23, 42, 0.06);
     }
+    html[data-on-preset] {
+      --br-strip: var(--on-bg);
+      --br-bar: var(--on-surface);
+      --br-omni: var(--on-surface-muted);
+      --br-omni-hover: color-mix(in oklch, var(--on-surface-muted) 88%, var(--on-fg) 12%);
+      --br-border: var(--on-border);
+      --br-border-strong: color-mix(in oklch, var(--on-border) 80%, var(--on-fg) 20%);
+      --br-fg: var(--on-fg);
+      --br-muted: var(--on-fg-muted);
+      --br-accent: var(--on-accent);
+      --br-accent-fg: var(--on-accent-fg);
+      --br-hover: color-mix(in oklch, var(--on-fg) 8%, transparent);
+    }
     html, body { margin: 0; padding: 0; font-family: "DM Sans", var(--on-font-sans, system-ui, -apple-system, sans-serif); background: var(--br-bar); color: var(--br-fg); overflow: hidden; }
     button, input, select, textarea { font-family: inherit; }
     .br-icon-btn { -webkit-app-region: no-drag; width: 30px; height: 30px; padding: 0; border: 0; border-radius: var(--on-radius-sm, 6px); background: transparent; color: var(--br-muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; transition: background 120ms ease, color 120ms ease; }
     .br-icon-btn:hover { background: var(--br-hover); color: var(--br-fg); }
     .br-icon-btn.close:hover { background: #e11d48; color: #fff; }
   </style>
-  <script>try{var t=localStorage.getItem("on-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-on-theme",t);}catch(e){}window.__syncThemeFromPrefs=function(){fetch("/api/prefs").then(function(r){return r.json();}).then(function(p){var d=document.documentElement;d.setAttribute("data-on-theme",p.dark===false?"light":"dark");d.setAttribute("data-accent",p.accent||"none");if(["blue","emerald","violet","rose","amber"].indexOf(p.accent)>=0)d.setAttribute("data-on-palette",p.accent);else d.removeAttribute("data-on-palette");}).catch(function(){});};window.__syncThemeFromPrefs();</script>
+  <script>try{var t=localStorage.getItem("on-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-on-theme",t);}catch(e){}window.__syncThemeFromPrefs=function(){fetch("/api/prefs").then(function(r){return r.json();}).then(function(p){var d=document.documentElement;d.setAttribute("data-on-theme",p.dark===false?"light":"dark");d.setAttribute("data-accent",p.accent||"none");if(["blue","emerald","violet","rose","amber"].indexOf(p.accent)>=0)d.setAttribute("data-on-palette",p.accent);else d.removeAttribute("data-on-palette");if(p.preset&&p.preset!=="none")d.setAttribute("data-on-preset",p.preset);else d.removeAttribute("data-on-preset");}).catch(function(){});};window.__syncThemeFromPrefs();</script>
 
   <title>Settings</title>
   <style>
@@ -87,9 +100,9 @@
     .theme-mini.light i { display: block; height: 9px; background: #eef0f3; border-bottom: 1px solid #e2e8f0; }
     .theme-mini.dark { background: #181b22; }
     .theme-mini.dark i { display: block; height: 9px; background: #111318; border-bottom: 1px solid rgba(255,255,255,0.08); }
-    #seg-layout, #seg-position, #seg-scale { display: inline-flex; background: var(--br-bar); border: 1px solid var(--br-border); border-radius: 999px; padding: 3px; gap: 2px; flex-wrap: nowrap; white-space: nowrap; align-self: flex-start; max-width: 100%; box-sizing: border-box; }
+    #seg-layout, #seg-position, #seg-scrollbar, #seg-scale { display: inline-flex; background: var(--br-bar); border: 1px solid var(--br-border); border-radius: 999px; padding: 3px; gap: 2px; flex-wrap: nowrap; white-space: nowrap; align-self: flex-start; max-width: 100%; box-sizing: border-box; }
     #seg-scale { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); width: 100%; }
-    #seg-layout .on-btn, #seg-position .on-btn { height: 26px; padding: 0 11px; border-radius: 999px; font-size: 12px; color: var(--br-muted); outline: none; border: 0; }
+    #seg-layout .on-btn, #seg-position .on-btn, #seg-scrollbar .on-btn { height: 26px; padding: 0 11px; border-radius: 999px; font-size: 12px; color: var(--br-muted); outline: none; border: 0; }
     #seg-scale .on-btn { height: 26px; padding: 0 4px; min-width: 0; width: 100%; justify-content: center; border-radius: 999px; font-size: 11px; color: var(--br-muted); outline: none; border: 0; }
     .on-btn[data-active="true"] { background: var(--br-accent) !important; color: var(--br-accent-fg) !important; font-weight: 600; box-shadow: none !important; }
     #seg-accent { display: inline-flex; flex-direction: row; gap: 8px; align-items: center; }
@@ -102,6 +115,21 @@
     .on-field { margin: 0; }
     #sel-search { width: 100%; height: 34px; font-size: 12.5px; border-radius: 8px; background-color: var(--br-bar); border: 1px solid var(--br-border); color: var(--br-fg); padding: 0 28px 0 10px; }
     #inp-newtab { width: 100%; height: 34px; font-size: 12.5px; border-radius: 8px; background: var(--br-bar); border: 1px solid var(--br-border); color: var(--br-fg); }
+    .mp-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+    .mp-pill { border: 1px solid var(--br-border); background: var(--br-bar); color: var(--br-muted); border-radius: 999px; padding: 4px 11px; font: inherit; font-size: 11.5px; font-weight: 500; cursor: pointer; }
+    .mp-pill[data-active="true"] { background: var(--br-accent); color: var(--br-accent-fg); border-color: transparent; font-weight: 600; }
+    .mp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .mp-card { background: var(--br-strip); border: 1px solid var(--br-border); border-radius: 12px; padding: 12px 13px; display: flex; flex-direction: column; gap: 8px; }
+    .mp-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+    .mp-id { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .mp-ico { width: 30px; height: 30px; border-radius: 8px; background: color-mix(in oklch, var(--br-accent) 14%, var(--br-bar)); color: var(--br-accent); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .mp-id > div > strong { font-size: 13px; font-weight: 600; display: block; line-height: 1.2; }
+    .mp-id > div > span { font-size: 10.5px; color: var(--br-muted); display: block; }
+    .mp-desc { font-size: 11.5px; color: var(--br-muted); line-height: 1.35; margin: 0; }
+    .mp-cfg { display: flex; gap: 6px; align-items: center; }
+    .mp-cfg .on-input { height: 28px; font-size: 11.5px; padding: 0 8px; flex: 1; min-width: 0; }
+    .mp-act { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: auto; padding-top: 2px; }
+    .mp-inst[data-variant="ghost"] { padding-left: 0; padding-right: 8px; }
     #md-src-hidden { display: none; }
   </style>
 </head>
@@ -115,6 +143,7 @@
       <button class="s-nav-btn" type="button" role="tab" aria-selected="true" data-tab="appearance"><i class="on-icon on-icon-sun" style="--on-icon-size:16px" aria-hidden="true"></i> Appearance</button>
       <button class="s-nav-btn" type="button" role="tab" aria-selected="false" data-tab="layout"><i class="on-icon on-icon-columns" style="--on-icon-size:16px" aria-hidden="true"></i> Layout</button>
       <button class="s-nav-btn" type="button" role="tab" aria-selected="false" data-tab="privacy"><i class="on-icon on-icon-shield-check" style="--on-icon-size:16px" aria-hidden="true"></i> Privacy &amp; Search</button>
+      <button class="s-nav-btn" type="button" role="tab" aria-selected="false" data-tab="plugins"><i class="on-icon on-icon-sliders" style="--on-icon-size:16px" aria-hidden="true"></i> Marketplace</button>
     </nav>
     <div class="s-actions">
       <div class="s-act-label">Tools</div>
@@ -132,11 +161,12 @@
     <div id="s-body">
       <div class="bento" data-panel="appearance">
         <div class="b-card">
-          <div class="b-head"><strong>Theme</strong><span>Pick your vibe.</span></div>
+          <div class="b-head"><strong>Theme</strong><span>Pick your vibe or Oniya preset.</span></div>
           <div class="theme-cards" id="seg-theme">
             <button class="theme-tile" type="button" data-val="light"><span class="theme-mini light"><i></i></span><span>Light</span></button>
             <button class="theme-tile" type="button" data-val="dark"><span class="theme-mini dark"><i></i></span><span>Dark</span></button>
           </div>
+          <div class="pref-row" style="gap:10px;margin-top:4px"><div style="min-width:0;flex:1"><strong>Oniya Theme</strong></div><select id="sel-preset" class="on-select" style="width:124px;height:30px;font-size:12px;padding:0 24px 0 9px;flex-shrink:0"><option value="none">Default</option><option value="classic">Classic</option><option value="ocean">Ocean</option><option value="nordic">Nordic</option><option value="obsidian">Obsidian</option><option value="matcha">Matcha</option><option value="glass">Glass</option><option value="minimal">Minimal</option><option value="espresso">Espresso</option><option value="cyberpunk">Cyberpunk</option><option value="terminal">Terminal</option><option value="blueprint">Blueprint</option><option value="platinum">Platinum</option><option value="newspaper">Newspaper</option><option value="brutal">Brutal</option><option value="arcade">Arcade</option><option value="comic">Comic</option><option value="pastel">Pastel</option><option value="swiss">Swiss</option></select></div>
         </div>
         <div class="b-card">
           <div class="b-head"><strong>Accent Color</strong><span>Tints chrome and highlights.</span></div>
@@ -155,7 +185,7 @@
         <div class="b-card">
           <div class="b-head"><strong>Preferences</strong><span>Fine-tune browser behavior.</span></div>
           <div class="pref-row" style="gap:10px"><div style="min-width:0;flex:1"><strong>Match Webpage Theme</strong><span>Apply Dark/Light mode to sites</span></div><input id="chk-web-theme" class="on-switch" type="checkbox" /></div>
-          <div class="pref-row" style="gap:10px"><div style="min-width:0;flex:1"><strong>Force Font</strong><span>Google Fonts or system</span></div><select id="sel-force-font" class="on-select" style="width:118px;height:30px;font-size:12px;padding:0 24px 0 9px;flex-shrink:0"><option value="none">Site Default</option><option value="dm-sans">DM Sans</option><option value="inter">Inter</option><option value="jakarta">Plus Jakarta</option><option value="space-grotesk">Space Grotesk</option><option value="jetbrains-mono">JetBrains Mono</option><option value="playfair">Playfair Display</option><option value="system">System UI</option><option value="serif">Serif</option><option value="mono">Monospace</option><option value="custom">Google Font...</option></select></div>
+          <div class="pref-row" style="gap:10px"><div style="min-width:0;flex:1"><strong>Force Font</strong></div><select id="sel-force-font" class="on-select" style="width:118px;height:30px;font-size:12px;padding:0 24px 0 9px;flex-shrink:0"><option value="none">Site Default</option><option value="dm-sans">DM Sans</option><option value="inter">Inter</option><option value="jakarta">Plus Jakarta</option><option value="space-grotesk">Space Grotesk</option><option value="jetbrains-mono">JetBrains Mono</option><option value="playfair">Playfair Display</option><option value="system">System UI</option><option value="serif">Serif</option><option value="mono">Monospace</option><option value="custom">Google Font...</option></select></div>
           <div id="row-custom-font" hidden style="padding:2px 0 4px"><input id="inp-custom-font" class="on-input" type="text" style="height:30px;font-size:12px" placeholder="Google Font name (e.g. Poppins, Lora)" /></div>
           <div class="pref-row" style="gap:10px"><div style="min-width:0;flex:1"><strong>Show Ephemeral Pill</strong><span>Badge inside address bar</span></div><input id="chk-pill" class="on-switch" type="checkbox" /></div>
         </div>
@@ -183,6 +213,23 @@
         <div class="b-card span-2" id="card-dock-float" hidden>
           <div class="pref-row"><div><strong>Floating Dock</strong><span>Float the dock at the top over the webpage</span></div><input id="chk-dock-float" class="on-switch" type="checkbox" /></div>
         </div>
+        <div class="b-card span-2">
+          <div class="b-head"><strong>Scrollbar Position</strong><span>Choose which edge shows the page scrollbar.</span></div>
+          <div id="seg-scrollbar" class="on-row">
+            <button class="on-btn" data-variant="ghost" data-size="sm" type="button" data-val="right">Right</button>
+            <button class="on-btn" data-variant="ghost" data-size="sm" type="button" data-val="left">Left</button>
+            <button class="on-btn" data-variant="ghost" data-size="sm" type="button" data-val="none">None</button>
+          </div>
+        </div>
+        <div class="b-card span-2">
+          <div class="b-head"><strong>Webpage Corners</strong><span>Round the inner edges next to the toolbar.</span></div>
+          <div id="seg-corners" class="on-row">
+            <button class="on-btn" data-variant="ghost" data-size="sm" type="button" data-val="0">None</button>
+            <button class="on-btn" data-variant="ghost" data-size="sm" type="button" data-val="10">Subtle</button>
+            <button class="on-btn" data-variant="ghost" data-size="sm" type="button" data-val="18">Rounded</button>
+            <button class="on-btn" data-variant="ghost" data-size="sm" type="button" data-val="26">Pill</button>
+          </div>
+        </div>
       </div>
 
       <div class="bento" data-panel="privacy" hidden>
@@ -202,6 +249,19 @@
         <div class="b-card span-2">
           <div class="pref-row"><div><strong>Hardware WebGPU</strong><span>Zero history · Applies on restart</span></div><input id="chk-webgpu" class="on-switch" type="checkbox" /></div>
         </div>
+      </div>
+
+      <div data-panel="plugins" hidden>
+        <div class="mp-bar" id="mp-cats">
+          <button class="mp-pill" type="button" data-cat="All" data-active="true">All</button>
+          <button class="mp-pill" type="button" data-cat="Installed">Installed</button>
+          <button class="mp-pill" type="button" data-cat="Tools">Tools</button>
+          <button class="mp-pill" type="button" data-cat="Privacy">Privacy</button>
+          <button class="mp-pill" type="button" data-cat="Network">Network</button>
+          <button class="mp-pill" type="button" data-cat="Media">Media</button>
+        </div>
+        <div id="mp-grid" class="mp-grid"></div>
+        <div id="mp-toast" style="margin-top:10px;font-size:11.5px;color:var(--br-muted)"></div>
       </div>
     </div>
   </main>
@@ -273,15 +333,19 @@
       appearance: ["Appearance", "Make Oniya Browser feel like yours."],
       layout: ["Layout", "Customize toolbar and tab placement."],
       privacy: ["Privacy & Search", "Zero history, ephemeral storage & search defaults."],
+      plugins: ["Marketplace", "Pure Oniya UI + Rust plugins (zero Chrome extensions)."],
     };
-    document.getElementById("s-nav").addEventListener("click", (e) => {
-      const btn = e.target.closest("[data-tab]");
+    const switchTab = (tab) => {
+      const btn = document.querySelector(`#s-nav [data-tab="${tab}"]`);
       if (!btn) return;
-      const tab = btn.dataset.tab;
       document.querySelectorAll("#s-nav [data-tab]").forEach((b) => b.setAttribute("aria-selected", String(b === btn)));
       document.querySelectorAll("#s-body [data-panel]").forEach((p) => { p.hidden = p.dataset.panel !== tab; });
       document.getElementById("s-page-title").textContent = META[tab][0];
       document.getElementById("s-page-sub").textContent = META[tab][1];
+    };
+    document.getElementById("s-nav").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-tab]");
+      if (btn) switchTab(btn.dataset.tab);
     });
     const ACCENTS = [["none","No Accent","transparent","1px solid var(--br-border-strong)"],["blue","Blue","#3b82f6",""],["zinc","Zinc","#a1a1aa",""],["emerald","Emerald","#10b981",""],["violet","Violet","#8b5cf6",""],["rose","Rose","#f43f5e",""],["amber","Amber","#f59e0b",""]];
     document.getElementById("seg-accent").innerHTML = ACCENTS.map(([v, t, bg, bd]) => `<button class="swatch" type="button" data-val="${v}" style="background:${bg};${bd ? "border:" + bd : ""}" title="${t}"></button>`).join("");
@@ -300,6 +364,9 @@
       });
       markSeg("seg-layout", prefs.layout);
       markSeg("seg-position", prefs.position);
+      const effScroll = (!prefs.scrollbar || prefs.scrollbar === "auto") ? (prefs.layout === "vertical" && prefs.position === "right" ? "left" : "right") : prefs.scrollbar;
+      markSeg("seg-scrollbar", effScroll);
+      markSeg("seg-corners", String(prefs.cornerRadius ?? 18));
       markSeg("seg-theme", prefs.dark ? "dark" : "light");
       markSeg("seg-scale", String(prefs.scale || 1));
       markSeg("seg-accent", prefs.accent || "none");
@@ -309,6 +376,7 @@
       document.getElementById("chk-dock-float").checked = !!prefs.dockFloat;
       document.getElementById("card-dock-float").hidden = prefs.layout !== "dock";
       document.getElementById("card-position").hidden = prefs.layout === "dock" && !!prefs.dockFloat;
+      document.getElementById("sel-preset").value = prefs.preset || "none";
       const ff = prefs.forceFont || "none";
       const isCustomFf = ff.startsWith("custom:");
       document.getElementById("sel-force-font").value = isCustomFf ? "custom" : ff;
@@ -320,6 +388,7 @@
     document.getElementById("seg-layout").addEventListener("click", (e) => {
       const b = e.target.closest("[data-val]");
       if (!b) return;
+      const wasVertRight = prefs.layout === "vertical" && prefs.position === "right";
       const layout = b.dataset.val;
       const patch = { layout };
       if (layout === "vertical" && prefs.position !== "left" && prefs.position !== "right") patch.position = "left";
@@ -328,9 +397,29 @@
         else if (prefs.position !== "top" && prefs.position !== "bottom") patch.position = "bottom";
       }
       if (layout !== "vertical" && layout !== "dock" && (prefs.position === "left" || prefs.position === "right")) patch.position = "top";
+      const nextPos = patch.position || prefs.position;
+      const isVertRight = layout === "vertical" && nextPos === "right";
+      if (prefs.scrollbar !== "none") {
+        if (!wasVertRight && isVertRight) patch.scrollbar = "left";
+        else if (wasVertRight && !isVertRight) patch.scrollbar = "right";
+      }
       save(patch);
     });
-    document.getElementById("seg-position").addEventListener("click", (e) => { const b = e.target.closest("[data-val]"); if (b) save({ position: b.dataset.val }); });
+    document.getElementById("seg-position").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-val]");
+      if (!b) return;
+      const wasVertRight = prefs.layout === "vertical" && prefs.position === "right";
+      const position = b.dataset.val;
+      const patch = { position };
+      const isVertRight = prefs.layout === "vertical" && position === "right";
+      if (prefs.scrollbar !== "none") {
+        if (!wasVertRight && isVertRight) patch.scrollbar = "left";
+        else if (wasVertRight && !isVertRight) patch.scrollbar = "right";
+      }
+      save(patch);
+    });
+    document.getElementById("seg-scrollbar").addEventListener("click", (e) => { const b = e.target.closest("[data-val]"); if (b) save({ scrollbar: b.dataset.val }); });
+    document.getElementById("seg-corners").addEventListener("click", (e) => { const b = e.target.closest("[data-val]"); if (b) save({ cornerRadius: Number(b.dataset.val) }); });
     document.getElementById("seg-theme").addEventListener("click", (e) => { const b = e.target.closest("[data-val]"); if (b) save({ dark: b.dataset.val === "dark" }); });
     document.getElementById("seg-scale").addEventListener("click", (e) => { const b = e.target.closest("[data-val]"); if (b) save({ scale: Number(b.dataset.val) || 1 }); });
     document.getElementById("seg-accent").addEventListener("click", (e) => { const b = e.target.closest("[data-val]"); if (b) save({ accent: b.dataset.val }); });
@@ -338,6 +427,7 @@
     document.getElementById("chk-web-theme").addEventListener("change", (e) => save({ webTheme: e.target.checked }));
     document.getElementById("chk-webgpu").addEventListener("change", (e) => save({ webgpu: e.target.checked }));
     document.getElementById("chk-dock-float").addEventListener("change", (e) => save(e.target.checked ? { dockFloat: true, position: "top" } : { dockFloat: false }));
+    document.getElementById("sel-preset").addEventListener("change", (e) => save({ preset: e.target.value || "none" }));
     document.getElementById("sel-force-font").addEventListener("change", (e) => {
       const v = e.target.value || "none";
       if (v === "custom") {
@@ -363,10 +453,78 @@
       await fetch("/api/tabs/new", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({}) }).catch(() => {});
       fetch("/api/action?cmd=close_settings", { method: "POST" }).catch(() => {});
     });
-    window.__refreshSettings = () => {
+    let plugins = [], mpCat = "All";
+    const escMp = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const renderPlugins = () => {
+      const list = plugins.filter((p) => mpCat === "All" ? true : mpCat === "Installed" ? p.installed : p.category === mpCat);
+      const grid = document.getElementById("mp-grid");
+      if (!list.length) { grid.innerHTML = '<div style="grid-column:1/-1;padding:24px;text-align:center;color:var(--br-muted);font-size:12.5px">No plugins in this category.</div>'; return; }
+      grid.innerHTML = list.map((p) => {
+        const hasCfg = p.id === "dns_doh" || p.id === "vpn_proxy";
+        const canRun = p.installed && p.enabled && !hasCfg;
+        const runLabel = p.id === "screenshot" ? "Capture" : p.id === "player_mini" ? "Pop Video" : "Open";
+        return `<div class="mp-card" data-pid="${escMp(p.id)}">
+          <div class="mp-top">
+            <div class="mp-id"><span class="mp-ico"><i class="on-icon ${escMp(p.icon)}" style="--on-icon-size:16px" aria-hidden="true"></i></span><div><strong>${escMp(p.name)}</strong><span>${escMp(p.category)} · v${escMp(p.version)}</span></div></div>
+            ${p.installed ? `<input class="on-switch mp-enable" type="checkbox" ${p.enabled ? "checked" : ""} title="Enable/Disable" />` : ""}
+          </div>
+          <p class="mp-desc">${escMp(p.description)}</p>
+          ${hasCfg && p.installed ? `<div class="mp-cfg"><input class="on-input mp-val" type="text" value="${escMp(p.value)}" placeholder="${p.id === "dns_doh" ? "DoH URL" : "socks5://127.0.0.1:1080"}" /><button class="on-btn mp-save" data-variant="ghost" data-size="sm" type="button">Save</button></div>` : ""}
+          <div class="mp-act">
+            <button class="on-btn mp-inst" data-variant="${p.installed ? "ghost" : "primary"}" data-size="sm" type="button">${p.installed ? "Uninstall" : "Install"}</button>
+            ${canRun ? `<button class="on-btn mp-run" data-variant="primary" data-size="sm" type="button">${runLabel}</button>` : (hasCfg && p.installed && p.enabled ? '<span style="font-size:10.5px;color:var(--br-muted)">Applies on restart</span>' : "")}
+          </div>
+        </div>`;
+      }).join("");
+    };
+    const loadPlugins = () => fetch("/api/plugins").then((r) => r.json()).then((arr) => { plugins = arr || []; renderPlugins(); }).catch(() => {});
+    document.getElementById("mp-cats").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-cat]");
+      if (!b) return;
+      mpCat = b.dataset.cat;
+      document.querySelectorAll("#mp-cats .mp-pill").forEach((el) => { el.dataset.active = String(el === b); });
+      renderPlugins();
+    });
+    const togglePlugin = async (payload) => {
+      plugins = await fetch("/api/plugins/toggle", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) }).then((r) => r.json()).catch(() => plugins);
+      renderPlugins();
+    };
+    document.getElementById("mp-grid").addEventListener("click", async (e) => {
+      const card = e.target.closest("[data-pid]");
+      if (!card) return;
+      const id = card.dataset.pid;
+      const p = plugins.find((x) => x.id === id);
+      if (!p) return;
+      if (e.target.closest(".mp-inst")) {
+        const nextInst = !p.installed;
+        await togglePlugin({ id, installed: nextInst, enabled: nextInst });
+      } else if (e.target.closest(".mp-save")) {
+        const val = card.querySelector(".mp-val")?.value?.trim() || "";
+        await togglePlugin({ id, value: val });
+        document.getElementById("mp-toast").textContent = p.name + " configuration saved (applies on restart).";
+      } else if (e.target.closest(".mp-run")) {
+        await fetch("/api/plugins/run", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id }) }).catch(() => {});
+        if (id === "screenshot") {
+          document.getElementById("mp-toast").textContent = "Capturing active tab...";
+          setTimeout(async () => {
+            const s = await fetch("/api/screenshot/last").then((r) => r.json()).catch(() => ({}));
+            document.getElementById("mp-toast").textContent = s.path ? ("Saved screenshot: " + s.path) : "Screenshot triggered.";
+          }, 450);
+        }
+      }
+    });
+    document.getElementById("mp-grid").addEventListener("change", async (e) => {
+      if (!e.target.classList.contains("mp-enable")) return;
+      const id = e.target.closest("[data-pid]")?.dataset.pid;
+      if (id) await togglePlugin({ id, enabled: e.target.checked });
+    });
+    window.__refreshSettings = (tab) => {
       window.__syncThemeFromPrefs && window.__syncThemeFromPrefs();
+      const targetTab = tab || new URLSearchParams(location.search).get("tab");
+      if (targetTab) switchTab(targetTab);
       fetch("/api/requests").then((r) => r.json()).then((arr) => { document.getElementById("req-count").textContent = String(arr.length); }).catch(() => {});
       fetch("/api/prefs").then((r) => r.json()).then((p) => { prefs = p; syncUI(); }).catch(() => {});
+      loadPlugins();
     };
     window.__refreshSettings();
     window.addEventListener("keydown", (e) => { if (e.key === "Escape") fetch("/api/action?cmd=close_settings", { method: "POST" }).catch(() => {}); });

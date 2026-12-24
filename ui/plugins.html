@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en" data-on-theme="light">
+<head>
+  
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="stylesheet" href="./assets/oniya.css" />
+  <link rel="stylesheet" href="./assets/oniya-themes.css" />
+  <link rel="stylesheet" href="./assets/oniya-icons-full-duotone.css" />
+  <style>
+    @font-face { font-family: "DM Sans"; font-style: normal; font-weight: 400; font-display: swap; src: url("./assets/fonts/dm-sans-400.woff2") format("woff2"); }
+    @font-face { font-family: "DM Sans"; font-style: normal; font-weight: 500; font-display: swap; src: url("./assets/fonts/dm-sans-500.woff2") format("woff2"); }
+    @font-face { font-family: "DM Sans"; font-style: normal; font-weight: 600; font-display: swap; src: url("./assets/fonts/dm-sans-600.woff2") format("woff2"); }
+    :root {
+      --br-strip: #111318;
+      --br-bar: #181b22;
+      --br-omni: #232730;
+      --br-omni-hover: #292e39;
+      --br-border: var(--on-border, rgba(255, 255, 255, 0.08));
+      --br-border-strong: rgba(255, 255, 255, 0.14);
+      --br-fg: var(--on-fg, #f1f5f9);
+      --br-muted: var(--on-fg-muted, #94a3b8);
+      --br-accent: var(--on-accent, #3b82f6);
+      --br-accent-fg: var(--on-accent-fg, #ffffff);
+      --br-hover: rgba(255, 255, 255, 0.07);
+    }
+    html[data-accent="none"] { --br-accent: #64748b; --br-accent-fg: #ffffff; }
+    html[data-accent="zinc"] { --br-accent: #52525b; --br-accent-fg: #ffffff; }
+    html[data-accent]:not([data-accent="none"]) body { --br-strip: color-mix(in oklch, #111318 93%, var(--br-accent) 7%); --br-bar: color-mix(in oklch, #181b22 95%, var(--br-accent) 5%); }
+    html[data-on-theme="light"][data-accent]:not([data-accent="none"]) body { --br-strip: color-mix(in oklch, #eef0f3 92%, var(--br-accent) 8%); --br-bar: color-mix(in oklch, #ffffff 97%, var(--br-accent) 3%); }
+    html[data-on-theme="light"] {
+      --br-strip: #eef0f3;
+      --br-bar: #ffffff;
+      --br-omni: #f1f3f5;
+      --br-omni-hover: #e9ecef;
+      --br-border: var(--on-border, rgba(15, 23, 42, 0.09));
+      --br-border-strong: rgba(15, 23, 42, 0.16);
+      --br-fg: var(--on-fg, #0f172a);
+      --br-muted: var(--on-fg-muted, #64748b);
+      --br-accent: var(--on-accent, #2563eb);
+      --br-accent-fg: var(--on-accent-fg, #ffffff);
+      --br-hover: rgba(15, 23, 42, 0.06);
+    }
+    html[data-on-preset] {
+      --br-strip: var(--on-bg);
+      --br-bar: var(--on-surface);
+      --br-omni: var(--on-surface-muted);
+      --br-omni-hover: color-mix(in oklch, var(--on-surface-muted) 88%, var(--on-fg) 12%);
+      --br-border: var(--on-border);
+      --br-border-strong: color-mix(in oklch, var(--on-border) 80%, var(--on-fg) 20%);
+      --br-fg: var(--on-fg);
+      --br-muted: var(--on-fg-muted);
+      --br-accent: var(--on-accent);
+      --br-accent-fg: var(--on-accent-fg);
+      --br-hover: color-mix(in oklch, var(--on-fg) 8%, transparent);
+    }
+    html, body { margin: 0; padding: 0; font-family: "DM Sans", var(--on-font-sans, system-ui, -apple-system, sans-serif); background: var(--br-bar); color: var(--br-fg); overflow: hidden; }
+    button, input, select, textarea { font-family: inherit; }
+    .br-icon-btn { -webkit-app-region: no-drag; width: 30px; height: 30px; padding: 0; border: 0; border-radius: var(--on-radius-sm, 6px); background: transparent; color: var(--br-muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; transition: background 120ms ease, color 120ms ease; }
+    .br-icon-btn:hover { background: var(--br-hover); color: var(--br-fg); }
+    .br-icon-btn.close:hover { background: #e11d48; color: #fff; }
+  </style>
+  <script>try{var t=localStorage.getItem("on-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-on-theme",t);}catch(e){}window.__syncThemeFromPrefs=function(){fetch("/api/prefs").then(function(r){return r.json();}).then(function(p){var d=document.documentElement;d.setAttribute("data-on-theme",p.dark===false?"light":"dark");d.setAttribute("data-accent",p.accent||"none");if(["blue","emerald","violet","rose","amber"].indexOf(p.accent)>=0)d.setAttribute("data-on-palette",p.accent);else d.removeAttribute("data-on-palette");if(p.preset&&p.preset!=="none")d.setAttribute("data-on-preset",p.preset);else d.removeAttribute("data-on-preset");}).catch(function(){});};window.__syncThemeFromPrefs();</script>
+
+  <title>Plugins</title>
+  <style>
+    body { display: flex; flex-direction: column; width: 100%; height: 100vh; border: 1px solid var(--br-border-strong); background: var(--br-bar); box-sizing: border-box; overflow: hidden; }
+    #pl-head { flex: 0 0 48px; padding: 0 14px; border-bottom: 1px solid var(--br-border); background: var(--br-strip); display: flex; align-items: center; gap: 10px; flex-wrap: nowrap; }
+    #pl-input { flex: 1; border: 0; background: transparent; box-shadow: none !important; outline: none !important; padding: 4px 6px; font: inherit; font-size: 13.5px; color: var(--br-fg); }
+    #pl-list { flex: 1; max-height: none; padding: 6px; gap: 2px; overflow-y: auto; display: flex; flex-direction: column; }
+    .cmd-group { padding: 6px 10px 4px; font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--br-muted); }
+    .on-cmd-item { width: 100%; padding: 8px 10px; border-radius: 7px; font-size: 12.5px; color: var(--br-fg); gap: 10px; border: 0; background: transparent; display: flex; align-items: center; justify-content: space-between; cursor: pointer; text-align: left; font-family: inherit; }
+    .on-cmd-item[data-active="true"] { background: color-mix(in oklch, var(--br-accent) 18%, var(--br-omni)); }
+    .on-cmd-item .cmd-left { display: inline-flex; align-items: center; gap: 9px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .on-cmd-item .cmd-sub { font-size: 11px; color: var(--br-muted); margin-left: 6px; }
+    .on-cmd-item .on-kbd { flex-shrink: 0; }
+    #pl-foot { flex: 0 0 28px; padding: 0 12px; background: var(--br-strip); border-top: 1px solid var(--br-border); font-size: 11px; color: var(--br-muted); display: flex; align-items: center; justify-content: space-between; flex-wrap: nowrap; }
+  </style>
+</head>
+<body>
+  <div id="pl-head">
+    <i class="on-icon on-icon-layers" style="--on-icon-size:16px;color:var(--br-accent);flex-shrink:0" aria-hidden="true"></i>
+    <input id="pl-input" type="text" placeholder="Run plugin or open Marketplace..." autocomplete="off" />
+    <button id="pl-close" class="br-icon-btn close" style="width:28px;height:28px;border-radius:7px;flex-shrink:0" type="button" title="Close (Esc)" aria-label="Close"><i class="on-icon on-icon-x" style="--on-icon-size:16px" aria-hidden="true"></i></button>
+  </div>
+  <div id="pl-list" class="on-cmd-list" role="listbox"></div>
+  <div id="pl-foot">
+    <span>↑↓ Navigate · Enter Run · Esc Close</span>
+    <span>Pure Oniya + Rust</span>
+  </div>
+  <script type="module">
+    const input = document.getElementById("pl-input");
+    const listEl = document.getElementById("pl-list");
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    let allPlugins = [], items = [], activeIdx = -1;
+    const closePl = () => fetch("/api/action?cmd=close_modal", { method: "POST" }).catch(() => {});
+    function buildItems() {
+      const ql = input.value.trim().toLowerCase(), out = [];
+      const active = allPlugins.filter((p) => p.installed && p.enabled && !["dns_doh", "vpn_proxy"].includes(p.id));
+      active.forEach((p) => {
+        if (!ql || p.name.toLowerCase().includes(ql) || p.category.toLowerCase().includes(ql)) {
+          out.push({
+            group: "Enabled Plugins",
+            icon: p.icon,
+            label: p.name,
+            sub: p.description,
+            kbd: p.category,
+            run: async () => {
+              await fetch("/api/plugins/run", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: p.id }) }).catch(() => {});
+              if (p.id === "player_mini") closePl();
+            },
+          });
+        }
+      });
+      if (!ql || "marketplace".includes(ql) || "plugins".includes(ql) || "install".includes(ql)) {
+        out.push({
+          group: "Marketplace",
+          icon: "on-icon-sliders",
+          label: "Browse Plugin Marketplace",
+          sub: "Install or configure Screenshot, Cookies, History, DoH, VPN",
+          kbd: "Settings",
+          run: () => fetch("/api/action?cmd=open_marketplace", { method: "POST" }).catch(() => {}),
+        });
+      }
+      return out;
+    }
+    function render() {
+      items = buildItems();
+      if (activeIdx >= items.length) activeIdx = Math.max(-1, items.length - 1);
+      if (!items.length) { listEl.innerHTML = '<div style="padding:20px;text-align:center;font-size:12.5px;color:var(--br-muted)">No matching plugins</div>'; return; }
+      let lastGroup = "";
+      listEl.innerHTML = items.map((it, idx) => {
+        let head = "";
+        if (it.group !== lastGroup) { lastGroup = it.group; head = `<div class="cmd-group">${esc(it.group)}</div>`; }
+        return head + `<button type="button" class="on-cmd-item" data-idx="${idx}" data-active="${idx === activeIdx}"><span class="cmd-left"><i class="on-icon ${esc(it.icon)}" style="--on-icon-size:15px;color:var(--br-muted)" aria-hidden="true"></i><span>${esc(it.label)}</span><span class="cmd-sub">${esc(it.sub)}</span></span><kbd class="on-kbd">${esc(it.kbd)}</kbd></button>`;
+      }).join("");
+    }
+    window.__refreshPlugins = async () => {
+      window.__syncThemeFromPrefs && window.__syncThemeFromPrefs();
+      allPlugins = await fetch("/api/plugins").then((r) => r.json()).catch(() => []);
+      input.value = "";
+      activeIdx = -1;
+      render();
+      setTimeout(() => input.focus(), 20);
+    };
+    input.addEventListener("input", () => { activeIdx = input.value.trim() ? 0 : -1; render(); });
+    listEl.addEventListener("mousemove", (e) => {
+      const btn = e.target.closest("[data-idx]");
+      if (!btn) return;
+      const idx = Number(btn.dataset.idx);
+      if (idx !== activeIdx) { activeIdx = idx; listEl.querySelectorAll(".on-cmd-item").forEach((el, i) => { el.dataset.active = String(i === activeIdx); }); }
+    });
+    listEl.addEventListener("click", (e) => { const btn = e.target.closest("[data-idx]"); if (!btn) return; const it = items[Number(btn.dataset.idx)]; if (it && it.run) it.run(); });
+    document.getElementById("pl-close").addEventListener("click", closePl);
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") { e.preventDefault(); closePl(); }
+      else if (e.key === "ArrowDown") { e.preventDefault(); if (items.length) { activeIdx = activeIdx < 0 ? 0 : (activeIdx + 1) % items.length; render(); } }
+      else if (e.key === "ArrowUp") { e.preventDefault(); if (items.length) { activeIdx = activeIdx <= 0 ? items.length - 1 : activeIdx - 1; render(); } }
+      else if (e.key === "Enter") { e.preventDefault(); const it = activeIdx >= 0 ? items[activeIdx] : items[0]; if (it && it.run) it.run(); }
+    });
+    window.__refreshPlugins();
+  </script>
+</body>
+</html>

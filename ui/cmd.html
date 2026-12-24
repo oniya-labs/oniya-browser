@@ -41,18 +41,32 @@
       --br-accent-fg: var(--on-accent-fg, #ffffff);
       --br-hover: rgba(15, 23, 42, 0.06);
     }
+    html[data-on-preset] {
+      --br-strip: var(--on-bg);
+      --br-bar: var(--on-surface);
+      --br-omni: var(--on-surface-muted);
+      --br-omni-hover: color-mix(in oklch, var(--on-surface-muted) 88%, var(--on-fg) 12%);
+      --br-border: var(--on-border);
+      --br-border-strong: color-mix(in oklch, var(--on-border) 80%, var(--on-fg) 20%);
+      --br-fg: var(--on-fg);
+      --br-muted: var(--on-fg-muted);
+      --br-accent: var(--on-accent);
+      --br-accent-fg: var(--on-accent-fg);
+      --br-hover: color-mix(in oklch, var(--on-fg) 8%, transparent);
+    }
     html, body { margin: 0; padding: 0; font-family: "DM Sans", var(--on-font-sans, system-ui, -apple-system, sans-serif); background: var(--br-bar); color: var(--br-fg); overflow: hidden; }
     button, input, select, textarea { font-family: inherit; }
     .br-icon-btn { -webkit-app-region: no-drag; width: 30px; height: 30px; padding: 0; border: 0; border-radius: var(--on-radius-sm, 6px); background: transparent; color: var(--br-muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; transition: background 120ms ease, color 120ms ease; }
     .br-icon-btn:hover { background: var(--br-hover); color: var(--br-fg); }
     .br-icon-btn.close:hover { background: #e11d48; color: #fff; }
   </style>
-  <script>try{var t=localStorage.getItem("on-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-on-theme",t);}catch(e){}window.__syncThemeFromPrefs=function(){fetch("/api/prefs").then(function(r){return r.json();}).then(function(p){var d=document.documentElement;d.setAttribute("data-on-theme",p.dark===false?"light":"dark");d.setAttribute("data-accent",p.accent||"none");if(["blue","emerald","violet","rose","amber"].indexOf(p.accent)>=0)d.setAttribute("data-on-palette",p.accent);else d.removeAttribute("data-on-palette");}).catch(function(){});};window.__syncThemeFromPrefs();</script>
+  <script>try{var t=localStorage.getItem("on-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-on-theme",t);}catch(e){}window.__syncThemeFromPrefs=function(){fetch("/api/prefs").then(function(r){return r.json();}).then(function(p){var d=document.documentElement;d.setAttribute("data-on-theme",p.dark===false?"light":"dark");d.setAttribute("data-accent",p.accent||"none");if(["blue","emerald","violet","rose","amber"].indexOf(p.accent)>=0)d.setAttribute("data-on-palette",p.accent);else d.removeAttribute("data-on-palette");if(p.preset&&p.preset!=="none")d.setAttribute("data-on-preset",p.preset);else d.removeAttribute("data-on-preset");}).catch(function(){});};window.__syncThemeFromPrefs();</script>
 
   <title>Command Palette</title>
   <style>
     body { display: flex; flex-direction: column; width: 100%; height: 100vh; border: 1px solid var(--br-border-strong); background: var(--br-bar); box-sizing: border-box; overflow: hidden; }
-    #cmd-head { flex: 0 0 48px; padding: 0 14px; border-bottom: 1px solid var(--br-border); background: var(--br-strip); flex-wrap: nowrap; }
+    #cmd-head { flex: 0 0 48px; padding: 0 14px; border-bottom: 1px solid var(--br-border); background: #14171d; flex-wrap: nowrap; }
+    html[data-on-theme="light"] #cmd-head { background: #f8fafc; }
     #cmd-head .on-field { flex: 1; margin: 0; }
     #cmd-head .on-input { border: 0; background: transparent; box-shadow: none !important; outline: none !important; padding: 4px 8px; border-radius: 6px; font-size: 13.5px; color: var(--br-fg); }
     #cmd-head .on-input:focus { border: 0 !important; box-shadow: none !important; outline: none !important; }
@@ -86,7 +100,7 @@
     listEl.classList.add("on-cmd-list");
     listEl.setAttribute("role", "listbox");
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-    let tabs = [], prefs = { searchEngine: "duckduckgo", newTabUrl: "https://duckduckgo.com", layout: "single", dark: true }, items = [], activeIdx = 0, tabsFirst = false;
+    let tabs = [], plugins = [], prefs = { searchEngine: "duckduckgo", newTabUrl: "https://duckduckgo.com", layout: "single", dark: true }, items = [], activeIdx = -1, tabsFirst = false;
     const closeCmd = () => fetch("/api/action?cmd=close_cmd", { method: "POST" }).catch(() => {});
     const searchURL = (q) => {
       const e = prefs.searchEngine || "duckduckgo";
@@ -127,13 +141,18 @@
         });
       };
       if (tabsFirst) pushTabs();
+      plugins.filter((p) => p.installed && p.enabled && !["dns_doh", "vpn_proxy"].includes(p.id)).forEach((p) => {
+        if (!ql || p.name.toLowerCase().includes(ql) || p.category.toLowerCase().includes(ql)) {
+          out.push({ group: "Plugins", icon: p.icon, label: p.name, kbd: p.category, run: async () => { await fetch("/api/plugins/run", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: p.id }) }); if (p.id === "screenshot" || p.id === "player_mini") closeCmd(); } });
+        }
+      });
       actions.forEach((a) => { if (!ql || a.label.toLowerCase().includes(ql) || (a.kbd || "").toLowerCase().includes(ql)) out.push({ group: "Commands", ...a }); });
       if (!tabsFirst) pushTabs();
       return out;
     }
     function render() {
       items = buildItems();
-      if (activeIdx >= items.length) activeIdx = Math.max(0, items.length - 1);
+      if (activeIdx >= items.length) activeIdx = Math.max(-1, items.length - 1);
       if (!items.length) { listEl.innerHTML = '<div style="padding:20px;text-align:center;font-size:12.5px;color:var(--br-muted)">No matching commands</div>'; return; }
       let lastGroup = "";
       listEl.innerHTML = items.map((it, idx) => {
@@ -146,10 +165,10 @@
     }
     async function refresh(checkPrefill = false) {
       try {
-        const reqs = [fetch("/api/tabs").then((r) => r.json()).catch(() => []), fetch("/api/prefs").then((r) => r.json()).catch(() => prefs)];
+        const reqs = [fetch("/api/tabs").then((r) => r.json()).catch(() => []), fetch("/api/prefs").then((r) => r.json()).catch(() => prefs), fetch("/api/plugins").then((r) => r.json()).catch(() => [])];
         if (checkPrefill) reqs.push(fetch("/api/cmd-prefill").then((r) => r.json()).catch(() => ({ url: null })));
-        const [t, p, pre] = await Promise.all(reqs);
-        tabs = t || []; prefs = p || prefs;
+        const [t, p, pl, pre] = await Promise.all(reqs);
+        tabs = t || []; prefs = p || prefs; plugins = pl || [];
         if (checkPrefill && pre && pre.url && !input.value) {
           if (pre.url === "__TABS__") tabsFirst = true;
           else input.value = pre.url;
@@ -161,11 +180,11 @@
     window.__openCmd = (initialUrl) => {
       tabsFirst = initialUrl === "__TABS__";
       input.value = tabsFirst ? "" : (initialUrl || "");
-      activeIdx = 0;
+      activeIdx = -1;
       refresh(false);
       setTimeout(() => { input.focus(); if (input.value) input.select(); }, 20);
     };
-    input.addEventListener("input", () => { activeIdx = 0; render(); });
+    input.addEventListener("input", () => { activeIdx = input.value.trim() ? 0 : -1; render(); });
     listEl.addEventListener("mousemove", (e) => {
       const btn = e.target.closest("[data-idx]");
       if (!btn) return;
@@ -175,9 +194,9 @@
     listEl.addEventListener("click", (e) => { const btn = e.target.closest("[data-idx]"); if (!btn) return; const item = items[Number(btn.dataset.idx)]; if (item && item.run) item.run(); });
     window.addEventListener("keydown", (e) => {
       if (e.key === "Escape" || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k")) { e.preventDefault(); closeCmd(); }
-      else if (e.key === "ArrowDown") { e.preventDefault(); if (items.length) { activeIdx = (activeIdx + 1) % items.length; render(); } }
-      else if (e.key === "ArrowUp") { e.preventDefault(); if (items.length) { activeIdx = (activeIdx - 1 + items.length) % items.length; render(); } }
-      else if (e.key === "Enter") { e.preventDefault(); const item = items[activeIdx]; if (item && item.run) item.run(); }
+      else if (e.key === "ArrowDown") { e.preventDefault(); if (items.length) { activeIdx = activeIdx < 0 ? 0 : (activeIdx + 1) % items.length; render(); } }
+      else if (e.key === "ArrowUp") { e.preventDefault(); if (items.length) { activeIdx = activeIdx <= 0 ? items.length - 1 : activeIdx - 1; render(); } }
+      else if (e.key === "Enter") { e.preventDefault(); const item = activeIdx >= 0 ? items[activeIdx] : items[0]; if (item && item.run) item.run(); }
     });
     refresh(true);
   </script>

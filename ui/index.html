@@ -41,13 +41,26 @@
       --br-accent-fg: var(--on-accent-fg, #ffffff);
       --br-hover: rgba(15, 23, 42, 0.06);
     }
+    html[data-on-preset] {
+      --br-strip: var(--on-bg);
+      --br-bar: var(--on-surface);
+      --br-omni: var(--on-surface-muted);
+      --br-omni-hover: color-mix(in oklch, var(--on-surface-muted) 88%, var(--on-fg) 12%);
+      --br-border: var(--on-border);
+      --br-border-strong: color-mix(in oklch, var(--on-border) 80%, var(--on-fg) 20%);
+      --br-fg: var(--on-fg);
+      --br-muted: var(--on-fg-muted);
+      --br-accent: var(--on-accent);
+      --br-accent-fg: var(--on-accent-fg);
+      --br-hover: color-mix(in oklch, var(--on-fg) 8%, transparent);
+    }
     html, body { margin: 0; padding: 0; font-family: "DM Sans", var(--on-font-sans, system-ui, -apple-system, sans-serif); background: var(--br-bar); color: var(--br-fg); overflow: hidden; }
     button, input, select, textarea { font-family: inherit; }
     .br-icon-btn { -webkit-app-region: no-drag; width: 30px; height: 30px; padding: 0; border: 0; border-radius: var(--on-radius-sm, 6px); background: transparent; color: var(--br-muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; transition: background 120ms ease, color 120ms ease; }
     .br-icon-btn:hover { background: var(--br-hover); color: var(--br-fg); }
     .br-icon-btn.close:hover { background: #e11d48; color: #fff; }
   </style>
-  <script>try{var t=localStorage.getItem("on-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-on-theme",t);}catch(e){}window.__syncThemeFromPrefs=function(){fetch("/api/prefs").then(function(r){return r.json();}).then(function(p){var d=document.documentElement;d.setAttribute("data-on-theme",p.dark===false?"light":"dark");d.setAttribute("data-accent",p.accent||"none");if(["blue","emerald","violet","rose","amber"].indexOf(p.accent)>=0)d.setAttribute("data-on-palette",p.accent);else d.removeAttribute("data-on-palette");}).catch(function(){});};window.__syncThemeFromPrefs();</script>
+  <script>try{var t=localStorage.getItem("on-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-on-theme",t);}catch(e){}window.__syncThemeFromPrefs=function(){fetch("/api/prefs").then(function(r){return r.json();}).then(function(p){var d=document.documentElement;d.setAttribute("data-on-theme",p.dark===false?"light":"dark");d.setAttribute("data-accent",p.accent||"none");if(["blue","emerald","violet","rose","amber"].indexOf(p.accent)>=0)d.setAttribute("data-on-palette",p.accent);else d.removeAttribute("data-on-palette");if(p.preset&&p.preset!=="none")d.setAttribute("data-on-preset",p.preset);else d.removeAttribute("data-on-preset");}).catch(function(){});};window.__syncThemeFromPrefs();</script>
 
   <title>Oniya Browser</title>
   <style>
@@ -158,6 +171,7 @@
     body.dock.dock-float.dock-collapsed .omnibox,
     body.dock.dock-float.dock-collapsed .tabs-scroll,
     body.dock.dock-float.dock-collapsed #btn-new-tab,
+    body.dock.dock-float.dock-collapsed #btn-plugins,
     body.dock.dock-float.dock-collapsed #menu-btn,
     body.dock.dock-float.dock-collapsed .win-controls { display: none !important; }
     body.hide-pill .omnibox-pill { display: none; }
@@ -176,15 +190,19 @@
     body.vertical .omnibox .on-icon { --on-icon-size: 16px !important; }
     body.vertical .nav-row .br-icon-btn, body.vertical #v-collapse { width: 34px; height: 34px; border-radius: 8px; }
     body.vertical #btn-back .on-icon, body.vertical #btn-fwd .on-icon, body.vertical #v-new-tab .on-icon { --on-icon-size: 21px !important; }
-    body.vertical #btn-reload .on-icon, body.vertical #menu-btn .on-icon { --on-icon-size: 16px !important; }
+    body.vertical #btn-reload .on-icon, body.vertical #btn-plugins .on-icon, body.vertical #menu-btn .on-icon { --on-icon-size: 16px !important; }
     body.vertical #v-collapse .on-icon { --on-icon-size: 17px !important; }
     body.vertical #btn-back { order: 2; }
     body.vertical #btn-fwd { order: 3; }
     body.vertical #btn-reload { order: 4; }
     body.vertical #v-spacer { order: 5; display: block !important; flex: 1; }
-    body.vertical #v-new-tab { order: 6; display: inline-flex !important; }
+    body.vertical #btn-plugins { order: 6; }
     body.vertical #menu-btn { order: 7; }
     body.vertical #v-tabs-host { order: 3; display: flex !important; flex: 1; flex-direction: column; gap: 3px; overflow-y: auto; overflow-x: hidden; padding-top: 8px; border-top: 1px solid var(--br-border); }
+    .v-new-tab-btn { width: 100%; height: 32px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--br-muted); display: flex; align-items: center; gap: 8px; padding: 0 8px 0 10px; font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; flex-shrink: 0; box-sizing: border-box; transition: background 120ms ease, color 120ms ease; }
+    .v-new-tab-btn:hover { background: var(--br-hover); color: var(--br-fg); }
+    body.vertical.v-collapsed .v-new-tab-btn { width: 34px; height: 34px; padding: 0; justify-content: center; margin: 0 auto; }
+    body.vertical.v-collapsed .v-new-tab-btn span { display: none; }
     body.vertical .tab-chip { max-width: 100%; width: 100%; height: 32px; border-radius: 7px; border: 1px solid transparent; padding: 0 8px 0 10px; box-sizing: border-box; }
     body.vertical .tab-chip[aria-selected="true"] { background: var(--br-omni); border-color: var(--br-border-strong); box-shadow: inset 3px 0 0 var(--br-accent); }
     body.vertical #v-collapse { display: inline-flex !important; }
@@ -232,7 +250,7 @@
       <span class="omnibox-pill" title="Zero history, no persisted cookies, localStorage wiped on exit">Ephemeral</span>
     </div>
     <span id="v-spacer" style="display:none"></span>
-    <button id="v-new-tab" class="br-icon-btn" style="display:none" type="button" title="New Tab" aria-label="New Tab"><i class="on-icon on-icon-plus" style="--on-icon-size:18px" aria-hidden="true"></i></button>
+    <button id="btn-plugins" class="br-icon-btn" type="button" title="Plugins &amp; Marketplace" aria-label="Plugins"><i class="on-icon on-icon-layers" style="--on-icon-size:16px" aria-hidden="true"></i></button>
     <button id="menu-btn" class="br-icon-btn" type="button" title="Menu" aria-label="Menu"><i class="on-icon on-icon-more-v" style="--on-icon-size:14px" aria-hidden="true"></i></button>
   </form>
   <div id="v-tabs-host" style="display:none" role="tablist"></div>
@@ -322,7 +340,7 @@
       }).join("");
       tabsEl.innerHTML = html;
       const vHost = document.getElementById("v-tabs-host");
-      if (vHost) vHost.innerHTML = html;
+      if (vHost) vHost.innerHTML = html + `<button class="v-new-tab-btn" type="button" data-new-tab="1" title="New Tab" aria-label="New Tab"><i class="on-icon on-icon-plus" style="--on-icon-size:16px;flex-shrink:0" aria-hidden="true"></i><span>New Tab</span></button>`;
       const active = tabs.find((t) => t.active);
       window.__latestTabs = tabs;
       const pc = document.getElementById("dock-pill-count");
@@ -358,6 +376,10 @@
         fetch("/api/tabs/close", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: closeBtn.dataset.closeTab }) }).catch(() => {});
         return;
       }
+      if (e.target.closest("[data-new-tab]")) {
+        fetch("/api/tabs/new", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url: currentPrefs.newTabUrl || "about:blank" }) }).catch(() => {});
+        return;
+      }
       const tab = e.target.closest("[data-tab-id]");
       if (tab) {
         fetch("/api/tabs/switch", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: tab.dataset.tabId }) }).catch(() => {});
@@ -371,9 +393,6 @@
     };
     tabsEl.addEventListener("dblclick", onTabDblClick);
     document.getElementById("v-tabs-host").addEventListener("dblclick", onTabDblClick);
-    document.getElementById("v-new-tab").addEventListener("click", () => {
-      fetch("/api/tabs/new", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url: currentPrefs.newTabUrl || "about:blank" }) }).catch(() => {});
-    });
 
     document.getElementById("v-collapse").addEventListener("click", () => fetch("/api/action?cmd=toggle_collapse", { method: "POST" }).catch(() => {}));
     const syncDockCollapseIcon = () => {
@@ -428,6 +447,7 @@
     document.getElementById("btn-back").addEventListener("click", () => fetch("/api/action?cmd=back", { method: "POST" }).catch(() => {}));
     document.getElementById("btn-fwd").addEventListener("click", () => fetch("/api/action?cmd=forward", { method: "POST" }).catch(() => {}));
     document.getElementById("btn-reload").addEventListener("click", () => fetch("/api/action?cmd=reload", { method: "POST" }).catch(() => {}));
+    document.getElementById("btn-plugins").addEventListener("click", () => fetch("/api/action?cmd=open_plugins", { method: "POST" }).catch(() => {}));
     document.getElementById("menu-btn").addEventListener("click", (e) => {
       const r = e.currentTarget.getBoundingClientRect();
       fetch(`/api/menu/toggle?x=${r.left}&y=${r.top}&w=${r.width}&h=${r.height}`, { method: "POST" }).catch(() => {});
