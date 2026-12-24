@@ -36,15 +36,9 @@ oniya validate ui
 node scripts/preview.mjs
 ```
 
-### Native Binary & Dev Mode (`ONIYA_UI_DIR`)
+### Native Binary
 ```bash
 # Build native desktop binary (requires CMake, Ninja, and platform CEF deps)
 cargo build --release
-```
-
-To iterate on UI without rebuilding Rust/CEF, point `ONIYA_UI_DIR` at your local `ui/` directory when launching a portable `oniya-browser-rs` binary:
-```powershell
-$env:ONIYA_UI_DIR = "C:\path\to\oniya-browser\ui"
-.\oniya-browser-rs.exe
 ```
 *(CI/release workflows in `.github/workflows/` build and bundle cross-platform portable archives automatically.)*
