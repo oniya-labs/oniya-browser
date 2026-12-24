@@ -140,6 +140,8 @@ const toolbarHtml = `<!doctype html>
     .tab-x:hover { opacity: 1 !important; background: var(--br-hover); }
     .tab-fav { width: 13px; height: 13px; border-radius: 3px; flex-shrink: 0; object-fit: contain; pointer-events: none; -webkit-user-drag: none; }
     .tab-fav-fb { width: 13px; height: 13px; display: inline-flex; align-items: center; justify-content: center; color: var(--br-muted); flex-shrink: 0; pointer-events: none; }
+    .tab-spin { width: 13px; height: 13px; border-radius: 999px; border: 1.8px solid color-mix(in oklch, var(--br-accent) 24%, transparent); border-top-color: var(--br-accent); animation: onTabSpin 650ms linear infinite; flex-shrink: 0; box-sizing: border-box; pointer-events: none; }
+    @keyframes onTabSpin { to { transform: rotate(360deg); } }
     .omni-display { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; cursor: text; }
     .omni-host { color: var(--br-fg); font-weight: 500; }
     .omni-path { color: var(--br-muted); font-weight: 400; }
@@ -374,12 +376,16 @@ const toolbarHtml = `<!doctype html>
       if (!Array.isArray(tabs) || !tabs.length) return;
       const html = tabs.map((t) => {
         let fav = \`<span class="tab-fav-fb">${ICONS.globe}</span>\`;
-        try {
-          const u = new URL(t.url);
-          if (u.protocol.startsWith("http")) {
-            fav = \`<img class="tab-fav" draggable="false" src="\${esc(u.origin)}/favicon.ico" alt="" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='inline-flex'" /><span class="tab-fav-fb" style="display:none">${ICONS.globe}</span>\`;
-          }
-        } catch {}
+        if (t.loading) {
+          fav = \`<span class="tab-spin" aria-label="Loading"></span>\`;
+        } else {
+          try {
+            const u = new URL(t.url);
+            if (u.protocol.startsWith("http")) {
+              fav = \`<img class="tab-fav" draggable="false" src="\${esc(u.origin)}/favicon.ico" alt="" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='inline-flex'" /><span class="tab-fav-fb" style="display:none">${ICONS.globe}</span>\`;
+            }
+          } catch {}
+        }
         return \`
         <button class="tab-chip" data-tab-id="\${esc(t.id)}" role="tab" aria-selected="\${t.active ? "true" : "false"}" type="button">
           \${fav}
@@ -1707,11 +1713,18 @@ const screenshotHtml = `<!doctype html>
     #sh-body { flex: 1; padding: 10px 12px; display: flex; flex-direction: column; justify-content: center; gap: 8px; overflow: hidden; box-sizing: border-box; }
     .sh-cfg { display: flex; flex-direction: column; gap: 7px; background: var(--br-strip); border: 1px solid var(--br-border); border-radius: 10px; padding: 8px 10px; }
     .sh-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }
-    .sh-prev { display: flex; align-items: center; gap: 10px; background: var(--br-strip); border: 1px solid var(--br-border); border-radius: 10px; padding: 8px 10px; }
+    .sh-prev { display: flex; align-items: center; gap: 10px; background: var(--br-strip); border: 1px solid var(--br-border); border-radius: 10px; padding: 8px 10px; cursor: pointer; user-select: none; transition: border-color 120ms ease, background 120ms ease; }
+    .sh-prev:hover { border-color: var(--br-border-strong); background: var(--br-omni); }
     .sh-prev img { width: 76px; height: 48px; object-fit: cover; border-radius: 6px; border: 1px solid var(--br-border); background: #000; flex-shrink: 0; }
     .sh-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
     .sh-info strong { font-size: 12px; font-weight: 600; color: var(--br-fg); }
     .sh-info span { font-size: 11px; color: var(--br-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .sh-actions { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; }
+    .sh-ctx { position: fixed; z-index: 99; min-width: 158px; padding: 4px; border-radius: 9px; background: var(--br-bar); border: 1px solid var(--br-border-strong); box-shadow: 0 12px 28px rgba(0,0,0,.42); display: flex; flex-direction: column; gap: 2px; }
+    .sh-ctx[hidden] { display: none; }
+    .sh-ctx button { border: 0; background: transparent; color: var(--br-fg); font: inherit; font-size: 12px; padding: 6px 9px; border-radius: 6px; cursor: pointer; display: flex; align-items: center; gap: 8px; text-align: left; }
+    .sh-ctx button:hover:not(:disabled) { background: var(--br-hover); }
+    .sh-ctx button:disabled { opacity: 0.45; cursor: not-allowed; }
   </style>
 </head>
 <body>
@@ -1731,10 +1744,18 @@ const screenshotHtml = `<!doctype html>
       <div class="sh-row"><input id="sh-dir" class="on-input" style="height:28px;font-size:11.5px;flex:1;min-width:0" placeholder="Save folder (default: ~/Pictures/Oniya)" /><button id="sh-save-cfg" class="on-btn" data-variant="primary" data-size="sm" type="button">Apply</button></div>
     </div>
     <div id="sh-status" style="font-size:12px;color:var(--br-muted);text-align:center">Select Area, Visible, or Full Page to capture.</div>
-    <div id="sh-prev" class="sh-prev" hidden>
+    <div id="sh-prev" class="sh-prev" hidden title="Double-click to open · Right-click for options">
       <img id="sh-img" alt="Preview" />
       <div class="sh-info"><strong id="sh-state">Captured</strong><span id="sh-path">Ready</span></div>
-      <button id="sh-save-btn" class="on-btn" data-variant="primary" data-size="sm" type="button" hidden>Save</button>
+      <div class="sh-actions">
+        <button id="sh-copy-btn" class="on-btn" data-variant="ghost" data-size="sm" type="button" title="Copy image to clipboard"><i class="on-icon on-icon-copy" style="--on-icon-size:13px" aria-hidden="true"></i> <span>Copy</span></button>
+        <button id="sh-save-btn" class="on-btn" data-variant="primary" data-size="sm" type="button" hidden>Save</button>
+      </div>
+    </div>
+    <div id="sh-ctx" class="sh-ctx" hidden role="menu">
+      <button id="ctx-open-file" type="button" role="menuitem"><i class="on-icon on-icon-eye" style="--on-icon-size:13px" aria-hidden="true"></i> Open File</button>
+      <button id="ctx-open-folder" type="button" role="menuitem"><i class="on-icon on-icon-folder" style="--on-icon-size:13px" aria-hidden="true"></i> Open Folder</button>
+      <button id="ctx-copy" type="button" role="menuitem"><i class="on-icon on-icon-copy" style="--on-icon-size:13px" aria-hidden="true"></i> Copy Image</button>
     </div>
   </div>
   <script type="module">
@@ -1768,6 +1789,28 @@ const screenshotHtml = `<!doctype html>
       img.onerror = () => resolve({});
       img.src = url;
     });
+    let hasSavedFile = false;
+    const ctxEl = document.getElementById("sh-ctx");
+    const hideCtx = () => { ctxEl.hidden = true; };
+    const openShot = (mode) => fetch("/api/screenshot/open?mode=" + encodeURIComponent(mode), { method: "POST" }).catch(() => {});
+    const copyShot = async () => {
+      const lbl = document.querySelector("#sh-copy-btn span");
+      const setCopied = (ok) => {
+        if (!lbl) return;
+        lbl.textContent = ok ? "Copied!" : "Failed";
+        setTimeout(() => { lbl.textContent = "Copy"; }, 1400);
+      };
+      try {
+        if (navigator.clipboard && window.ClipboardItem) {
+          const blob = await fetch("/api/screenshot/preview.png?t=" + Date.now()).then((r) => r.blob());
+          await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+          setCopied(true);
+          return;
+        }
+      } catch {}
+      const res = await fetch("/api/screenshot/copy", { method: "POST" }).then((r) => r.json()).catch(() => ({}));
+      setCopied(!!res.ok);
+    };
     let pollTmr = 0;
     const pollResult = () => {
       clearTimeout(pollTmr);
@@ -1795,10 +1838,12 @@ const screenshotHtml = `<!doctype html>
           prevEl.hidden = false;
           document.getElementById("sh-img").src = "/api/screenshot/preview.png?t=" + Date.now();
           if (finalRes.path) {
+            hasSavedFile = true;
             document.getElementById("sh-state").textContent = "Saved to folder";
             document.getElementById("sh-path").textContent = finalRes.path;
             document.getElementById("sh-save-btn").hidden = true;
           } else {
+            hasSavedFile = false;
             document.getElementById("sh-state").textContent = "Preview ready";
             document.getElementById("sh-path").textContent = cfg.saveDir || "~/Pictures/Oniya";
             document.getElementById("sh-save-btn").hidden = false;
@@ -1845,13 +1890,35 @@ const screenshotHtml = `<!doctype html>
     document.getElementById("sh-save-btn").addEventListener("click", async () => {
       const res = await fetch("/api/screenshot/save", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ saveDir: cfg.saveDir }) }).then((r) => r.json()).catch(() => ({}));
       if (res.path) {
+        hasSavedFile = true;
         document.getElementById("sh-state").textContent = "Saved to folder";
         document.getElementById("sh-path").textContent = res.path;
         document.getElementById("sh-save-btn").hidden = true;
       }
     });
+    document.getElementById("sh-copy-btn").addEventListener("click", (e) => { e.stopPropagation(); copyShot(); });
+    prevEl.addEventListener("dblclick", (e) => {
+      if (e.target.closest("button")) return;
+      if (hasSavedFile) openShot("file");
+      else openShot("folder");
+    });
+    prevEl.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      document.getElementById("ctx-open-file").disabled = !hasSavedFile;
+      ctxEl.hidden = false;
+      const mw = ctxEl.offsetWidth || 160;
+      const mh = ctxEl.offsetHeight || 100;
+      const left = Math.max(6, Math.min(e.clientX, window.innerWidth - mw - 6));
+      const top = Math.max(6, Math.min(e.clientY, window.innerHeight - mh - 6));
+      ctxEl.style.left = left + "px";
+      ctxEl.style.top = top + "px";
+    });
+    document.getElementById("ctx-open-file").addEventListener("click", () => { hideCtx(); openShot("file"); });
+    document.getElementById("ctx-open-folder").addEventListener("click", () => { hideCtx(); openShot("folder"); });
+    document.getElementById("ctx-copy").addEventListener("click", () => { hideCtx(); copyShot(); });
+    window.addEventListener("pointerdown", (e) => { if (!ctxEl.hidden && !e.target.closest("#sh-ctx")) hideCtx(); });
     document.getElementById("sh-close").addEventListener("click", () => fetch("/api/action?cmd=close_modal", { method: "POST" }).catch(() => {}));
-    window.addEventListener("keydown", (e) => { if (e.key === "Escape") fetch("/api/action?cmd=close_modal", { method: "POST" }).catch(() => {}); });
+    window.addEventListener("keydown", (e) => { if (e.key === "Escape") { if (!ctxEl.hidden) hideCtx(); else fetch("/api/action?cmd=close_modal", { method: "POST" }).catch(() => {}); } });
     const shBar = document.getElementById("sh-bar");
     let shDrag = null, shPend = { x: 0, y: 0 }, shBusy = false;
     const shFlush = () => {

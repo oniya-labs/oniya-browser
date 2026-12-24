@@ -91,6 +91,8 @@
     .tab-x:hover { opacity: 1 !important; background: var(--br-hover); }
     .tab-fav { width: 13px; height: 13px; border-radius: 3px; flex-shrink: 0; object-fit: contain; pointer-events: none; -webkit-user-drag: none; }
     .tab-fav-fb { width: 13px; height: 13px; display: inline-flex; align-items: center; justify-content: center; color: var(--br-muted); flex-shrink: 0; pointer-events: none; }
+    .tab-spin { width: 13px; height: 13px; border-radius: 999px; border: 1.8px solid color-mix(in oklch, var(--br-accent) 24%, transparent); border-top-color: var(--br-accent); animation: onTabSpin 650ms linear infinite; flex-shrink: 0; box-sizing: border-box; pointer-events: none; }
+    @keyframes onTabSpin { to { transform: rotate(360deg); } }
     .omni-display { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; cursor: text; }
     .omni-host { color: var(--br-fg); font-weight: 500; }
     .omni-path { color: var(--br-muted); font-weight: 400; }
@@ -325,12 +327,16 @@
       if (!Array.isArray(tabs) || !tabs.length) return;
       const html = tabs.map((t) => {
         let fav = `<span class="tab-fav-fb"><i class="on-icon on-icon-globe" style="--on-icon-size:14px" aria-hidden="true"></i></span>`;
-        try {
-          const u = new URL(t.url);
-          if (u.protocol.startsWith("http")) {
-            fav = `<img class="tab-fav" draggable="false" src="${esc(u.origin)}/favicon.ico" alt="" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='inline-flex'" /><span class="tab-fav-fb" style="display:none"><i class="on-icon on-icon-globe" style="--on-icon-size:14px" aria-hidden="true"></i></span>`;
-          }
-        } catch {}
+        if (t.loading) {
+          fav = `<span class="tab-spin" aria-label="Loading"></span>`;
+        } else {
+          try {
+            const u = new URL(t.url);
+            if (u.protocol.startsWith("http")) {
+              fav = `<img class="tab-fav" draggable="false" src="${esc(u.origin)}/favicon.ico" alt="" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='inline-flex'" /><span class="tab-fav-fb" style="display:none"><i class="on-icon on-icon-globe" style="--on-icon-size:14px" aria-hidden="true"></i></span>`;
+            }
+          } catch {}
+        }
         return `
         <button class="tab-chip" data-tab-id="${esc(t.id)}" role="tab" aria-selected="${t.active ? "true" : "false"}" type="button">
           ${fav}

@@ -20,7 +20,7 @@
 - **No Persisted Cookies:** Dedicated temporary CEF `RootCache`/`Cache` directory wiped automatically on exit (`persist_session_cookies = 0`).
 - **Ephemeral `localStorage`:** Works normally during your session and is deleted on exit.
 - **100% Offline Browser Chrome:** Oniya Core CSS, OKLCH themes, Duotone icons, `DM Sans` fonts, and JS are bundled locally in `ui/assets/` (`rust-embed`) with zero external chrome network requests.
-- **WebGPU & GPU Accelerated:** Enabled by default (`--enable-unsafe-webgpu`, `--ignore-gpu-blocklist`, `--enable-gpu-rasterization`, `--disable-gpu-sandbox`), toggleable in Settings, with automatic WSLg software fallback when `/dev/dri` is absent.
+- **WebGPU & GPU Accelerated:** Enabled by default (`--enable-unsafe-webgpu`, `--ignore-gpu-blocklist`, `--enable-gpu-rasterization`, `--disable-gpu-sandbox`) and toggleable in Settings. **Requires a hardware GPU and driver** — on WSLg or headless/VM environments where `/dev/dri` is absent, Oniya automatically falls back to software rendering (`--disable-gpu`, where WebGPU is unavailable).
 
 ## Features
 - **4 Chrome Layouts:**

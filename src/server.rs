@@ -3,9 +3,17 @@ use serde::{Deserialize, Serialize};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::PathBuf;
-use std::sync::{mpsc, Arc, Mutex};
+use std::sync::{mpsc, Arc, Mutex, MutexGuard};
 use std::thread;
 use std::time::{SystemTime, UNIX_EPOCH};
+
+pub fn lock_or_recover<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+pub fn to_json_string<T: Serialize>(val: &T, fallback: &str) -> String {
+    serde_json::to_string(val).unwrap_or_else(|_| fallback.to_string())
+}
 
 #[derive(RustEmbed)]
 #[folder = "ui/"]
@@ -52,6 +60,8 @@ pub struct TabInfo {
     pub title: String,
     pub url: String,
     pub active: bool,
+    #[serde(default)]
+    pub loading: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -352,7 +362,7 @@ pub fn resolve_shot_dir(raw: &str) -> PathBuf {
 pub enum BrowserCmd {
     Navigate(String),
     Action(String),
-    MenuAt { x: f64, y: f64, w: f64, h: f64 },
+    MenuAt,
     NewTab(String),
     SwitchTab(String),
     CloseTab(String),
@@ -411,13 +421,13 @@ impl AppState {
 
     fn broadcast(&self, event: &str, data: &str) {
         let msg = format!("event: {event}\ndata: {data}\n\n");
-        let mut clients = self.clients.lock().unwrap();
+        let mut clients = lock_or_recover(&self.clients);
         clients.retain(|tx| tx.send(msg.clone()).is_ok());
     }
 
     pub fn set_tabs(&self, tabs: Vec<TabInfo>) {
-        let json = serde_json::to_string(&tabs).unwrap_or_else(|_| "[]".into());
-        *self.tabs.lock().unwrap() = tabs;
+        let json = to_json_string(&tabs, "[]");
+        *lock_or_recover(&self.tabs) = tabs;
         self.broadcast("tabs", &json);
     }
 
@@ -426,7 +436,7 @@ impl AppState {
         if host.is_empty() {
             return false;
         }
-        let bl = self.blocklist.lock().unwrap();
+        let bl = lock_or_recover(&self.blocklist);
         bl.iter().any(|b| {
             let d = b.domain.to_ascii_lowercase();
             host == d || host.ends_with(&format!(".{d}"))
@@ -436,7 +446,7 @@ impl AppState {
     pub fn record_request(&self, req: OutgoingRequest) {
         let json = serde_json::to_string(&req).unwrap_or_default();
         {
-            let mut list = self.requests.lock().unwrap();
+            let mut list = lock_or_recover(&self.requests);
             list.insert(0, req);
             if list.len() > 500 {
                 list.truncate(500);
@@ -452,7 +462,7 @@ impl AppState {
             return;
         }
         let updated = {
-            let mut list = self.requests.lock().unwrap();
+            let mut list = lock_or_recover(&self.requests);
             let mut found = None;
             for item in list.iter_mut() {
                 if item.url == raw_url && item.status == 0 {
@@ -593,7 +603,7 @@ fn handle_conn(mut stream: TcpStream, state: Arc<AppState>) -> std::io::Result<(
         stream.write_all(header.as_bytes())?;
         stream.flush()?;
         let (tx, rx) = mpsc::channel::<String>();
-        state.clients.lock().unwrap().push(tx);
+        lock_or_recover(&state.clients).push(tx);
         for msg in rx {
             if stream.write_all(msg.as_bytes()).is_err() || stream.flush().is_err() {
                 break;
@@ -604,34 +614,34 @@ fn handle_conn(mut stream: TcpStream, state: Arc<AppState>) -> std::io::Result<(
 
     match (method.as_str(), path.as_str()) {
         ("GET", "/api/health") => {
-            let webgpu = state.prefs.lock().unwrap().webgpu;
+            let webgpu = lock_or_recover(&state.prefs).webgpu;
             let body = serde_json::json!({
                 "ok": true,
                 "ephemeral": true,
                 "webgpu": webgpu,
                 "runtime": "rust-cef-arm64",
-                "version": "0.6.0"
+                "version": "0.2.5"
             })
             .to_string();
             write_json(&mut stream, 200, &body)
         }
         ("GET", "/api/requests") => {
             let tab_filter = query_param(&query, "tabId").unwrap_or_default();
-            let list = state.requests.lock().unwrap();
+            let list = lock_or_recover(&state.requests);
             let out: Vec<&OutgoingRequest> = list
                 .iter()
                 .filter(|r| tab_filter.is_empty() || r.tab_id == tab_filter)
                 .collect();
-            let body = serde_json::to_string(&out).unwrap_or_else(|_| "[]".into());
+            let body = to_json_string(&out, "[]");
             write_json(&mut stream, 200, &body)
         }
         ("POST", "/api/requests/clear") => {
-            state.requests.lock().unwrap().clear();
+            lock_or_recover(&state.requests).clear();
             write_json(&mut stream, 200, r#"{"cleared":true}"#)
         }
         ("GET", "/api/blocklist") => {
-            let bl = state.blocklist.lock().unwrap();
-            let body = serde_json::to_string(&*bl).unwrap_or_else(|_| "[]".into());
+            let bl = lock_or_recover(&state.blocklist);
+            let body = to_json_string(&*bl, "[]");
             write_json(&mut stream, 200, &body)
         }
         ("POST", "/api/blocklist") => {
@@ -650,13 +660,13 @@ fn handle_conn(mut stream: TcpStream, state: Arc<AppState>) -> std::io::Result<(
                 id: format!("{}", now_nanos()),
                 domain: dom,
             };
-            state.blocklist.lock().unwrap().push(entry.clone());
-            let json = serde_json::to_string(&entry).unwrap();
+            lock_or_recover(&state.blocklist).push(entry.clone());
+            let json = to_json_string(&entry, "{}");
             write_json(&mut stream, 201, &json)
         }
         ("DELETE", p) if p.starts_with("/api/blocklist/") => {
             let id = &p["/api/blocklist/".len()..];
-            state.blocklist.lock().unwrap().retain(|b| b.id != id);
+            lock_or_recover(&state.blocklist).retain(|b| b.id != id);
             let json = serde_json::json!({ "deleted": id }).to_string();
             write_json(&mut stream, 200, &json)
         }
@@ -683,27 +693,17 @@ fn handle_conn(mut stream: TcpStream, state: Arc<AppState>) -> std::io::Result<(
             write_json(&mut stream, 200, r#"{"ok":true}"#)
         }
         ("POST", "/api/menu/toggle") => {
-            let pf = |k: &str| {
-                query_param(&query, k)
-                    .and_then(|v| v.parse::<f64>().ok())
-                    .unwrap_or(0.0)
-            };
-            state.send_cmd(BrowserCmd::MenuAt {
-                x: pf("x"),
-                y: pf("y"),
-                w: pf("w"),
-                h: pf("h"),
-            });
+            state.send_cmd(BrowserCmd::MenuAt);
             write_json(&mut stream, 200, r#"{"ok":true}"#)
         }
         ("GET", "/api/prefs") => {
-            let p = state.prefs.lock().unwrap().clone();
-            let json = serde_json::to_string(&p).unwrap();
+            let p = lock_or_recover(&state.prefs).clone();
+            let json = to_json_string(&p, "{}");
             write_json(&mut stream, 200, &json)
         }
         ("POST", "/api/prefs") => {
             let p = {
-                let mut cur = state.prefs.lock().unwrap();
+                let mut cur = lock_or_recover(&state.prefs);
                 if let Ok(val) = serde_json::from_slice::<serde_json::Value>(&body) {
                     if let Ok(mut cur_val) = serde_json::to_value(&*cur) {
                         if let (Some(dst), Some(src)) = (cur_val.as_object_mut(), val.as_object()) {
@@ -720,7 +720,7 @@ fn handle_conn(mut stream: TcpStream, state: Arc<AppState>) -> std::io::Result<(
             };
             save_prefs(&p);
             state.send_cmd(BrowserCmd::PrefsUpdated(p.clone()));
-            let json = serde_json::to_string(&p).unwrap();
+            let json = to_json_string(&p, "{}");
             write_json(&mut stream, 200, &json)
         }
         ("POST", "/api/modal/move") => {
@@ -756,19 +756,18 @@ fn handle_conn(mut stream: TcpStream, state: Arc<AppState>) -> std::io::Result<(
             write_json(&mut stream, 200, r#"{"ok":true}"#)
         }
         ("GET", "/api/tabs") => {
-            let tabs = state.tabs.lock().unwrap();
-            let json = serde_json::to_string(&*tabs).unwrap_or_else(|_| "[]".into());
+            let tabs = lock_or_recover(&state.tabs);
+            let json = to_json_string(&*tabs, "[]");
             write_json(&mut stream, 200, &json)
         }
         ("GET", "/api/cert") => {
-            let cert = state.cert.lock().unwrap();
-            let json = serde_json::to_string(&*cert).unwrap_or_else(|_| "{}".into());
+            let cert = lock_or_recover(&state.cert);
+            let json = to_json_string(&*cert, "{}");
             write_json(&mut stream, 200, &json)
         }
         ("GET", "/api/cmd-prefill") => {
-            let url = state.cmd_prefill.lock().unwrap().take();
-            let json = serde_json::to_string(&serde_json::json!({ "url": url }))
-                .unwrap_or_else(|_| r#"{"url":null}"#.into());
+            let url = lock_or_recover(&state.cmd_prefill).take();
+            let json = to_json_string(&serde_json::json!({ "url": url }), r#"{"url":null}"#);
             write_json(&mut stream, 200, &json)
         }
         ("POST", "/api/tabs/new") => {
@@ -777,7 +776,7 @@ fn handle_conn(mut stream: TcpStream, state: Arc<AppState>) -> std::io::Result<(
                 url: Option<String>,
             }
             let req: Req = serde_json::from_slice(&body).unwrap_or_default();
-            let fallback = state.prefs.lock().unwrap().new_tab_url.clone();
+            let fallback = lock_or_recover(&state.prefs).new_tab_url.clone();
             let target = req.url.filter(|u| !u.is_empty()).unwrap_or(fallback);
             state.send_cmd(BrowserCmd::NewTab(target));
             write_json(&mut stream, 200, r#"{"ok":true}"#)
@@ -817,8 +816,8 @@ fn handle_conn(mut stream: TcpStream, state: Arc<AppState>) -> std::io::Result<(
             write_json(&mut stream, 200, r#"{"ok":true}"#)
         }
         ("GET", "/api/plugins") => {
-            let list = state.plugins.lock().unwrap();
-            let json = serde_json::to_string(&*list).unwrap_or_else(|_| "[]".into());
+            let list = lock_or_recover(&state.plugins);
+            let json = to_json_string(&*list, "[]");
             write_json(&mut stream, 200, &json)
         }
         ("POST", "/api/plugins/toggle") => {
@@ -831,7 +830,7 @@ fn handle_conn(mut stream: TcpStream, state: Arc<AppState>) -> std::io::Result<(
                 value: Option<String>,
             }
             if let Ok(req) = serde_json::from_slice::<Req>(&body) {
-                let mut list = state.plugins.lock().unwrap();
+                let mut list = lock_or_recover(&state.plugins);
                 if let Some(p) = list.iter_mut().find(|x| x.id == req.id) {
                     if let Some(i) = req.installed {
                         p.installed = i;
@@ -852,8 +851,8 @@ fn handle_conn(mut stream: TcpStream, state: Arc<AppState>) -> std::io::Result<(
                     state.send_cmd(BrowserCmd::PluginsUpdated);
                 }
             }
-            let list = state.plugins.lock().unwrap();
-            let json = serde_json::to_string(&*list).unwrap_or_else(|_| "[]".into());
+            let list = lock_or_recover(&state.plugins);
+            let json = to_json_string(&*list, "[]");
             write_json(&mut stream, 200, &json)
         }
         ("POST", "/api/plugins/run") => {
@@ -867,18 +866,18 @@ fn handle_conn(mut stream: TcpStream, state: Arc<AppState>) -> std::io::Result<(
             write_json(&mut stream, 200, r#"{"ok":true}"#)
         }
         ("GET", "/api/history") => {
-            let hist = state.history.lock().unwrap();
-            let json = serde_json::to_string(&*hist).unwrap_or_else(|_| "[]".into());
+            let hist = lock_or_recover(&state.history);
+            let json = to_json_string(&*hist, "[]");
             write_json(&mut stream, 200, &json)
         }
         ("POST", "/api/history/clear") => {
-            state.history.lock().unwrap().clear();
+            lock_or_recover(&state.history).clear();
             write_json(&mut stream, 200, r#"{"ok":true}"#)
         }
         ("GET", "/api/cookies") => {
             state.send_cmd(BrowserCmd::PluginRun { id: "cookies_refresh".into() });
-            let list = state.cookies.lock().unwrap();
-            let json = serde_json::to_string(&*list).unwrap_or_else(|_| "[]".into());
+            let list = lock_or_recover(&state.cookies);
+            let json = to_json_string(&*list, "[]");
             write_json(&mut stream, 200, &json)
         }
         ("POST", "/api/cookies/clear") => {
@@ -911,7 +910,7 @@ fn handle_conn(mut stream: TcpStream, state: Arc<AppState>) -> std::io::Result<(
                 save_dir: Option<String>,
             }
             let req: Req = serde_json::from_slice(&body).unwrap_or_default();
-            let bytes = state.last_screenshot_bytes.lock().unwrap().clone();
+            let bytes = lock_or_recover(&state.last_screenshot_bytes).clone();
             let Some(png) = bytes else {
                 return write_json(&mut stream, 404, r#"{"error":"no capture"}"#);
             };
@@ -921,14 +920,14 @@ fn handle_conn(mut stream: TcpStream, state: Arc<AppState>) -> std::io::Result<(
             let fp = dir.join(format!("oniya-screenshot-{ts}.png"));
             if std::fs::write(&fp, &png).is_ok() {
                 let s = fp.to_string_lossy().to_string();
-                *state.last_screenshot.lock().unwrap() = Some(s.clone());
+                *lock_or_recover(&state.last_screenshot) = Some(s.clone());
                 let json = serde_json::json!({ "path": s }).to_string();
                 return write_json(&mut stream, 200, &json);
             }
             write_json(&mut stream, 500, r#"{"error":"write failed"}"#)
         }
         ("GET", "/api/screenshot/preview.png") => {
-            let bytes = state.last_screenshot_bytes.lock().unwrap().clone();
+            let bytes = lock_or_recover(&state.last_screenshot_bytes).clone();
             if let Some(png) = bytes {
                 return write_bytes(&mut stream, "200 OK", "image/png", &png);
             }
@@ -938,10 +937,10 @@ fn handle_conn(mut stream: TcpStream, state: Arc<AppState>) -> std::io::Result<(
             if body.is_empty() {
                 return write_json(&mut stream, 400, r#"{"error":"empty"}"#);
             }
-            *state.last_screenshot_bytes.lock().unwrap() = Some(body.clone());
-            *state.last_screenshot_crop.lock().unwrap() = None;
+            *lock_or_recover(&state.last_screenshot_bytes) = Some(body.clone());
+            *lock_or_recover(&state.last_screenshot_crop) = None;
             let (auto_save, save_dir) = {
-                let list = state.plugins.lock().unwrap();
+                let list = lock_or_recover(&state.plugins);
                 let raw = list
                     .iter()
                     .find(|p| p.id == "screenshot")
@@ -964,7 +963,7 @@ fn handle_conn(mut stream: TcpStream, state: Arc<AppState>) -> std::io::Result<(
                 let fp = dir.join(format!("oniya-screenshot-{ts}.png"));
                 if std::fs::write(&fp, &body).is_ok() {
                     let s = fp.to_string_lossy().to_string();
-                    *state.last_screenshot.lock().unwrap() = Some(s.clone());
+                    *lock_or_recover(&state.last_screenshot) = Some(s.clone());
                     saved_path = Some(s);
                 }
             }
@@ -972,18 +971,56 @@ fn handle_conn(mut stream: TcpStream, state: Arc<AppState>) -> std::io::Result<(
             write_json(&mut stream, 200, &json)
         }
         ("GET", "/api/screenshot/last") => {
-            let path = state.last_screenshot.lock().unwrap().clone();
-            let has_bytes = state.last_screenshot_bytes.lock().unwrap().is_some();
-            let crop = *state.last_screenshot_crop.lock().unwrap();
-            let error = state.last_screenshot_error.lock().unwrap().clone();
-            let json = serde_json::to_string(&serde_json::json!({
-                "path": path,
-                "hasPreview": has_bytes,
-                "crop": crop,
-                "error": error
-            }))
-            .unwrap_or_else(|_| r#"{"path":null,"hasPreview":false,"crop":null,"error":null}"#.into());
+            let path = lock_or_recover(&state.last_screenshot).clone();
+            let has_bytes = lock_or_recover(&state.last_screenshot_bytes).is_some();
+            let crop = *lock_or_recover(&state.last_screenshot_crop);
+            let error = lock_or_recover(&state.last_screenshot_error).clone();
+            let json = to_json_string(
+                &serde_json::json!({
+                    "path": path,
+                    "hasPreview": has_bytes,
+                    "crop": crop,
+                    "error": error
+                }),
+                r#"{"path":null,"hasPreview":false,"crop":null,"error":null}"#,
+            );
             write_json(&mut stream, 200, &json)
+        }
+        ("POST", "/api/screenshot/open") => {
+            let mode = query_param(&query, "mode").unwrap_or_else(|| "file".into());
+            let saved = lock_or_recover(&state.last_screenshot).clone();
+            let ok = if mode == "folder" {
+                let target = saved
+                    .as_deref()
+                    .map(PathBuf::from)
+                    .filter(|p| p.exists());
+                let folder = target
+                    .as_ref()
+                    .and_then(|p| p.parent())
+                    .map(|p| p.to_path_buf())
+                    .unwrap_or_else(|| resolve_shot_dir(""));
+                open_in_shell(target.as_deref(), &folder, true)
+            } else if let Some(ref p) = saved {
+                let fp = PathBuf::from(p);
+                fp.exists() && open_in_shell(Some(&fp), fp.parent().unwrap_or(&fp), false)
+            } else {
+                false
+            };
+            let json = serde_json::json!({ "ok": ok }).to_string();
+            write_json(&mut stream, if ok { 200 } else { 404 }, &json)
+        }
+        ("POST", "/api/screenshot/copy") => {
+            let bytes = lock_or_recover(&state.last_screenshot_bytes).clone().or_else(|| {
+                lock_or_recover(&state.last_screenshot)
+                    .as_ref()
+                    .and_then(|p| std::fs::read(p).ok())
+            });
+            let Some(png) = bytes else {
+                return write_json(&mut stream, 404, r#"{"error":"no capture"}"#);
+            };
+            let ok = copy_png_to_clipboard(&png);
+            let json = serde_json::json!({ "ok": ok }).to_string();
+            write_json(&mut stream, if ok { 200 } else { 500 }, &json)
         }
         _ => {
             let asset_path = path.trim_start_matches('/');
@@ -1041,4 +1078,88 @@ fn write_json(stream: &mut TcpStream, status: u16, body: &str) -> std::io::Resul
     stream.write_all(header.as_bytes())?;
     stream.write_all(body.as_bytes())?;
     stream.flush()
+}
+
+fn open_in_shell(file: Option<&std::path::Path>, folder: &std::path::Path, reveal: bool) -> bool {
+    #[cfg(target_os = "windows")]
+    {
+        if reveal {
+            if let Some(f) = file {
+                return std::process::Command::new("explorer.exe")
+                    .arg(format!("/select,{}", f.to_string_lossy()))
+                    .spawn()
+                    .is_ok();
+            }
+            return std::process::Command::new("explorer.exe")
+                .arg(folder)
+                .spawn()
+                .is_ok();
+        }
+        if let Some(f) = file {
+            return std::process::Command::new("explorer.exe")
+                .arg(f)
+                .spawn()
+                .is_ok();
+        }
+        false
+    }
+    #[cfg(target_os = "macos")]
+    {
+        if reveal {
+            if let Some(f) = file {
+                return std::process::Command::new("open").arg("-R").arg(f).spawn().is_ok();
+            }
+            return std::process::Command::new("open").arg(folder).spawn().is_ok();
+        }
+        file.map(|f| std::process::Command::new("open").arg(f).spawn().is_ok())
+            .unwrap_or(false)
+    }
+    #[cfg(target_os = "linux")]
+    {
+        let target = if reveal { folder } else { file.unwrap_or(folder) };
+        std::process::Command::new("xdg-open").arg(target).spawn().is_ok()
+    }
+}
+
+fn copy_png_to_clipboard(png: &[u8]) -> bool {
+    let tmp = std::env::temp_dir().join(format!("oniya-clip-{}.png", now_nanos()));
+    if std::fs::write(&tmp, png).is_err() {
+        return false;
+    }
+    let ok = {
+        #[cfg(target_os = "windows")]
+        {
+            let p = tmp.to_string_lossy().replace('\'', "''");
+            let script = format!(
+                "Add-Type -AssemblyName System.Windows.Forms,System.Drawing; \
+                 $img = [System.Drawing.Image]::FromFile('{p}'); \
+                 [System.Windows.Forms.Clipboard]::SetImage($img); \
+                 $img.Dispose()"
+            );
+            std::process::Command::new("powershell")
+                .args(["-NoProfile", "-NonInteractive", "-STA", "-Command", &script])
+                .status()
+                .map(|s| s.success())
+                .unwrap_or(false)
+        }
+        #[cfg(target_os = "macos")]
+        {
+            let p = tmp.to_string_lossy().replace('"', "\\\"");
+            std::process::Command::new("osascript")
+                .args(["-e", &format!("set the clipboard to (read (POSIX file \"{p}\") as «class PNGf»)")])
+                .status()
+                .map(|s| s.success())
+                .unwrap_or(false)
+        }
+        #[cfg(target_os = "linux")]
+        {
+            std::process::Command::new("sh")
+                .args(["-c", "command -v wl-copy >/dev/null && wl-copy --type image/png < \"$1\" || xclip -selection clipboard -t image/png -i \"$1\"", "_", &tmp.to_string_lossy()])
+                .status()
+                .map(|s| s.success())
+                .unwrap_or(false)
+        }
+    };
+    let _ = std::fs::remove_file(&tmp);
+    ok
 }

@@ -18,18 +18,23 @@ jobs:
           - os: windows-latest
             target: x86_64-pc-windows-msvc
             artifact: oniya-browser-windows-x64
+            cef_plat: windows64
           - os: windows-11-arm
             target: aarch64-pc-windows-msvc
             artifact: oniya-browser-windows-arm64
+            cef_plat: windowsarm64
           - os: ubuntu-22.04
             target: x86_64-unknown-linux-gnu
             artifact: oniya-browser-linux-x64
+            cef_plat: linux64
           - os: ubuntu-22.04-arm
             target: aarch64-unknown-linux-gnu
             artifact: oniya-browser-linux-arm64
+            cef_plat: linuxarm64
           - os: macos-latest
             target: aarch64-apple-darwin
             artifact: oniya-browser-macos-arm64
+            cef_plat: macosarm64
 
     runs-on: ${{ matrix.os }}
     defaults:
@@ -69,13 +74,53 @@ jobs:
       - name: Build release binary (Rust + CEF)
         run: cargo build --release --target ${{ matrix.target }}
 
-      - name: Package Windows artifact
+      - name: Stage Windows release files
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           $out = "dist/${{ matrix.artifact }}"
           New-Item -ItemType Directory -Force -Path $out | Out-Null
           Copy-Item -Recurse -Force "target/${{ matrix.target }}/release/*" $out -Exclude "*.pdb","*.rlib","*.lib","*.d","build","deps","examples","incremental",".fingerprint"
+
+      - name: Stage Unix release files
+        if: runner.os != 'Windows'
+        run: |
+          mkdir -p "dist/${{ matrix.artifact }}"
+          cp -r "target/${{ matrix.target }}/release/"* "dist/${{ matrix.artifact }}/" || true
+          rm -rf "dist/${{ matrix.artifact }}/"{build,deps,examples,incremental,.fingerprint}
+
+      - name: Overlay H.264/AAC CEF runtime (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $tag = "158.0.7+g8900448+chromium-158.0.8127.108"
+          $name = "cef_binary_${tag}_${{ matrix.cef_plat }}_minimal.tar.bz2"
+          $url = "https://github.com/anomalyco/cef-builds/releases/download/$([uri]::EscapeDataString($tag))/$name"
+          New-Item -ItemType Directory -Force -Path ".cef-codecs" | Out-Null
+          curl.exe -fsSL -L $url -o ".cef-codecs/$name"
+          C:\Windows\System32\tar.exe -xf ".cef-codecs/$name" -C ".cef-codecs"
+          $ext = Get-ChildItem ".cef-codecs" -Directory | Select-Object -First 1 -ExpandProperty FullName
+          Copy-Item -Recurse -Force "$ext/Release/*" "dist/${{ matrix.artifact }}"
+          Copy-Item -Recurse -Force "$ext/Resources/*" "dist/${{ matrix.artifact }}"
+
+      - name: Overlay H.264/AAC CEF runtime (Unix)
+        if: runner.os != 'Windows'
+        run: |
+          TAG="158.0.7+g8900448+chromium-158.0.8127.108"
+          NAME="cef_binary_${TAG}_${{ matrix.cef_plat }}_minimal.tar.bz2"
+          URL="https://github.com/anomalyco/cef-builds/releases/download/${TAG//+/%2B}/${NAME//+/%2B}"
+          mkdir -p .cef-codecs
+          curl -fsSL -L "$URL" -o ".cef-codecs/$NAME"
+          tar -xjf ".cef-codecs/$NAME" -C .cef-codecs
+          EXT=$(find .cef-codecs -maxdepth 1 -mindepth 1 -type d | head -n1)
+          cp -rf "$EXT/Release/"* "dist/${{ matrix.artifact }}/" || true
+          cp -rf "$EXT/Resources/"* "dist/${{ matrix.artifact }}/" || true
+
+      - name: Package Windows artifact
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $out = "dist/${{ matrix.artifact }}"
           if (Test-Path "$out/locales") {
             Get-ChildItem "$out/locales" -File | Where-Object { $_.Name -ne "en-US.pak" } | Remove-Item -Force
           }
@@ -85,7 +130,6 @@ jobs:
         if: runner.os != 'Windows'
         run: |
           mkdir -p "dist/${{ matrix.artifact }}"
-          cp -r "target/${{ matrix.target }}/release/"* "dist/${{ matrix.artifact }}/" || true
           rm -rf "dist/${{ matrix.artifact }}/"{build,deps,examples,incremental,.fingerprint}
           if [ -d "dist/${{ matrix.artifact }}/locales" ]; then
             find "dist/${{ matrix.artifact }}/locales" -type f ! -name "en-US.pak" -delete
