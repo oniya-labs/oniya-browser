@@ -45,16 +45,33 @@ fi
 ARTIFACT="oniya-browser-${OS_TAG}-${ARCH_TAG}"
 
 if [ "$VERSION" = "latest" ]; then
-  URL="https://github.com/${REPO}/releases/latest/download/${ARTIFACT}.tar.gz"
+  BASE_URL="https://github.com/${REPO}/releases/latest/download"
 else
-  URL="https://github.com/${REPO}/releases/download/${VERSION}/${ARTIFACT}.tar.gz"
+  BASE_URL="https://github.com/${REPO}/releases/download/${VERSION}"
 fi
+URL="${BASE_URL}/${ARTIFACT}.tar.gz"
+SUMS_URL="${BASE_URL}/SHA256SUMS"
 
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
 echo "Downloading ${ARTIFACT} (${VERSION})..."
 curl -fL --progress-bar "$URL" -o "$TMP_DIR/${ARTIFACT}.tar.gz"
+
+if curl -fsSL "$SUMS_URL" -o "$TMP_DIR/SHA256SUMS" 2>/dev/null; then
+  EXPECTED="$(grep " ${ARTIFACT}.tar.gz\$" "$TMP_DIR/SHA256SUMS" | awk '{print $1}')"
+  if [ -n "$EXPECTED" ]; then
+    echo "Verifying SHA-256 checksum..."
+    if command -v sha256sum >/dev/null 2>&1; then
+      echo "${EXPECTED}  $TMP_DIR/${ARTIFACT}.tar.gz" | sha256sum -c -
+    elif command -v shasum >/dev/null 2>&1; then
+      echo "${EXPECTED}  $TMP_DIR/${ARTIFACT}.tar.gz" | shasum -a 256 -c -
+    else
+      echo "Error: sha256sum or shasum is required to verify checksum." >&2
+      exit 1
+    fi
+  fi
+fi
 
 echo "Installing to ${INSTALL_DIR}..."
 rm -rf "$INSTALL_DIR"

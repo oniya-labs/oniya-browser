@@ -377,6 +377,8 @@ pub enum BrowserCmd {
 }
 
 pub struct AppState {
+    pub api_token: String,
+    pub port: Mutex<u16>,
     pub requests: Mutex<Vec<OutgoingRequest>>,
     pub blocklist: Mutex<Vec<BlockEntry>>,
     pub tabs: Mutex<Vec<TabInfo>>,
@@ -394,9 +396,36 @@ pub struct AppState {
     cmd_tx: mpsc::Sender<BrowserCmd>,
 }
 
+fn generate_token() -> String {
+    let mut a = now_nanos() as u64 ^ (std::process::id() as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+    let mut b = (&a as *const u64 as u64).wrapping_mul(0xBF58_476D_1CE4_E5B9) ^ now_millis() as u64;
+    let mix = |x: u64| -> u64 {
+        let mut z = x.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        z ^ (z >> 31)
+    };
+    a = mix(a);
+    b = mix(b ^ a);
+    format!("{a:016x}{b:016x}")
+}
+
+fn const_eq(a: &str, b: &str) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut diff = 0u8;
+    for (&x, &y) in a.as_bytes().iter().zip(b.as_bytes().iter()) {
+        diff |= x ^ y;
+    }
+    diff == 0
+}
+
 impl AppState {
     pub fn new(prefs: UiPrefs, cmd_tx: mpsc::Sender<BrowserCmd>) -> Arc<Self> {
         Arc::new(Self {
+            api_token: generate_token(),
+            port: Mutex::new(0),
             requests: Mutex::new(Vec::new()),
             blocklist: Mutex::new(Vec::new()),
             tabs: Mutex::new(Vec::new()),
@@ -550,6 +579,7 @@ fn url_decode(s: &str) -> String {
 pub fn start_server(state: Arc<AppState>) -> Result<String, String> {
     let listener = TcpListener::bind("127.0.0.1:0").map_err(|e| e.to_string())?;
     let port = listener.local_addr().map_err(|e| e.to_string())?.port();
+    *lock_or_recover(&state.port) = port;
     let base_url = format!("http://127.0.0.1:{port}");
 
     thread::spawn(move || {
@@ -582,20 +612,49 @@ fn handle_conn(mut stream: TcpStream, state: Arc<AppState>) -> std::io::Result<(
         .unwrap_or_else(|| (raw_target, String::new()));
 
     let mut content_len = 0usize;
+    let mut host_hdr = String::new();
+    let mut origin_hdr = String::new();
+    let mut token_hdr = String::new();
     loop {
         let mut line = String::new();
         if reader.read_line(&mut line)? == 0 || line == "\r\n" || line == "\n" {
             break;
         }
         if let Some((k, v)) = line.split_once(':') {
-            if k.trim().eq_ignore_ascii_case("content-length") {
-                content_len = v.trim().parse().unwrap_or(0);
+            let key = k.trim();
+            let val = v.trim();
+            if key.eq_ignore_ascii_case("content-length") {
+                content_len = val.parse().unwrap_or(0);
+            } else if key.eq_ignore_ascii_case("host") {
+                host_hdr = val.to_string();
+            } else if key.eq_ignore_ascii_case("origin") {
+                origin_hdr = val.to_string();
+            } else if key.eq_ignore_ascii_case("x-oniya-token") {
+                token_hdr = val.to_string();
             }
         }
     }
     let mut body = vec![0u8; content_len.min(1024 * 1024)];
     if !body.is_empty() {
         let _ = reader.read_exact(&mut body);
+    }
+
+    let expected_port = *lock_or_recover(&state.port);
+    if expected_port != 0 {
+        let expected_host = format!("127.0.0.1:{expected_port}");
+        if host_hdr != expected_host {
+            return write_json(&mut stream, 403, r#"{"error":"forbidden host"}"#);
+        }
+        if !origin_hdr.is_empty() && origin_hdr != format!("http://{expected_host}") {
+            return write_json(&mut stream, 403, r#"{"error":"forbidden origin"}"#);
+        }
+    }
+
+    if path.starts_with("/api/") {
+        let q_tok = query_param(&query, "token").unwrap_or_default();
+        if !const_eq(&token_hdr, &state.api_token) && !const_eq(&q_tok, &state.api_token) {
+            return write_json(&mut stream, 403, r#"{"error":"unauthorized"}"#);
+        }
     }
 
     if path == "/api/stream" {
@@ -1031,13 +1090,30 @@ fn handle_conn(mut stream: TcpStream, state: Arc<AppState>) -> std::io::Result<(
             };
             if let Some(content) = UiAssets::get(asset_path) {
                 let mime = mime_guess::from_path(asset_path).first_or_octet_stream();
+                let mut bytes: Vec<u8> = content.data.into_owned();
+                if asset_path.ends_with(".html") {
+                    if let Ok(html) = std::str::from_utf8(&bytes) {
+                        let tok_json = to_json_string(&state.api_token, "\"\"");
+                        let shim = format!(
+                            "<script>(function(){{var T={tok_json};window.__ONIYA_TOKEN=T;var f=window.fetch;window.fetch=function(u,o){{var s=typeof u===\"string\"?u:(u&&u.url)||\"\";if(s.indexOf(\"/api/\")===0||s.indexOf(location.origin+\"/api/\")===0){{o=o?Object.assign({{}},o):{{}};var h=new Headers(o.headers||{{}});h.set(\"X-Oniya-Token\",T);o.headers=h;}}return f.call(this,u,o);}};var E=window.EventSource;if(E){{window.EventSource=function(u,c){{if(typeof u===\"string\"&&u.indexOf(\"/api/\")===0&&u.indexOf(\"token=\")===-1){{u+=(u.indexOf(\"?\")===-1?\"?\":\"&\")+\"token=\"+encodeURIComponent(T);}}return new E(u,c);}};}}}})();</script>"
+                        );
+                        if let Some(pos) = html.find("<head>") {
+                            let idx = pos + "<head>".len();
+                            let mut patched = String::with_capacity(html.len() + shim.len());
+                            patched.push_str(&html[..idx]);
+                            patched.push_str(&shim);
+                            patched.push_str(&html[idx..]);
+                            bytes = patched.into_bytes();
+                        }
+                    }
+                }
                 let header = format!(
                     "HTTP/1.1 200 OK\r\nContent-Type: {}\r\nContent-Length: {}\r\nCache-Control: no-cache\r\nConnection: close\r\n\r\n",
                     mime.as_ref(),
-                    content.data.len()
+                    bytes.len()
                 );
                 stream.write_all(header.as_bytes())?;
-                stream.write_all(&content.data)?;
+                stream.write_all(&bytes)?;
                 stream.flush()
             } else {
                 let msg = b"Not Found";
@@ -1068,6 +1144,7 @@ fn write_json(stream: &mut TcpStream, status: u16, body: &str) -> std::io::Resul
         200 => "OK",
         201 => "Created",
         400 => "Bad Request",
+        403 => "Forbidden",
         404 => "Not Found",
         _ => "OK",
     };
@@ -1162,4 +1239,114 @@ fn copy_png_to_clipboard(png: &[u8]) -> bool {
     };
     let _ = std::fs::remove_file(&tmp);
     ok
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn http_raw(addr: &str, req: &str) -> String {
+        let mut s = TcpStream::connect(addr).expect("connect test server");
+        s.write_all(req.as_bytes()).expect("write request");
+        let mut out = Vec::new();
+        let _ = s.read_to_end(&mut out);
+        String::from_utf8_lossy(&out).into_owned()
+    }
+
+    #[test]
+    fn extract_host_parses_variants() {
+        assert_eq!(extract_host("https://duckduckgo.com/lite/?q=hi"), "duckduckgo.com");
+        assert_eq!(extract_host("http://127.0.0.1:8080/api/health"), "127.0.0.1");
+        assert_eq!(extract_host("https://user:pass@sub.example.org:443/p"), "sub.example.org");
+        assert_eq!(extract_host("http://[::1]:9000/test"), "::1");
+    }
+
+    #[test]
+    fn blocklist_matches_exact_and_subdomains_only() {
+        let (tx, _rx) = mpsc::channel();
+        let state = AppState::new(UiPrefs::default(), tx);
+        lock_or_recover(&state.blocklist).push(BlockEntry {
+            id: "1".into(),
+            domain: "tracker.test".into(),
+        });
+        assert!(state.is_blocked("https://tracker.test/pixel.png"));
+        assert!(state.is_blocked("https://cdn.tracker.test/a.js"));
+        assert!(!state.is_blocked("https://nottracker.test/a.js"));
+        assert!(!state.is_blocked("https://duckduckgo.com/"));
+    }
+
+    #[test]
+    fn record_and_update_status_caps_at_500() {
+        let (tx, _rx) = mpsc::channel();
+        let state = AppState::new(UiPrefs::default(), tx);
+        for i in 0..505 {
+            state.record_request(OutgoingRequest {
+                id: format!("{i}"),
+                tab_id: "tab-1".into(),
+                page_host: String::new(),
+                method: "GET".into(),
+                res_type: "xhr".into(),
+                url: format!("https://example.com/{i}"),
+                domain: "example.com".into(),
+                status: 0,
+                blocked: false,
+                ts: i as i64,
+            });
+        }
+        assert_eq!(lock_or_recover(&state.requests).len(), 500);
+        state.update_status("https://example.com/504", 200);
+        assert_eq!(lock_or_recover(&state.requests)[0].status, 200);
+    }
+
+    #[test]
+    fn server_enforces_host_origin_and_token() {
+        let (tx, _rx) = mpsc::channel();
+        let state = AppState::new(UiPrefs::default(), tx);
+        let base_url = start_server(state.clone()).expect("start_server");
+        let addr = base_url.trim_start_matches("http://");
+
+        // Rejects DNS-rebinding Host
+        let bad_host = http_raw(
+            addr,
+            "GET /api/health HTTP/1.1\r\nHost: evil.com:1234\r\nConnection: close\r\n\r\n",
+        );
+        assert!(bad_host.starts_with("HTTP/1.1 403 Forbidden"));
+
+        // Rejects cross-origin Origin header
+        let bad_origin = http_raw(
+            addr,
+            &format!(
+                "GET /api/health HTTP/1.1\r\nHost: {addr}\r\nOrigin: https://evil.com\r\nX-Oniya-Token: {}\r\nConnection: close\r\n\r\n",
+                state.api_token
+            ),
+        );
+        assert!(bad_origin.starts_with("HTTP/1.1 403 Forbidden"));
+
+        // Rejects /api/* without token
+        let no_tok = http_raw(
+            addr,
+            &format!("GET /api/health HTTP/1.1\r\nHost: {addr}\r\nConnection: close\r\n\r\n"),
+        );
+        assert!(no_tok.starts_with("HTTP/1.1 403 Forbidden"));
+
+        // Accepts /api/health with valid Host + X-Oniya-Token
+        let ok = http_raw(
+            addr,
+            &format!(
+                "GET /api/health HTTP/1.1\r\nHost: {addr}\r\nX-Oniya-Token: {}\r\nConnection: close\r\n\r\n",
+                state.api_token
+            ),
+        );
+        assert!(ok.starts_with("HTTP/1.1 200 OK"));
+        assert!(ok.contains("\"ok\":true"));
+
+        // Serves index.html with injected __ONIYA_TOKEN
+        let html = http_raw(
+            addr,
+            &format!("GET /index.html HTTP/1.1\r\nHost: {addr}\r\nConnection: close\r\n\r\n"),
+        );
+        assert!(html.starts_with("HTTP/1.1 200 OK"));
+        assert!(html.contains("__ONIYA_TOKEN"));
+        assert!(html.contains(&state.api_token));
+    }
 }

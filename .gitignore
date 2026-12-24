@@ -1,6 +1,7 @@
 target/
 .tools/
 node_modules/
+oniya.db
 *.log
 .DS_Store
 Thumbs.db

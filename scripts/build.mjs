@@ -1829,14 +1829,15 @@ const screenshotHtml = `<!doctype html>
         }
         if (res.hasPreview) {
           pollTmr = 0;
-          const rawUrl = "/api/screenshot/preview.png?t=" + Date.now();
+          const tok = window.__ONIYA_TOKEN ? "&token=" + encodeURIComponent(window.__ONIYA_TOKEN) : "";
+          const rawUrl = "/api/screenshot/preview.png?t=" + Date.now() + tok;
           let finalRes = res;
           if (Array.isArray(res.crop) && res.crop.length === 4) {
             finalRes = await cropAndUpload(rawUrl, res.crop);
           }
           statusEl.hidden = true;
           prevEl.hidden = false;
-          document.getElementById("sh-img").src = "/api/screenshot/preview.png?t=" + Date.now();
+          document.getElementById("sh-img").src = "/api/screenshot/preview.png?t=" + Date.now() + tok;
           if (finalRes.path) {
             hasSavedFile = true;
             document.getElementById("sh-state").textContent = "Saved to folder";
