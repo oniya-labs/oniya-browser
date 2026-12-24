@@ -33,6 +33,7 @@ wrap_dev_tools_message_observer! {
                     .unwrap_or_else(|| "DevTools capture failed".into());
                 eprintln!("[oniya] Page.captureScreenshot failed: {msg}");
                 *lock_or_recover(&self.state.last_screenshot_error) = Some(msg);
+                self.state.notify_screenshot();
                 return;
             }
             let Some(bytes) = result else { return; };
@@ -48,6 +49,7 @@ wrap_dev_tools_message_observer! {
                 .unwrap_or(0);
             *lock_or_recover(&self.state.last_screenshot_bytes) = Some(png.clone());
             if lock_or_recover(&self.state.last_screenshot_crop).is_some() {
+                self.state.notify_screenshot();
                 return;
             }
             let (auto_save, save_dir) = {
@@ -75,6 +77,7 @@ wrap_dev_tools_message_observer! {
                         Some(fp.to_string_lossy().to_string());
                 }
             }
+            self.state.notify_screenshot();
         }
     }
 }

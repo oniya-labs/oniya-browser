@@ -99,6 +99,7 @@
   <div id="sh-body">
     <div id="sh-cfg" class="sh-cfg" hidden>
       <div class="sh-row"><span><strong>Auto-save captures</strong></span><input id="sh-auto" class="on-switch" type="checkbox" checked /></div>
+      <div class="sh-row"><span><strong>Auto-copy to clipboard</strong></span><input id="sh-autocopy" class="on-switch" type="checkbox" /></div>
       <div class="sh-row"><input id="sh-dir" class="on-input" style="height:28px;font-size:11.5px;flex:1;min-width:0" placeholder="Save folder (default: ~/Pictures/Oniya)" /><button id="sh-save-cfg" class="on-btn" data-variant="primary" data-size="sm" type="button">Apply</button></div>
     </div>
     <div id="sh-status" style="font-size:12px;color:var(--br-muted);text-align:center">Select Area, Visible, or Full Page to capture.</div>
@@ -117,7 +118,7 @@
     </div>
   </div>
   <script type="module">
-    let cfg = { autoSave: true, saveDir: "" };
+    let cfg = { autoSave: true, autoCopy: false, saveDir: "" };
     const statusEl = document.getElementById("sh-status");
     const prevEl = document.getElementById("sh-prev");
     const cfgEl = document.getElementById("sh-cfg");
@@ -126,6 +127,7 @@
       const pl = (all || []).find((p) => p.id === "screenshot");
       if (pl && pl.value) { try { cfg = { ...cfg, ...JSON.parse(pl.value) }; } catch {} }
       document.getElementById("sh-auto").checked = cfg.autoSave !== false;
+      document.getElementById("sh-autocopy").checked = !!cfg.autoCopy;
       document.getElementById("sh-dir").value = cfg.saveDir || "";
     };
     const cropAndUpload = (url, crop) => new Promise((resolve) => {
@@ -170,54 +172,77 @@
       setCopied(!!res.ok);
     };
     let pollTmr = 0;
+    let awaitingCapture = false;
+    const showPreview = (finalRes) => {
+      const tok = window.__ONIYA_TOKEN ? "&token=" + encodeURIComponent(window.__ONIYA_TOKEN) : "";
+      statusEl.hidden = true;
+      prevEl.hidden = false;
+      document.getElementById("sh-img").src = "/api/screenshot/preview.png?t=" + Date.now() + tok;
+      if (finalRes.path) {
+        hasSavedFile = true;
+        document.getElementById("sh-state").textContent = "Saved to folder";
+        document.getElementById("sh-path").textContent = finalRes.path;
+        document.getElementById("sh-save-btn").hidden = true;
+      } else {
+        hasSavedFile = false;
+        document.getElementById("sh-state").textContent = "Preview ready";
+        document.getElementById("sh-path").textContent = cfg.saveDir || "~/Pictures/Oniya";
+        document.getElementById("sh-save-btn").hidden = false;
+      }
+    };
+    const checkResult = async () => {
+      const res = await fetch("/api/screenshot/last").then((r) => r.json()).catch(() => ({}));
+      if (res.error) {
+        clearTimeout(pollTmr); pollTmr = 0; awaitingCapture = false;
+        statusEl.textContent = "Capture failed: " + res.error;
+        return true;
+      }
+      if (res.hasPreview) {
+        clearTimeout(pollTmr); pollTmr = 0; awaitingCapture = false;
+        const tok = window.__ONIYA_TOKEN ? "&token=" + encodeURIComponent(window.__ONIYA_TOKEN) : "";
+        const rawUrl = "/api/screenshot/preview.png?t=" + Date.now() + tok;
+        let finalRes = res;
+        if (Array.isArray(res.crop) && res.crop.length === 4) {
+          finalRes = await cropAndUpload(rawUrl, res.crop);
+        }
+        showPreview(finalRes);
+        if (cfg.autoCopy) copyShot();
+        return true;
+      }
+      return false;
+    };
     const pollResult = () => {
       clearTimeout(pollTmr);
+      awaitingCapture = true;
       cfgEl.hidden = true;
       prevEl.hidden = true;
       statusEl.hidden = false;
       statusEl.textContent = "Capturing...";
       let tries = 0;
       const step = async () => {
+        if (!awaitingCapture) return;
         tries++;
-        const res = await fetch("/api/screenshot/last").then((r) => r.json()).catch(() => ({}));
-        if (res.error) {
-          pollTmr = 0;
-          statusEl.textContent = "Capture failed: " + res.error;
-          return;
-        }
-        if (res.hasPreview) {
-          pollTmr = 0;
-          const tok = window.__ONIYA_TOKEN ? "&token=" + encodeURIComponent(window.__ONIYA_TOKEN) : "";
-          const rawUrl = "/api/screenshot/preview.png?t=" + Date.now() + tok;
-          let finalRes = res;
-          if (Array.isArray(res.crop) && res.crop.length === 4) {
-            finalRes = await cropAndUpload(rawUrl, res.crop);
-          }
-          statusEl.hidden = true;
-          prevEl.hidden = false;
-          document.getElementById("sh-img").src = "/api/screenshot/preview.png?t=" + Date.now() + tok;
-          if (finalRes.path) {
-            hasSavedFile = true;
-            document.getElementById("sh-state").textContent = "Saved to folder";
-            document.getElementById("sh-path").textContent = finalRes.path;
-            document.getElementById("sh-save-btn").hidden = true;
-          } else {
-            hasSavedFile = false;
-            document.getElementById("sh-state").textContent = "Preview ready";
-            document.getElementById("sh-path").textContent = cfg.saveDir || "~/Pictures/Oniya";
-            document.getElementById("sh-save-btn").hidden = false;
-          }
-          return;
-        }
-        if (tries < 30) pollTmr = setTimeout(step, 180);
-        else { pollTmr = 0; statusEl.textContent = "Capture timed out — try again."; }
+        if (await checkResult()) return;
+        if (tries < 30) pollTmr = setTimeout(step, 200);
+        else { pollTmr = 0; awaitingCapture = false; statusEl.textContent = "Capture timed out — try again."; }
       };
       pollTmr = setTimeout(step, 180);
     };
+    if ("EventSource" in window) {
+      const es = new EventSource("/api/stream");
+      es.addEventListener("screenshot", () => { if (awaitingCapture) checkResult(); });
+    }
     window.__refreshShot = async (fromRegion = false) => {
       window.__syncThemeFromPrefs && window.__syncThemeFromPrefs();
       await loadCfg();
-      if (fromRegion) pollResult();
+      if (fromRegion) {
+        pollResult();
+      } else {
+        const res = await fetch("/api/screenshot/last").then((r) => r.json()).catch(() => ({}));
+        if (res && res.hasPreview && !res.crop && cfgEl.hidden) {
+          showPreview(res);
+        }
+      }
     };
     const runCap = async (mode) => {
       await fetch("/api/screenshot/capture", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ mode }) }).catch(() => {});
@@ -240,7 +265,11 @@
       }
     });
     document.getElementById("sh-save-cfg").addEventListener("click", async () => {
-      cfg = { autoSave: document.getElementById("sh-auto").checked, saveDir: document.getElementById("sh-dir").value.trim() };
+      cfg = {
+        autoSave: document.getElementById("sh-auto").checked,
+        autoCopy: document.getElementById("sh-autocopy").checked,
+        saveDir: document.getElementById("sh-dir").value.trim(),
+      };
       await fetch("/api/plugins/toggle", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: "screenshot", value: JSON.stringify(cfg) }) }).catch(() => {});
       cfgEl.hidden = true;
       statusEl.hidden = false;

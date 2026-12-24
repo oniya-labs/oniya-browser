@@ -301,12 +301,13 @@ const toolbarHtml = `<!doctype html>
       <span class="omnibox-pill" title="Zero history, no persisted cookies, localStorage wiped on exit">Ephemeral</span>
     </div>
     <span id="v-spacer" style="display:none"></span>
-    <button id="btn-plugins" class="br-icon-btn" type="button" title="Plugins &amp; Marketplace" aria-label="Plugins"><i class="on-icon on-icon-layers" style="--on-icon-size:16px" aria-hidden="true"></i></button>
+    <button id="btn-plugins" class="br-icon-btn" type="button" title="Plugins &amp; Marketplace" aria-label="Plugins"><i class="on-icon on-icon-store" style="--on-icon-size:16px" aria-hidden="true"></i></button>
     <button id="menu-btn" class="br-icon-btn" type="button" title="Menu" aria-label="Menu">${ICONS.moreV}</button>
   </form>
   <div id="v-tabs-host" style="display:none" role="tablist"></div>
 
   <script src="./assets/oniya.js" defer></script>
+  <script src="./assets/oniya-select.js" defer></script>
   <script src="./assets/oniya-select.js" defer></script>
   <script type="module">
     const urlInput = document.getElementById("url-input");
@@ -572,6 +573,7 @@ const menuHtml = `<!doctype html>
 <body>
 ${menuMd.html}
   <script src="./assets/oniya.js" defer></script>
+  <script src="./assets/oniya-select.js" defer></script>
   <script type="module">
     const countEl = document.getElementById("req-count");
     const refreshCount = () => { window.__syncThemeFromPrefs && window.__syncThemeFromPrefs(); fetch("/api/requests").then((r) => r.json()).then((arr) => { countEl.textContent = String(arr.length); }).catch(() => {}); };
@@ -687,6 +689,7 @@ const inspectorHtml = `<!doctype html>
   </main>
   <div id="md-src-hidden" aria-hidden="true">${inspectorMd.html.replace(/id="/g, 'data-md-id="')}</div>
   <script src="./assets/oniya.js" defer></script>
+  <script src="./assets/oniya-select.js" defer></script>
   <script type="module">
     import { createClient } from "./client.js";
     const api = createClient();
@@ -880,21 +883,49 @@ const settingsHtml = `<!doctype html>
     .on-field { margin: 0; }
     #sel-search { width: 100%; height: 34px; font-size: 12.5px; border-radius: 8px; background-color: var(--br-bar); border: 1px solid var(--br-border); color: var(--br-fg); padding: 0 28px 0 10px; }
     #inp-newtab { width: 100%; height: 34px; font-size: 12.5px; border-radius: 8px; background: var(--br-bar); border: 1px solid var(--br-border); color: var(--br-fg); }
-    .mp-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
-    .mp-pill { border: 1px solid var(--br-border); background: var(--br-bar); color: var(--br-muted); border-radius: 999px; padding: 4px 11px; font: inherit; font-size: 11.5px; font-weight: 500; cursor: pointer; }
+    .mp-top-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 9px; }
+    .mp-search-wrap { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; }
+    .mp-search-wrap > i { position: absolute; left: 10px; color: var(--br-muted); pointer-events: none; }
+    #mp-search { width: 100%; height: 32px; padding: 0 28px 0 30px; font-size: 12px; border-radius: 8px; background: var(--br-bar); border: 1px solid var(--br-border); color: var(--br-fg); box-sizing: border-box; }
+    #mp-search:focus { border-color: var(--br-accent); outline: none; }
+    #mp-clear-q { position: absolute; right: 6px; width: 20px; height: 20px; border: 0; border-radius: 5px; background: transparent; color: var(--br-muted); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+    #mp-clear-q[hidden] { display: none; }
+    #mp-clear-q:hover { background: var(--br-hover); color: var(--br-fg); }
+    .s-select-wrap { position: relative; width: 100%; }
+    .s-select-wrap .on-input { min-height: 32px !important; height: 32px !important; padding: 0 26px 0 10px !important; font-size: 12px !important; border-radius: 8px !important; background: var(--br-bar) !important; border: 1px solid var(--br-border) !important; color: var(--br-fg) !important; cursor: pointer !important; box-sizing: border-box !important; }
+    .s-select-wrap .on-input input { font-size: 12px !important; cursor: pointer !important; min-width: 0 !important; }
+    .s-select-wrap .on-card { background: var(--br-bar) !important; border: 1px solid var(--br-border-strong) !important; border-radius: 9px !important; box-shadow: 0 10px 26px rgba(0,0,0,0.35) !important; z-index: 90 !important; }
+    .s-select-chev { position: absolute; right: 9px; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--br-muted); z-index: 2; }
+    .mp-sort-wrap { position: relative; width: 136px; flex-shrink: 0; }
+    .mp-sort-wrap .on-input { min-height: 32px !important; height: 32px !important; padding: 0 24px 0 9px !important; font-size: 11.5px !important; border-radius: 8px !important; background: var(--br-bar) !important; border: 1px solid var(--br-border) !important; color: var(--br-fg) !important; cursor: pointer !important; box-sizing: border-box !important; }
+    .mp-sort-wrap .on-input input { font-size: 11.5px !important; cursor: pointer !important; min-width: 0 !important; }
+    .mp-sort-wrap .on-card { background: var(--br-bar) !important; border: 1px solid var(--br-border-strong) !important; border-radius: 9px !important; box-shadow: 0 10px 26px rgba(0,0,0,0.35) !important; z-index: 90 !important; }
+    .mp-view { display: inline-flex; padding: 2px; border-radius: 8px; background: var(--br-bar); border: 1px solid var(--br-border); gap: 2px; flex-shrink: 0; }
+    .mp-view button { width: 26px; height: 26px; border: 0; border-radius: 6px; background: transparent; color: var(--br-muted); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+    .mp-view button[data-active="true"] { background: var(--br-accent); color: var(--br-accent-fg); }
+    .mp-bar { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 10px; align-items: center; }
+    .mp-pill { border: 1px solid var(--br-border); background: var(--br-bar); color: var(--br-muted); border-radius: 999px; padding: 3px 10px; font: inherit; font-size: 11px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
     .mp-pill[data-active="true"] { background: var(--br-accent); color: var(--br-accent-fg); border-color: transparent; font-weight: 600; }
-    .mp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-    .mp-card { background: var(--br-strip); border: 1px solid var(--br-border); border-radius: 12px; padding: 12px 13px; display: flex; flex-direction: column; gap: 8px; }
+    .mp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .mp-grid.list { grid-template-columns: 1fr; gap: 6px; }
+    .mp-card { background: var(--br-strip); border: 1px solid var(--br-border); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; transition: border-color 120ms ease; }
+    .mp-card:hover { border-color: var(--br-border-strong); }
+    .mp-grid.list .mp-card { flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 11px; }
+    .mp-grid.list .mp-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; }
+    .mp-grid.list .mp-desc { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
+    .mp-grid.list .mp-act { margin-top: 0; padding-top: 0; flex-shrink: 0; }
     .mp-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
-    .mp-id { display: flex; align-items: center; gap: 9px; min-width: 0; }
-    .mp-ico { width: 30px; height: 30px; border-radius: 8px; background: color-mix(in oklch, var(--br-accent) 14%, var(--br-bar)); color: var(--br-accent); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
-    .mp-id > div > strong { font-size: 13px; font-weight: 600; display: block; line-height: 1.2; }
+    .mp-id { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .mp-ico { width: 28px; height: 28px; border-radius: 7px; background: color-mix(in oklch, var(--br-accent) 14%, var(--br-bar)); color: var(--br-accent); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .mp-id > div { min-width: 0; }
+    .mp-id > div > strong { font-size: 12.5px; font-weight: 600; display: block; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .mp-id > div > span { font-size: 10.5px; color: var(--br-muted); display: block; }
-    .mp-desc { font-size: 11.5px; color: var(--br-muted); line-height: 1.35; margin: 0; }
+    .mp-desc { font-size: 11px; color: var(--br-muted); line-height: 1.35; margin: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
     .mp-cfg { display: flex; gap: 6px; align-items: center; }
-    .mp-cfg .on-input { height: 28px; font-size: 11.5px; padding: 0 8px; flex: 1; min-width: 0; }
+    .mp-cfg .on-input { height: 26px; font-size: 11px; padding: 0 8px; flex: 1; min-width: 0; }
     .mp-act { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: auto; padding-top: 2px; }
-    .mp-inst[data-variant="ghost"] { padding-left: 0; padding-right: 8px; }
+    .mp-act .on-btn { height: 26px; min-height: 26px; padding: 0 10px; font-size: 11.5px; border-radius: 7px; line-height: 1; }
+    .mp-inst[data-variant="ghost"] { padding-left: 4px; padding-right: 6px; }
     #md-src-hidden { display: none; }
   </style>
 </head>
@@ -908,7 +939,7 @@ const settingsHtml = `<!doctype html>
       <button class="s-nav-btn" type="button" role="tab" aria-selected="true" data-tab="appearance"><i class="on-icon on-icon-sun" style="--on-icon-size:16px" aria-hidden="true"></i> Appearance</button>
       <button class="s-nav-btn" type="button" role="tab" aria-selected="false" data-tab="layout"><i class="on-icon on-icon-columns" style="--on-icon-size:16px" aria-hidden="true"></i> Layout</button>
       <button class="s-nav-btn" type="button" role="tab" aria-selected="false" data-tab="privacy"><i class="on-icon on-icon-shield-check" style="--on-icon-size:16px" aria-hidden="true"></i> Privacy &amp; Search</button>
-      <button class="s-nav-btn" type="button" role="tab" aria-selected="false" data-tab="plugins"><i class="on-icon on-icon-sliders" style="--on-icon-size:16px" aria-hidden="true"></i> Marketplace</button>
+      <button class="s-nav-btn" type="button" role="tab" aria-selected="false" data-tab="plugins"><i class="on-icon on-icon-store" style="--on-icon-size:16px" aria-hidden="true"></i> Marketplace</button>
     </nav>
     <div class="s-actions">
       <div class="s-act-label">Tools</div>
@@ -931,7 +962,7 @@ const settingsHtml = `<!doctype html>
             <button class="theme-tile" type="button" data-val="light"><span class="theme-mini light"><i></i></span><span>Light</span></button>
             <button class="theme-tile" type="button" data-val="dark"><span class="theme-mini dark"><i></i></span><span>Dark</span></button>
           </div>
-          <div class="pref-row" style="gap:10px;margin-top:4px"><div style="min-width:0;flex:1"><strong>Oniya Theme</strong></div><select id="sel-preset" class="on-select" style="width:124px;height:30px;font-size:12px;padding:0 24px 0 9px;flex-shrink:0"><option value="none">Default</option><option value="classic">Classic</option><option value="ocean">Ocean</option><option value="nordic">Nordic</option><option value="obsidian">Obsidian</option><option value="matcha">Matcha</option><option value="glass">Glass</option><option value="minimal">Minimal</option><option value="espresso">Espresso</option><option value="cyberpunk">Cyberpunk</option><option value="terminal">Terminal</option><option value="blueprint">Blueprint</option><option value="platinum">Platinum</option><option value="newspaper">Newspaper</option><option value="brutal">Brutal</option><option value="arcade">Arcade</option><option value="comic">Comic</option><option value="pastel">Pastel</option><option value="swiss">Swiss</option></select></div>
+          <div class="pref-row" style="gap:10px;margin-top:4px"><div style="min-width:0;flex:1"><strong>Oniya Theme</strong></div><div class="s-select-wrap" style="width:128px;flex-shrink:0"><select id="sel-preset" data-on-select><option value="none">Default</option><option value="classic">Classic</option><option value="ocean">Ocean</option><option value="nordic">Nordic</option><option value="obsidian">Obsidian</option><option value="matcha">Matcha</option><option value="glass">Glass</option><option value="minimal">Minimal</option><option value="espresso">Espresso</option><option value="cyberpunk">Cyberpunk</option><option value="terminal">Terminal</option><option value="blueprint">Blueprint</option><option value="platinum">Platinum</option><option value="newspaper">Newspaper</option><option value="brutal">Brutal</option><option value="arcade">Arcade</option><option value="comic">Comic</option><option value="pastel">Pastel</option><option value="swiss">Swiss</option></select><span class="s-select-chev" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></div></div>
         </div>
         <div class="b-card">
           <div class="b-head"><strong>Accent Color</strong><span>Tints chrome and highlights.</span></div>
@@ -950,7 +981,7 @@ const settingsHtml = `<!doctype html>
         <div class="b-card">
           <div class="b-head"><strong>Preferences</strong><span>Fine-tune browser behavior.</span></div>
           <div class="pref-row" style="gap:10px"><div style="min-width:0;flex:1"><strong>Match Webpage Theme</strong><span>Apply Dark/Light mode to sites</span></div><input id="chk-web-theme" class="on-switch" type="checkbox" /></div>
-          <div class="pref-row" style="gap:10px"><div style="min-width:0;flex:1"><strong>Force Font</strong></div><select id="sel-force-font" class="on-select" style="width:118px;height:30px;font-size:12px;padding:0 24px 0 9px;flex-shrink:0"><option value="none">Site Default</option><option value="dm-sans">DM Sans</option><option value="inter">Inter</option><option value="jakarta">Plus Jakarta</option><option value="space-grotesk">Space Grotesk</option><option value="jetbrains-mono">JetBrains Mono</option><option value="playfair">Playfair Display</option><option value="system">System UI</option><option value="serif">Serif</option><option value="mono">Monospace</option><option value="custom">Google Font...</option></select></div>
+          <div class="pref-row" style="gap:10px"><div style="min-width:0;flex:1"><strong>Force Font</strong></div><div class="s-select-wrap" style="width:132px;flex-shrink:0"><select id="sel-force-font" data-on-select><option value="none">Site Default</option><option value="dm-sans">DM Sans</option><option value="inter">Inter</option><option value="jakarta">Plus Jakarta</option><option value="space-grotesk">Space Grotesk</option><option value="jetbrains-mono">JetBrains Mono</option><option value="playfair">Playfair Display</option><option value="system">System UI</option><option value="serif">Serif</option><option value="mono">Monospace</option><option value="custom">Google Font...</option></select><span class="s-select-chev" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></div></div>
           <div id="row-custom-font" hidden style="padding:2px 0 4px"><input id="inp-custom-font" class="on-input" type="text" style="height:30px;font-size:12px" placeholder="Google Font name (e.g. Poppins, Lora)" /></div>
           <div class="pref-row" style="gap:10px"><div style="min-width:0;flex:1"><strong>Show Ephemeral Pill</strong><span>Badge inside address bar</span></div><input id="chk-pill" class="on-switch" type="checkbox" /></div>
         </div>
@@ -1000,12 +1031,15 @@ const settingsHtml = `<!doctype html>
       <div class="bento" data-panel="privacy" hidden>
         <div class="b-card">
           <div class="b-head"><strong>Search Engine</strong><span>Default address bar &amp; Ctrl+K search.</span></div>
-          <select id="sel-search" class="on-select">
-            <option value="duckduckgo_lite">DuckDuckGo Lite</option>
-            <option value="duckduckgo">DuckDuckGo</option>
-            <option value="brave">Brave Search</option>
-            <option value="google">Google</option>
-          </select>
+          <div class="s-select-wrap">
+            <select id="sel-search" data-on-select>
+              <option value="duckduckgo_lite">DuckDuckGo Lite</option>
+              <option value="duckduckgo">DuckDuckGo</option>
+              <option value="brave">Brave Search</option>
+              <option value="google">Google</option>
+            </select>
+            <span class="s-select-chev" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>
+          </div>
         </div>
         <div class="b-card">
           <div class="b-head"><strong>New Tab URL</strong><span>Opened when clicking + or Ctrl+T.</span></div>
@@ -1017,14 +1051,26 @@ const settingsHtml = `<!doctype html>
       </div>
 
       <div data-panel="plugins" hidden>
-        <div class="mp-bar" id="mp-cats">
-          <button class="mp-pill" type="button" data-cat="All" data-active="true">All</button>
-          <button class="mp-pill" type="button" data-cat="Installed">Installed</button>
-          <button class="mp-pill" type="button" data-cat="Tools">Tools</button>
-          <button class="mp-pill" type="button" data-cat="Privacy">Privacy</button>
-          <button class="mp-pill" type="button" data-cat="Network">Network</button>
-          <button class="mp-pill" type="button" data-cat="Media">Media</button>
+        <div class="mp-top-bar">
+          <div class="mp-search-wrap">
+            <i class="on-icon on-icon-search" style="--on-icon-size:13px" aria-hidden="true"></i>
+            <input id="mp-search" class="on-input" type="text" placeholder="Search plugins by name, category, or feature..." autocomplete="off" />
+            <button id="mp-clear-q" type="button" hidden title="Clear search" aria-label="Clear search"><i class="on-icon on-icon-x" style="--on-icon-size:12px" aria-hidden="true"></i></button>
+          </div>
+          <div class="mp-sort-wrap">
+            <select id="mp-sort" data-on-select aria-label="Sort plugins">
+              <option value="featured">Featured</option>
+              <option value="installed">Installed First</option>
+              <option value="name">Name (A–Z)</option>
+            </select>
+            <span class="s-select-chev" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>
+          </div>
+          <div class="mp-view" id="mp-view" role="group" aria-label="View mode">
+            <button type="button" data-view="grid" data-active="true" title="Grid view" aria-label="Grid view"><i class="on-icon on-icon-grid" style="--on-icon-size:13px" aria-hidden="true"></i></button>
+            <button type="button" data-view="list" title="Compact list view" aria-label="List view"><i class="on-icon on-icon-list" style="--on-icon-size:13px" aria-hidden="true"></i></button>
+          </div>
         </div>
+        <div class="mp-bar" id="mp-cats"></div>
         <div id="mp-grid" class="mp-grid"></div>
         <div id="mp-toast" style="margin-top:10px;font-size:11.5px;color:var(--br-muted)"></div>
       </div>
@@ -1032,6 +1078,7 @@ const settingsHtml = `<!doctype html>
   </main>
   <div id="md-src-hidden" aria-hidden="true">${settingsMd.html.replace(/id="/g, 'data-md-id="')}</div>
   <script src="./assets/oniya.js" defer></script>
+  <script src="./assets/oniya-select.js" defer></script>
   <script type="module">
     const META = {
       appearance: ["Appearance", "Make Oniya Browser feel like yours."],
@@ -1080,13 +1127,19 @@ const settingsHtml = `<!doctype html>
       document.getElementById("chk-dock-float").checked = !!prefs.dockFloat;
       document.getElementById("card-dock-float").hidden = prefs.layout !== "dock";
       document.getElementById("card-position").hidden = prefs.layout === "dock" && !!prefs.dockFloat;
-      document.getElementById("sel-preset").value = prefs.preset || "none";
+      const setSel = (id, v) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (el._onSelect) { if (el._onSelect.getValue() !== v) el._onSelect.setValue(v); }
+        else el.value = v;
+      };
+      setSel("sel-preset", prefs.preset || "none");
       const ff = prefs.forceFont || "none";
       const isCustomFf = ff.startsWith("custom:");
-      document.getElementById("sel-force-font").value = isCustomFf ? "custom" : ff;
+      setSel("sel-force-font", isCustomFf ? "custom" : ff);
       document.getElementById("row-custom-font").hidden = !isCustomFf;
       document.getElementById("inp-custom-font").value = isCustomFf ? ff.slice(7) : "";
-      document.getElementById("sel-search").value = prefs.searchEngine || "duckduckgo_lite";
+      setSel("sel-search", prefs.searchEngine || "duckduckgo_lite");
       document.getElementById("inp-newtab").value = prefs.newTabUrl || "https://lite.duckduckgo.com/lite/";
     };
     document.getElementById("seg-layout").addEventListener("click", (e) => {
@@ -1157,19 +1210,58 @@ const settingsHtml = `<!doctype html>
       await fetch("/api/tabs/new", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({}) }).catch(() => {});
       fetch("/api/action?cmd=close_settings", { method: "POST" }).catch(() => {});
     });
-    let plugins = [], mpCat = "All";
+    let plugins = [], mpCat = "All", mpQuery = "", mpSort = "featured", mpView = "grid";
     const escMp = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const renderMpCats = () => {
+      const cats = ["All", "Installed", ...Array.from(new Set(plugins.map((p) => p.category).filter(Boolean)))];
+      if (!cats.includes(mpCat)) mpCat = "All";
+      const countFor = (cat) => cat === "All" ? plugins.length : cat === "Installed" ? plugins.filter((p) => p.installed).length : plugins.filter((p) => p.category === cat).length;
+      document.getElementById("mp-cats").innerHTML = cats.map((c) => \`<button class="mp-pill" type="button" data-cat="\${escMp(c)}" data-active="\${String(c === mpCat)}">\${escMp(c)} <span style="opacity:.7">(\${countFor(c)})</span></button>\`).join("");
+    };
     const renderPlugins = () => {
-      const list = plugins.filter((p) => mpCat === "All" ? true : mpCat === "Installed" ? p.installed : p.category === mpCat);
+      renderMpCats();
+      const q = mpQuery.trim().toLowerCase();
+      let list = plugins.filter((p) => {
+        if (mpCat === "Installed" && !p.installed) return false;
+        if (mpCat !== "All" && mpCat !== "Installed" && p.category !== mpCat) return false;
+        if (!q) return true;
+        return [p.name, p.description, p.category, p.id].some((f) => String(f || "").toLowerCase().includes(q));
+      });
+      if (mpSort === "installed") {
+        list = [...list].sort((a, b) => Number(!!b.installed) - Number(!!a.installed) || a.name.localeCompare(b.name));
+      } else if (mpSort === "name") {
+        list = [...list].sort((a, b) => a.name.localeCompare(b.name));
+      }
       const grid = document.getElementById("mp-grid");
-      if (!list.length) { grid.innerHTML = '<div style="grid-column:1/-1;padding:24px;text-align:center;color:var(--br-muted);font-size:12.5px">No plugins in this category.</div>'; return; }
+      grid.classList.toggle("list", mpView === "list");
+      if (!list.length) {
+        grid.innerHTML = '<div style="grid-column:1/-1;padding:28px 16px;text-align:center;color:var(--br-muted);font-size:12.5px">No matching plugins found. <button id="mp-reset-filter" class="on-btn" data-variant="ghost" data-size="sm" type="button">Reset filters</button></div>';
+        return;
+      }
       grid.innerHTML = list.map((p) => {
         const hasCfg = p.id === "dns_doh" || p.id === "vpn_proxy";
         const canRun = p.installed && p.enabled && !hasCfg;
         const runLabel = p.id === "screenshot" ? "Capture" : p.id === "player_mini" ? "Pop Video" : "Open";
+        if (mpView === "list") {
+          return \`<div class="mp-card" data-pid="\${escMp(p.id)}">
+            <div class="mp-main">
+              <span class="mp-ico"><i class="on-icon \${escMp(p.icon)}" style="--on-icon-size:15px" aria-hidden="true"></i></span>
+              <div style="min-width:0;flex:1">
+                <div style="display:flex;align-items:center;gap:6px"><strong style="font-size:12.5px">\${escMp(p.name)}</strong><span style="font-size:10.5px;color:var(--br-muted)">\${escMp(p.category)} · v\${escMp(p.version)}</span></div>
+                <p class="mp-desc" style="max-width:none">\${escMp(p.description)}</p>
+                \${hasCfg && p.installed ? \`<div class="mp-cfg" style="margin-top:5px"><input class="on-input mp-val" type="text" value="\${escMp(p.value)}" placeholder="\${p.id === "dns_doh" ? "DoH URL" : "socks5://127.0.0.1:1080"}" /><button class="on-btn mp-save" data-variant="ghost" data-size="sm" type="button">Save</button></div>\` : ""}
+              </div>
+            </div>
+            <div class="mp-act">
+              \${p.installed ? \`<input class="on-switch mp-enable" type="checkbox" \${p.enabled ? "checked" : ""} title="Enable/Disable" />\` : ""}
+              <button class="on-btn mp-inst" data-variant="\${p.installed ? "ghost" : "primary"}" data-size="sm" type="button">\${p.installed ? "Uninstall" : "Install"}</button>
+              \${canRun ? \`<button class="on-btn mp-run" data-variant="primary" data-size="sm" type="button">\${runLabel}</button>\` : ""}
+            </div>
+          </div>\`;
+        }
         return \`<div class="mp-card" data-pid="\${escMp(p.id)}">
           <div class="mp-top">
-            <div class="mp-id"><span class="mp-ico"><i class="on-icon \${escMp(p.icon)}" style="--on-icon-size:16px" aria-hidden="true"></i></span><div><strong>\${escMp(p.name)}</strong><span>\${escMp(p.category)} · v\${escMp(p.version)}</span></div></div>
+            <div class="mp-id"><span class="mp-ico"><i class="on-icon \${escMp(p.icon)}" style="--on-icon-size:15px" aria-hidden="true"></i></span><div><strong>\${escMp(p.name)}</strong><span>\${escMp(p.category)} · v\${escMp(p.version)}</span></div></div>
             \${p.installed ? \`<input class="on-switch mp-enable" type="checkbox" \${p.enabled ? "checked" : ""} title="Enable/Disable" />\` : ""}
           </div>
           <p class="mp-desc">\${escMp(p.description)}</p>
@@ -1182,12 +1274,40 @@ const settingsHtml = `<!doctype html>
       }).join("");
     };
     const loadPlugins = () => fetch("/api/plugins").then((r) => r.json()).then((arr) => { plugins = arr || []; renderPlugins(); }).catch(() => {});
+    document.getElementById("mp-search").addEventListener("input", (e) => {
+      mpQuery = e.target.value || "";
+      document.getElementById("mp-clear-q").hidden = !mpQuery;
+      renderPlugins();
+    });
+    document.getElementById("mp-clear-q").addEventListener("click", () => {
+      mpQuery = "";
+      const inp = document.getElementById("mp-search");
+      inp.value = "";
+      document.getElementById("mp-clear-q").hidden = true;
+      inp.focus();
+      renderPlugins();
+    });
+    document.getElementById("mp-sort").addEventListener("change", (e) => { mpSort = e.target.value || "featured"; renderPlugins(); });
+    document.getElementById("mp-view").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-view]");
+      if (!b) return;
+      mpView = b.dataset.view;
+      document.querySelectorAll("#mp-view [data-view]").forEach((el) => { el.dataset.active = String(el === b); });
+      renderPlugins();
+    });
     document.getElementById("mp-cats").addEventListener("click", (e) => {
       const b = e.target.closest("[data-cat]");
       if (!b) return;
       mpCat = b.dataset.cat;
-      document.querySelectorAll("#mp-cats .mp-pill").forEach((el) => { el.dataset.active = String(el === b); });
       renderPlugins();
+    });
+    document.getElementById("mp-grid").addEventListener("click", (e) => {
+      if (e.target.closest("#mp-reset-filter")) {
+        mpCat = "All"; mpQuery = "";
+        document.getElementById("mp-search").value = "";
+        document.getElementById("mp-clear-q").hidden = true;
+        renderPlugins();
+      }
     });
     const togglePlugin = async (payload) => {
       plugins = await fetch("/api/plugins/toggle", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) }).then((r) => r.json()).catch(() => plugins);
@@ -1277,6 +1397,7 @@ const cmdHtml = `<!doctype html>
 <body>
 ${cmdMd.html}
   <script src="./assets/oniya.js" defer></script>
+  <script src="./assets/oniya-select.js" defer></script>
   <script type="module">
     const input = document.getElementById("cmd-input");
     const listEl = document.getElementById("cmd-list");
@@ -1615,7 +1736,7 @@ const pluginsHtml = `<!doctype html>
 </head>
 <body>
   <div id="pl-head">
-    <i class="on-icon on-icon-layers" style="--on-icon-size:16px;color:var(--br-accent);flex-shrink:0" aria-hidden="true"></i>
+    <i class="on-icon on-icon-store" style="--on-icon-size:16px;color:var(--br-accent);flex-shrink:0" aria-hidden="true"></i>
     <input id="pl-input" type="text" placeholder="Run plugin or open Marketplace..." autocomplete="off" />
     <button id="pl-close" class="br-icon-btn close" style="width:28px;height:28px;border-radius:7px;flex-shrink:0" type="button" title="Close (Esc)" aria-label="Close">${icon("x", 16)}</button>
   </div>
@@ -1651,7 +1772,7 @@ const pluginsHtml = `<!doctype html>
       if (!ql || "marketplace".includes(ql) || "plugins".includes(ql) || "install".includes(ql)) {
         out.push({
           group: "Marketplace",
-          icon: "on-icon-sliders",
+          icon: "on-icon-store",
           label: "Browse Plugin Marketplace",
           sub: "Install or configure Screenshot, Cookies, History, DoH, VPN",
           kbd: "Settings",
@@ -1741,6 +1862,7 @@ const screenshotHtml = `<!doctype html>
   <div id="sh-body">
     <div id="sh-cfg" class="sh-cfg" hidden>
       <div class="sh-row"><span><strong>Auto-save captures</strong></span><input id="sh-auto" class="on-switch" type="checkbox" checked /></div>
+      <div class="sh-row"><span><strong>Auto-copy to clipboard</strong></span><input id="sh-autocopy" class="on-switch" type="checkbox" /></div>
       <div class="sh-row"><input id="sh-dir" class="on-input" style="height:28px;font-size:11.5px;flex:1;min-width:0" placeholder="Save folder (default: ~/Pictures/Oniya)" /><button id="sh-save-cfg" class="on-btn" data-variant="primary" data-size="sm" type="button">Apply</button></div>
     </div>
     <div id="sh-status" style="font-size:12px;color:var(--br-muted);text-align:center">Select Area, Visible, or Full Page to capture.</div>
@@ -1759,7 +1881,7 @@ const screenshotHtml = `<!doctype html>
     </div>
   </div>
   <script type="module">
-    let cfg = { autoSave: true, saveDir: "" };
+    let cfg = { autoSave: true, autoCopy: false, saveDir: "" };
     const statusEl = document.getElementById("sh-status");
     const prevEl = document.getElementById("sh-prev");
     const cfgEl = document.getElementById("sh-cfg");
@@ -1768,6 +1890,7 @@ const screenshotHtml = `<!doctype html>
       const pl = (all || []).find((p) => p.id === "screenshot");
       if (pl && pl.value) { try { cfg = { ...cfg, ...JSON.parse(pl.value) }; } catch {} }
       document.getElementById("sh-auto").checked = cfg.autoSave !== false;
+      document.getElementById("sh-autocopy").checked = !!cfg.autoCopy;
       document.getElementById("sh-dir").value = cfg.saveDir || "";
     };
     const cropAndUpload = (url, crop) => new Promise((resolve) => {
@@ -1812,54 +1935,77 @@ const screenshotHtml = `<!doctype html>
       setCopied(!!res.ok);
     };
     let pollTmr = 0;
+    let awaitingCapture = false;
+    const showPreview = (finalRes) => {
+      const tok = window.__ONIYA_TOKEN ? "&token=" + encodeURIComponent(window.__ONIYA_TOKEN) : "";
+      statusEl.hidden = true;
+      prevEl.hidden = false;
+      document.getElementById("sh-img").src = "/api/screenshot/preview.png?t=" + Date.now() + tok;
+      if (finalRes.path) {
+        hasSavedFile = true;
+        document.getElementById("sh-state").textContent = "Saved to folder";
+        document.getElementById("sh-path").textContent = finalRes.path;
+        document.getElementById("sh-save-btn").hidden = true;
+      } else {
+        hasSavedFile = false;
+        document.getElementById("sh-state").textContent = "Preview ready";
+        document.getElementById("sh-path").textContent = cfg.saveDir || "~/Pictures/Oniya";
+        document.getElementById("sh-save-btn").hidden = false;
+      }
+    };
+    const checkResult = async () => {
+      const res = await fetch("/api/screenshot/last").then((r) => r.json()).catch(() => ({}));
+      if (res.error) {
+        clearTimeout(pollTmr); pollTmr = 0; awaitingCapture = false;
+        statusEl.textContent = "Capture failed: " + res.error;
+        return true;
+      }
+      if (res.hasPreview) {
+        clearTimeout(pollTmr); pollTmr = 0; awaitingCapture = false;
+        const tok = window.__ONIYA_TOKEN ? "&token=" + encodeURIComponent(window.__ONIYA_TOKEN) : "";
+        const rawUrl = "/api/screenshot/preview.png?t=" + Date.now() + tok;
+        let finalRes = res;
+        if (Array.isArray(res.crop) && res.crop.length === 4) {
+          finalRes = await cropAndUpload(rawUrl, res.crop);
+        }
+        showPreview(finalRes);
+        if (cfg.autoCopy) copyShot();
+        return true;
+      }
+      return false;
+    };
     const pollResult = () => {
       clearTimeout(pollTmr);
+      awaitingCapture = true;
       cfgEl.hidden = true;
       prevEl.hidden = true;
       statusEl.hidden = false;
       statusEl.textContent = "Capturing...";
       let tries = 0;
       const step = async () => {
+        if (!awaitingCapture) return;
         tries++;
-        const res = await fetch("/api/screenshot/last").then((r) => r.json()).catch(() => ({}));
-        if (res.error) {
-          pollTmr = 0;
-          statusEl.textContent = "Capture failed: " + res.error;
-          return;
-        }
-        if (res.hasPreview) {
-          pollTmr = 0;
-          const tok = window.__ONIYA_TOKEN ? "&token=" + encodeURIComponent(window.__ONIYA_TOKEN) : "";
-          const rawUrl = "/api/screenshot/preview.png?t=" + Date.now() + tok;
-          let finalRes = res;
-          if (Array.isArray(res.crop) && res.crop.length === 4) {
-            finalRes = await cropAndUpload(rawUrl, res.crop);
-          }
-          statusEl.hidden = true;
-          prevEl.hidden = false;
-          document.getElementById("sh-img").src = "/api/screenshot/preview.png?t=" + Date.now() + tok;
-          if (finalRes.path) {
-            hasSavedFile = true;
-            document.getElementById("sh-state").textContent = "Saved to folder";
-            document.getElementById("sh-path").textContent = finalRes.path;
-            document.getElementById("sh-save-btn").hidden = true;
-          } else {
-            hasSavedFile = false;
-            document.getElementById("sh-state").textContent = "Preview ready";
-            document.getElementById("sh-path").textContent = cfg.saveDir || "~/Pictures/Oniya";
-            document.getElementById("sh-save-btn").hidden = false;
-          }
-          return;
-        }
-        if (tries < 30) pollTmr = setTimeout(step, 180);
-        else { pollTmr = 0; statusEl.textContent = "Capture timed out — try again."; }
+        if (await checkResult()) return;
+        if (tries < 30) pollTmr = setTimeout(step, 200);
+        else { pollTmr = 0; awaitingCapture = false; statusEl.textContent = "Capture timed out — try again."; }
       };
       pollTmr = setTimeout(step, 180);
     };
+    if ("EventSource" in window) {
+      const es = new EventSource("/api/stream");
+      es.addEventListener("screenshot", () => { if (awaitingCapture) checkResult(); });
+    }
     window.__refreshShot = async (fromRegion = false) => {
       window.__syncThemeFromPrefs && window.__syncThemeFromPrefs();
       await loadCfg();
-      if (fromRegion) pollResult();
+      if (fromRegion) {
+        pollResult();
+      } else {
+        const res = await fetch("/api/screenshot/last").then((r) => r.json()).catch(() => ({}));
+        if (res && res.hasPreview && !res.crop && cfgEl.hidden) {
+          showPreview(res);
+        }
+      }
     };
     const runCap = async (mode) => {
       await fetch("/api/screenshot/capture", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ mode }) }).catch(() => {});
@@ -1882,7 +2028,11 @@ const screenshotHtml = `<!doctype html>
       }
     });
     document.getElementById("sh-save-cfg").addEventListener("click", async () => {
-      cfg = { autoSave: document.getElementById("sh-auto").checked, saveDir: document.getElementById("sh-dir").value.trim() };
+      cfg = {
+        autoSave: document.getElementById("sh-auto").checked,
+        autoCopy: document.getElementById("sh-autocopy").checked,
+        saveDir: document.getElementById("sh-dir").value.trim(),
+      };
       await fetch("/api/plugins/toggle", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: "screenshot", value: JSON.stringify(cfg) }) }).catch(() => {});
       cfgEl.hidden = true;
       statusEl.hidden = false;

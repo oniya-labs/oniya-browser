@@ -90,6 +90,7 @@
 <p class="on-text-sm" style="margin:0">Zero history · Cleared on exit</p>
 </div>
   <script src="./assets/oniya.js" defer></script>
+  <script src="./assets/oniya-select.js" defer></script>
   <script type="module">
     const countEl = document.getElementById("req-count");
     const refreshCount = () => { window.__syncThemeFromPrefs && window.__syncThemeFromPrefs(); fetch("/api/requests").then((r) => r.json()).then((arr) => { countEl.textContent = String(arr.length); }).catch(() => {}); };

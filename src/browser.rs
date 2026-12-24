@@ -1144,7 +1144,7 @@ pub fn handle_cmd(ctrl: &SharedCtrl, cmd: BrowserCmd) {
                     )
                 };
                 let w = ((480.0 * s).round() as i32).min((wb.width - 40).max(380));
-                let h = ((172.0 * s).round() as i32).min((wb.height - 40).max(150));
+                let h = ((188.0 * s).round() as i32).min((wb.height - 40).max(168));
                 open_modal(
                     ctrl,
                     "screenshot",
@@ -1306,7 +1306,7 @@ pub fn handle_cmd(ctrl: &SharedCtrl, cmd: BrowserCmd) {
                     )
                 };
                 let mw = ((480.0 * s).round() as i32).min((wb.width - 40).max(380));
-                let mh = ((172.0 * s).round() as i32).min((wb.height - 40).max(150));
+                let mh = ((188.0 * s).round() as i32).min((wb.height - 40).max(168));
                 open_modal(
                     ctrl,
                     "screenshot",

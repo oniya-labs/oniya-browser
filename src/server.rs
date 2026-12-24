@@ -460,6 +460,10 @@ impl AppState {
         self.broadcast("tabs", &json);
     }
 
+    pub fn notify_screenshot(&self) {
+        self.broadcast("screenshot", r#"{"ready":true}"#);
+    }
+
     pub fn is_blocked(&self, raw_url: &str) -> bool {
         let host = extract_host(raw_url).to_ascii_lowercase();
         if host.is_empty() {
