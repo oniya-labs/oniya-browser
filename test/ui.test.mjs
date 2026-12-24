@@ -42,7 +42,7 @@ test("Oniya Browser UI & Inspector API compile and handle blocklist + navigation
       assert.ok(!content.includes("fonts.googleapis.com"), `${file} must not leak external font requests`);
       assert.ok(content.includes("./assets/oniya.css"), `${file} must load oniya.css`);
       assert.ok(content.includes("./assets/oniya-themes.css"), `${file} must load oniya-themes.css`);
-      assert.ok(content.includes("./assets/oniya-icons-line.css"), `${file} must load oniya-icons-line.css`);
+      assert.ok(content.includes("./assets/oniya-icons-full-duotone.css"), `${file} must load oniya-icons-full-duotone.css`);
       assert.ok(content.includes("./assets/oniya.js"), `${file} must load oniya.js`);
       const check = validateMarkup(content, manifest);
       const nonIconIssues = check.issues.filter((i) => !i.message.includes('"on-icon'));

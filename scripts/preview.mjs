@@ -26,14 +26,15 @@ let prefs = {
   dark: true,
   accent: "blue",
   showPill: true,
-  searchEngine: "duckduckgo",
-  newTabUrl: "https://duckduckgo.com",
+  searchEngine: "duckduckgo_lite",
+  newTabUrl: "https://lite.duckduckgo.com/lite/",
   webgpu: true,
+  scale: 1,
 };
 
 let tabs = [
   { id: "tab-1", title: "Oniya Core", url: "https://oniya-labs.github.io/core/", active: true },
-  { id: "tab-2", title: "DuckDuckGo", url: "https://duckduckgo.com", active: false },
+  { id: "tab-2", title: "DuckDuckGo Lite", url: "https://lite.duckduckgo.com/lite/", active: false },
 ];
 
 const sseClients = new Set();
@@ -83,7 +84,7 @@ const previewHtml = `<!doctype html>
     .popup-frame { position: fixed; border: 0; display: none; pointer-events: auto; border-radius: 12px; box-shadow: 0 18px 50px rgba(0,0,0,0.45); }
     .popup-frame.open { display: block; }
     #menu-frame { width: 256px; height: 224px; top: 82px; right: 12px; border-radius: 10px; }
-    #settings-frame { width: 520px; height: 540px; top: 50%; left: 50%; transform: translate(-50%, -50%); }
+    #settings-frame { width: 760px; height: 480px; top: 50%; left: 50%; transform: translate(-50%, -50%); }
     #inspector-frame { width: min(920px, calc(100vw - 48px)); height: min(560px, calc(100vh - 96px)); top: 50%; left: 50%; transform: translate(-50%, -50%); }
     #cmd-frame { width: min(620px, calc(100vw - 32px)); height: 420px; top: 18%; left: 50%; transform: translateX(-50%); }
   </style>
@@ -145,9 +146,10 @@ const previewHtml = `<!doctype html>
         chromeFrame.style.width = "240px";
         chromeFrame.style.height = "100%";
         chromeFrame.style.flex = "0 0 240px";
-        menuFrame.style.top = "82px";
-        menuFrame.style.left = p.position === "right" ? "auto" : "12px";
-        menuFrame.style.right = p.position === "right" ? "12px" : "auto";
+        menuFrame.style.top = "44px";
+        menuFrame.style.bottom = "auto";
+        menuFrame.style.left = p.position === "right" ? "auto" : "246px";
+        menuFrame.style.right = p.position === "right" ? "246px" : "auto";
       } else {
         const h = isSingle ? "38px" : "78px";
         shell.style.flexDirection = p.position === "bottom" ? "column-reverse" : "column";
@@ -195,7 +197,11 @@ const previewHtml = `<!doctype html>
     es.addEventListener("action", (e) => {
       try {
         const { cmd } = JSON.parse(e.data);
-        if (cmd === "toggle_menu") togglePopup(menuFrame, !menuFrame.classList.contains("open"));
+        if (cmd === "toggle_menu") {
+          const open = !settingsFrame.classList.contains("open");
+          togglePopup(settingsFrame, open);
+          if (open && settingsFrame.contentWindow?.__refreshSettings) settingsFrame.contentWindow.__refreshSettings();
+        }
         if (cmd === "close_menu") togglePopup(menuFrame, false);
         if (cmd === "open_settings") togglePopup(settingsFrame, true);
         if (cmd === "close_settings") togglePopup(settingsFrame, false);
@@ -207,9 +213,12 @@ const previewHtml = `<!doctype html>
     });
 
     chromeFrame.addEventListener("load", () => fetch("/api/prefs").then((r) => r.json()).then(applyPrefs).catch(() => {}));
-    document.getElementById("vp-cmd").addEventListener("click", () => togglePopup(cmdFrame, true));
-    document.getElementById("vp-inspector").addEventListener("click", () => togglePopup(inspectorFrame, true));
-    document.getElementById("vp-settings").addEventListener("click", () => togglePopup(settingsFrame, true));
+    document.getElementById("vp-cmd").addEventListener("click", (e) => { e.stopPropagation(); togglePopup(cmdFrame, true); });
+    document.getElementById("vp-inspector").addEventListener("click", (e) => { e.stopPropagation(); togglePopup(inspectorFrame, true); });
+    document.getElementById("vp-settings").addEventListener("click", (e) => { e.stopPropagation(); togglePopup(settingsFrame, true); });
+    document.getElementById("viewport").addEventListener("click", () => {
+      for (const f of [menuFrame, settingsFrame, inspectorFrame, cmdFrame]) f.classList.remove("open");
+    });
     window.addEventListener("keydown", (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();

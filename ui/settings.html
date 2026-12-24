@@ -6,8 +6,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <link rel="stylesheet" href="./assets/oniya.css" />
   <link rel="stylesheet" href="./assets/oniya-themes.css" />
-  <link rel="stylesheet" href="./assets/oniya-icons-line.css" />
+  <link rel="stylesheet" href="./assets/oniya-icons-full-duotone.css" />
   <style>
+    @font-face { font-family: "DM Sans"; font-style: normal; font-weight: 400; font-display: swap; src: url("./assets/fonts/dm-sans-400.woff2") format("woff2"); }
+    @font-face { font-family: "DM Sans"; font-style: normal; font-weight: 500; font-display: swap; src: url("./assets/fonts/dm-sans-500.woff2") format("woff2"); }
+    @font-face { font-family: "DM Sans"; font-style: normal; font-weight: 600; font-display: swap; src: url("./assets/fonts/dm-sans-600.woff2") format("woff2"); }
     :root {
       --br-strip: #111318;
       --br-bar: #181b22;
@@ -18,9 +21,11 @@
       --br-fg: var(--on-fg, #f1f5f9);
       --br-muted: var(--on-fg-muted, #94a3b8);
       --br-accent: var(--on-accent, #3b82f6);
+      --br-accent-fg: var(--on-accent-fg, #ffffff);
       --br-hover: rgba(255, 255, 255, 0.07);
     }
-    html[data-accent="none"] { --br-accent: #94a3b8; }
+    html[data-accent="none"] { --br-accent: #64748b; --br-accent-fg: #ffffff; }
+    html[data-accent="zinc"] { --br-accent: #52525b; --br-accent-fg: #ffffff; }
     html[data-accent]:not([data-accent="none"]) body { --br-strip: color-mix(in oklch, #111318 93%, var(--br-accent) 7%); --br-bar: color-mix(in oklch, #181b22 95%, var(--br-accent) 5%); }
     html[data-on-theme="light"][data-accent]:not([data-accent="none"]) body { --br-strip: color-mix(in oklch, #eef0f3 92%, var(--br-accent) 8%); --br-bar: color-mix(in oklch, #ffffff 97%, var(--br-accent) 3%); }
     html[data-on-theme="light"] {
@@ -33,44 +38,182 @@
       --br-fg: var(--on-fg, #0f172a);
       --br-muted: var(--on-fg-muted, #64748b);
       --br-accent: var(--on-accent, #2563eb);
+      --br-accent-fg: var(--on-accent-fg, #ffffff);
       --br-hover: rgba(15, 23, 42, 0.06);
     }
-    html, body { margin: 0; padding: 0; font-family: var(--on-font-sans, system-ui, -apple-system, sans-serif); background: var(--br-bar); color: var(--br-fg); overflow: hidden; }
+    html, body { margin: 0; padding: 0; font-family: "DM Sans", var(--on-font-sans, system-ui, -apple-system, sans-serif); background: var(--br-bar); color: var(--br-fg); overflow: hidden; }
+    button, input, select, textarea { font-family: inherit; }
     .br-icon-btn { -webkit-app-region: no-drag; width: 30px; height: 30px; padding: 0; border: 0; border-radius: var(--on-radius-sm, 6px); background: transparent; color: var(--br-muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; transition: background 120ms ease, color 120ms ease; }
     .br-icon-btn:hover { background: var(--br-hover); color: var(--br-fg); }
     .br-icon-btn.close:hover { background: #e11d48; color: #fff; }
   </style>
-  <script>try{var t=localStorage.getItem("on-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-on-theme",t);}catch(e){}</script>
+  <script>try{var t=localStorage.getItem("on-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-on-theme",t);}catch(e){}window.__syncThemeFromPrefs=function(){fetch("/api/prefs").then(function(r){return r.json();}).then(function(p){var d=document.documentElement;d.setAttribute("data-on-theme",p.dark===false?"light":"dark");d.setAttribute("data-accent",p.accent||"none");if(["blue","emerald","violet","rose","amber"].indexOf(p.accent)>=0)d.setAttribute("data-on-palette",p.accent);else d.removeAttribute("data-on-palette");}).catch(function(){});};window.__syncThemeFromPrefs();</script>
 
   <title>Settings</title>
   <style>
-    body { height: 100vh; display: flex; flex-direction: column; background: var(--br-bar); border: 1px solid var(--br-border-strong); border-radius: 12px; overflow: hidden; box-sizing: border-box; gap: 12px; padding-bottom: 14px; }
-    #s-head { flex: 0 0 46px; padding: 0 12px 0 16px; background: var(--br-strip); border-bottom: 1px solid var(--br-border); flex-wrap: nowrap; }
-    .on-card { margin: 0 14px; padding: 12px 14px; background: var(--br-strip); border-color: var(--br-border); box-shadow: none; }
-    .on-card .on-card-title { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--br-muted); margin-bottom: 4px; }
-    .on-card .on-between { flex-wrap: nowrap; }
-    #seg-layout, #seg-position, #seg-theme { background: var(--br-bar); border: 1px solid var(--br-border); border-radius: 7px; padding: 2px; gap: 2px; }
-    .on-btn[data-active="true"] { background: color-mix(in oklch, var(--br-accent) 22%, var(--br-omni)); color: var(--br-fg); box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--br-accent) 45%, transparent); }
-    #seg-accent { display: inline-flex; flex-direction: row; gap: 7px; }
-    .swatch { width: 22px; height: 22px; border-radius: 999px; border: 2px solid transparent; cursor: pointer; padding: 0; }
-    .swatch[data-active="true"] { border-color: var(--br-fg); }
+    body { height: 100vh; display: flex; flex-direction: row; background: var(--br-bar); border: 1px solid var(--br-border-strong); overflow: hidden; box-sizing: border-box; }
+    .s-side { flex: 0 0 192px; background: var(--br-strip); border-right: 1px solid var(--br-border); display: flex; flex-direction: column; padding: 14px 10px; gap: 6px; box-sizing: border-box; }
+    .s-brand { display: flex; align-items: center; gap: 9px; padding: 4px 8px 10px; cursor: move; user-select: none; }
+    .s-brand-badge { width: 28px; height: 28px; border-radius: 7px; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .s-brand-badge img { width: 28px; height: 28px; object-fit: contain; display: block; }
+    .s-brand strong { font-size: 13.5px; font-weight: 600; color: var(--br-fg); line-height: 1.1; }
+    .s-brand span { font-size: 11px; color: var(--br-muted); display: block; }
+    .s-nav { display: flex; flex-direction: column; gap: 3px; }
+    .s-nav-btn { width: 100%; display: flex; align-items: center; gap: 9px; padding: 8px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--br-muted); font: inherit; font-size: 12.5px; font-weight: 500; cursor: pointer; text-align: left; outline: none; transition: background 120ms ease, color 120ms ease; }
+    .s-nav-btn:hover { background: var(--br-hover); color: var(--br-fg); }
+    .s-nav-btn[aria-selected="true"] { background: var(--br-accent); color: var(--br-accent-fg); font-weight: 600; }
+    .s-actions { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--br-border); flex: 1; }
+    .s-act-label { padding: 0 10px 4px; font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--br-muted); }
+    .s-act-btn { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 7px 10px; border: 0; border-radius: 7px; background: transparent; color: var(--br-fg); font: inherit; font-size: 12px; cursor: pointer; text-align: left; }
+    .s-act-btn:hover { background: var(--br-hover); }
+    .s-act-left { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+    .s-side-foot { padding: 8px 10px 2px; font-size: 10.5px; color: var(--br-muted); display: flex; align-items: center; gap: 6px; border-top: 1px solid var(--br-border); }
+    .s-main { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--br-bar); }
+    #s-head { flex: 0 0 70px; padding: 12px 18px 12px 22px; background: transparent; border-bottom: 1px solid var(--br-border); display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: move; user-select: none; box-sizing: border-box; }
+    .s-head-title { display: flex; flex-direction: column; gap: 4px; }
+    .s-head-title strong { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.2; }
+    .s-head-title span { font-size: 12px; color: var(--br-muted); line-height: 1.3; }
+    #s-body { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; padding: 14px 18px 18px; }
+    .bento { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .b-card { padding: 14px 16px; border-radius: 12px; background: var(--br-strip); border: 1px solid var(--br-border); display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; }
+    .b-card.span-2 { grid-column: 1 / -1; }
+    .b-head strong { font-size: 13px; font-weight: 600; display: block; color: var(--br-fg); }
+    .b-head span { font-size: 11.5px; color: var(--br-muted); display: block; margin-top: 1px; }
+    .theme-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .theme-tile { border: 1.5px solid var(--br-border); border-radius: 9px; padding: 8px; background: var(--br-bar); cursor: pointer; display: flex; flex-direction: column; gap: 6px; align-items: center; font: inherit; font-size: 11.5px; font-weight: 500; color: var(--br-muted); outline: none; transition: border-color 120ms ease, color 120ms ease; }
+    .theme-tile[data-active="true"] { border-color: var(--br-accent); color: var(--br-fg); font-weight: 600; box-shadow: 0 0 0 2px color-mix(in oklch, var(--br-accent) 20%, transparent); }
+    .theme-mini { width: 100%; height: 34px; border-radius: 5px; border: 1px solid rgba(128,128,128,0.2); display: flex; flex-direction: column; overflow: hidden; }
+    .theme-mini.light { background: #ffffff; }
+    .theme-mini.light i { display: block; height: 9px; background: #eef0f3; border-bottom: 1px solid #e2e8f0; }
+    .theme-mini.dark { background: #181b22; }
+    .theme-mini.dark i { display: block; height: 9px; background: #111318; border-bottom: 1px solid rgba(255,255,255,0.08); }
+    #seg-layout, #seg-position, #seg-scale { display: inline-flex; background: var(--br-bar); border: 1px solid var(--br-border); border-radius: 999px; padding: 3px; gap: 2px; flex-wrap: nowrap; white-space: nowrap; align-self: flex-start; max-width: 100%; box-sizing: border-box; }
+    #seg-scale { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); width: 100%; }
+    #seg-layout .on-btn, #seg-position .on-btn { height: 26px; padding: 0 11px; border-radius: 999px; font-size: 12px; color: var(--br-muted); outline: none; border: 0; }
+    #seg-scale .on-btn { height: 26px; padding: 0 4px; min-width: 0; width: 100%; justify-content: center; border-radius: 999px; font-size: 11px; color: var(--br-muted); outline: none; border: 0; }
+    .on-btn[data-active="true"] { background: var(--br-accent) !important; color: var(--br-accent-fg) !important; font-weight: 600; box-shadow: none !important; }
+    #seg-accent { display: inline-flex; flex-direction: row; gap: 8px; align-items: center; }
+    .swatch { width: 24px; height: 24px; border-radius: 999px; border: 2px solid transparent; cursor: pointer; padding: 0; transition: transform 120ms ease; }
+    .swatch:hover { transform: scale(1.1); }
+    .swatch[data-active="true"] { border-color: var(--br-fg); box-shadow: 0 0 0 2px var(--br-strip); }
+    .pref-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 0; }
+    .pref-row strong { font-size: 12.5px; font-weight: 500; display: block; }
+    .pref-row span { font-size: 11px; color: var(--br-muted); display: block; }
     .on-field { margin: 0; }
-    #sel-search { width: 175px; height: 32px; font-size: 12.5px; }
-    #inp-newtab { width: 210px; height: 32px; font-size: 12.5px; }
+    #sel-search { width: 100%; height: 34px; font-size: 12.5px; border-radius: 8px; background-color: var(--br-bar); border: 1px solid var(--br-border); color: var(--br-fg); padding: 0 28px 0 10px; }
+    #inp-newtab { width: 100%; height: 34px; font-size: 12.5px; border-radius: 8px; background: var(--br-bar); border: 1px solid var(--br-border); color: var(--br-fg); }
+    #md-src-hidden { display: none; }
   </style>
 </head>
 <body>
-<div class="on-between on-gap-2 on-wrap" id="s-head">
+  <aside class="s-side">
+    <div class="s-brand" id="s-drag-brand">
+      <span class="s-brand-badge"><img src="./assets/oniya-logo.png" alt="Oniya" /></span>
+      <div><strong>Oniya</strong><span>Browser Settings</span></div>
+    </div>
+    <nav class="s-nav" id="s-nav" role="tablist">
+      <button class="s-nav-btn" type="button" role="tab" aria-selected="true" data-tab="appearance"><i class="on-icon on-icon-sun" style="--on-icon-size:16px" aria-hidden="true"></i> Appearance</button>
+      <button class="s-nav-btn" type="button" role="tab" aria-selected="false" data-tab="layout"><i class="on-icon on-icon-columns" style="--on-icon-size:16px" aria-hidden="true"></i> Layout</button>
+      <button class="s-nav-btn" type="button" role="tab" aria-selected="false" data-tab="privacy"><i class="on-icon on-icon-shield-check" style="--on-icon-size:16px" aria-hidden="true"></i> Privacy &amp; Search</button>
+    </nav>
+    <div class="s-actions">
+      <div class="s-act-label">Tools</div>
+      <button id="act-cmd" class="s-act-btn" type="button"><span class="s-act-left"><i class="on-icon on-icon-search" style="--on-icon-size:15px;color:var(--br-accent)" aria-hidden="true"></i> Command</span><kbd class="on-kbd">Ctrl+K</kbd></button>
+      <button id="act-req" class="s-act-btn" type="button"><span class="s-act-left"><i class="on-icon on-icon-shield-check" style="--on-icon-size:15px;color:var(--br-accent)" aria-hidden="true"></i> Requests</span><span id="req-count" class="on-badge" data-variant="accent">0</span></button>
+      <button id="act-newtab" class="s-act-btn" type="button"><span class="s-act-left"><i class="on-icon on-icon-plus" style="--on-icon-size:15px" aria-hidden="true"></i> New Tab</span></button>
+    </div>
+    <div class="s-side-foot"><i class="on-icon on-icon-lock" style="--on-icon-size:11px" aria-hidden="true"></i><span>Ephemeral session</span></div>
+  </aside>
+  <main class="s-main">
+    <div id="s-head">
+      <div class="s-head-title"><strong id="s-page-title">Appearance</strong><span id="s-page-sub">Make Oniya Browser feel like yours.</span></div>
+      <button id="s-close" class="br-icon-btn close" style="width:34px;height:34px;border-radius:8px" type="button" title="Close (Esc)" aria-label="Close"><i class="on-icon on-icon-x" style="--on-icon-size:20px" aria-hidden="true"></i></button>
+    </div>
+    <div id="s-body">
+      <div class="bento" data-panel="appearance">
+        <div class="b-card">
+          <div class="b-head"><strong>Theme</strong><span>Pick your vibe.</span></div>
+          <div class="theme-cards" id="seg-theme">
+            <button class="theme-tile" type="button" data-val="light"><span class="theme-mini light"><i></i></span><span>Light</span></button>
+            <button class="theme-tile" type="button" data-val="dark"><span class="theme-mini dark"><i></i></span><span>Dark</span></button>
+          </div>
+        </div>
+        <div class="b-card">
+          <div class="b-head"><strong>Accent Color</strong><span>Tints chrome and highlights.</span></div>
+          <div id="seg-accent"></div>
+        </div>
+        <div class="b-card">
+          <div class="b-head"><strong>Scale</strong><span>Zoom UI and webpages together.</span></div>
+          <div id="seg-scale" class="on-row">
+            <button class="on-btn" data-variant="ghost" data-size="sm" type="button" data-val="1">100%</button>
+            <button class="on-btn" data-variant="ghost" data-size="sm" type="button" data-val="1.25">125%</button>
+            <button class="on-btn" data-variant="ghost" data-size="sm" type="button" data-val="1.5">150%</button>
+            <button class="on-btn" data-variant="ghost" data-size="sm" type="button" data-val="1.75">175%</button>
+            <button class="on-btn" data-variant="ghost" data-size="sm" type="button" data-val="2">200%</button>
+          </div>
+        </div>
+        <div class="b-card">
+          <div class="b-head"><strong>Preferences</strong><span>Fine-tune browser behavior.</span></div>
+          <div class="pref-row"><div><strong>Match Webpage Theme</strong><span>Apply Dark/Light mode to sites</span></div><input id="chk-web-theme" class="on-switch" type="checkbox" /></div>
+          <div class="pref-row"><div><strong>Show Ephemeral Pill</strong><span>Badge inside address bar</span></div><input id="chk-pill" class="on-switch" type="checkbox" /></div>
+        </div>
+      </div>
+
+      <div class="bento" data-panel="layout" hidden>
+        <div class="b-card span-2">
+          <div class="b-head"><strong>Toolbar Layout</strong><span>Choose how tabs and navigation are arranged.</span></div>
+          <div id="seg-layout" class="on-row">
+            <button class="on-btn" data-variant="ghost" data-size="sm" type="button" data-val="standard">2-Row</button>
+            <button class="on-btn" data-variant="ghost" data-size="sm" type="button" data-val="single">Single Bar</button>
+            <button class="on-btn" data-variant="ghost" data-size="sm" type="button" data-val="vertical">Vertical Tabs</button>
+            <button class="on-btn" data-variant="ghost" data-size="sm" type="button" data-val="dock">Dock</button>
+          </div>
+        </div>
+        <div class="b-card span-2" id="card-position">
+          <div class="b-head"><strong>Bar Position</strong><span>Dock the toolbar to your preferred edge.</span></div>
+          <div id="seg-position" class="on-row">
+            <button class="on-btn" data-variant="ghost" data-size="sm" type="button" data-val="top">Top</button>
+            <button class="on-btn" data-variant="ghost" data-size="sm" type="button" data-val="bottom">Bottom</button>
+            <button class="on-btn" data-variant="ghost" data-size="sm" type="button" data-val="left">Left</button>
+            <button class="on-btn" data-variant="ghost" data-size="sm" type="button" data-val="right">Right</button>
+          </div>
+        </div>
+        <div class="b-card span-2" id="card-dock-float" hidden>
+          <div class="pref-row"><div><strong>Floating Dock</strong><span>Float the dock at the top over the webpage</span></div><input id="chk-dock-float" class="on-switch" type="checkbox" /></div>
+        </div>
+      </div>
+
+      <div class="bento" data-panel="privacy" hidden>
+        <div class="b-card">
+          <div class="b-head"><strong>Search Engine</strong><span>Default address bar &amp; Ctrl+K search.</span></div>
+          <select id="sel-search" class="on-select">
+            <option value="duckduckgo_lite">DuckDuckGo Lite</option>
+            <option value="duckduckgo">DuckDuckGo</option>
+            <option value="brave">Brave Search</option>
+            <option value="google">Google</option>
+          </select>
+        </div>
+        <div class="b-card">
+          <div class="b-head"><strong>New Tab URL</strong><span>Opened when clicking + or Ctrl+T.</span></div>
+          <input id="inp-newtab" class="on-input" placeholder="https://lite.duckduckgo.com/lite/" />
+        </div>
+        <div class="b-card span-2">
+          <div class="pref-row"><div><strong>Hardware WebGPU</strong><span>Zero history · Applies on restart</span></div><input id="chk-webgpu" class="on-switch" type="checkbox" /></div>
+        </div>
+      </div>
+    </div>
+  </main>
+  <div id="md-src-hidden" aria-hidden="true"><div class="on-between on-gap-2 on-wrap" data-md-id="s-head">
 <div class="on-row on-gap-2 on-wrap">
 <i class="on-icon on-icon-settings" style="--on-icon-size:15px" aria-hidden="true"></i>
 <p class="on-text-sm" style="margin:0"><strong>Browser Settings</strong></p>
 </div>
-<button class="on-btn" data-variant="ghost" data-size="sm" id="s-close" type="button"><i class="on-icon on-icon-x" aria-hidden="true"></i></button>
+<button class="on-btn" data-variant="ghost" data-size="sm" data-md-id="s-close" type="button"><i class="on-icon on-icon-x" aria-hidden="true"></i></button>
 </div>
-<section class="on-card on-stack on-gap-2" id="s-layout-card"><h2 class="on-card-title">Layout &amp; Position</h2>
+<section class="on-card on-stack on-gap-2" data-md-id="s-layout-card"><h2 class="on-card-title">Layout &amp; Position</h2>
 <div class="on-between on-gap-2 on-wrap">
 <p class="on-text-sm" style="margin:0"><strong>Toolbar Layout</strong></p>
-<div class="on-row on-gap-2 on-wrap" id="seg-layout">
+<div class="on-row on-gap-2 on-wrap" data-md-id="seg-layout">
 <button class="on-btn" data-variant="ghost" data-size="sm" type="button">2-Row</button>
 <button class="on-btn" data-variant="ghost" data-size="sm" type="button">Single Bar</button>
 <button class="on-btn" data-variant="ghost" data-size="sm" type="button">Vertical Tabs</button>
@@ -78,7 +221,7 @@
 </div>
 <div class="on-between on-gap-2 on-wrap">
 <p class="on-text-sm" style="margin:0"><strong>Bar Position</strong></p>
-<div class="on-row on-gap-2 on-wrap" id="seg-position">
+<div class="on-row on-gap-2 on-wrap" data-md-id="seg-position">
 <button class="on-btn" data-variant="ghost" data-size="sm" type="button">Top</button>
 <button class="on-btn" data-variant="ghost" data-size="sm" type="button">Bottom</button>
 <button class="on-btn" data-variant="ghost" data-size="sm" type="button">Left</button>
@@ -86,35 +229,58 @@
 </div>
 </div>
 </section>
-<section class="on-card on-stack on-gap-2" id="s-appearance-card"><h2 class="on-card-title">Appearance</h2>
+<section class="on-card on-stack on-gap-2" data-md-id="s-appearance-card"><h2 class="on-card-title">Appearance</h2>
 <div class="on-between on-gap-2 on-wrap">
 <p class="on-text-sm" style="margin:0"><strong>Theme</strong></p>
-<div class="on-row on-gap-2 on-wrap" id="seg-theme">
+<div class="on-row on-gap-2 on-wrap" data-md-id="seg-theme">
 <button class="on-btn" data-variant="ghost" data-size="sm" type="button">Dark</button>
 <button class="on-btn" data-variant="ghost" data-size="sm" type="button">Light</button>
 </div>
 </div>
 <div class="on-between on-gap-2 on-wrap">
-<p class="on-text-sm" style="margin:0"><strong>Accent Color</strong></p>
-<div id="seg-accent" class="on-stack on-gap-2"></div>
+<p class="on-text-sm" style="margin:0"><strong>Scale</strong></p>
+<div class="on-row on-gap-2 on-wrap" data-md-id="seg-scale">
+<button class="on-btn" data-variant="ghost" data-size="sm" type="button">100%</button>
+<button class="on-btn" data-variant="ghost" data-size="sm" type="button">125%</button>
+<button class="on-btn" data-variant="ghost" data-size="sm" type="button">150%</button>
+<button class="on-btn" data-variant="ghost" data-size="sm" type="button">175%</button>
+<button class="on-btn" data-variant="ghost" data-size="sm" type="button">200%</button>
 </div>
-<label class="on-between on-text-xs" style="cursor:pointer;padding:0.15rem 0.25rem"><span class="on-muted">Show Ephemeral Pill (Display badge inside address bar)</span><input id="chk-pill" type="checkbox" role="switch" class="on-switch" name="showPill" /></label>
+</div>
+<label class="on-between on-text-xs" style="cursor:pointer;padding:0.15rem 0.25rem"><span class="on-muted">Match Webpage Theme</span><input data-md-id="chk-web-theme" type="checkbox" role="switch" class="on-switch" name="webTheme" /></label>
+<div class="on-between on-gap-2 on-wrap">
+<p class="on-text-sm" style="margin:0"><strong>Accent Color</strong></p>
+<div data-md-id="seg-accent" class="on-stack on-gap-2"></div>
+</div>
+<label class="on-between on-text-xs" style="cursor:pointer;padding:0.15rem 0.25rem"><span class="on-muted">Show Ephemeral Pill</span><input data-md-id="chk-pill" type="checkbox" role="switch" class="on-switch" name="showPill" /></label>
 </section>
-<section class="on-card on-stack on-gap-2" id="s-privacy-card"><h2 class="on-card-title">Defaults &amp; Privacy</h2>
+<section class="on-card on-stack on-gap-2" data-md-id="s-privacy-card"><h2 class="on-card-title">Defaults &amp; Privacy</h2>
 <div class="on-between on-gap-2 on-wrap">
 <p class="on-text-sm" style="margin:0"><strong>Search Engine</strong></p>
-<div class="on-field"><select id="sel-search" name="searchEngine" class="on-select"><option value="duckduckgo">DuckDuckGo</option><option value="brave">Brave Search</option><option value="google">Google</option></select></div>
+<div class="on-field"><select data-md-id="sel-search" name="searchEngine" class="on-select"><option value="duckduckgo">DuckDuckGo</option><option value="duckduckgo_lite">DuckDuckGo Lite</option><option value="brave">Brave Search</option><option value="google">Google</option></select></div>
 </div>
 <div class="on-between on-gap-2 on-wrap">
 <p class="on-text-sm" style="margin:0"><strong>New Tab URL</strong></p>
-<div class="on-field"><input id="inp-newtab" name="newTabUrl" class="on-input" type="text" placeholder="https://duckduckgo.com" /></div>
+<div class="on-field"><input data-md-id="inp-newtab" name="newTabUrl" class="on-input" type="text" placeholder="https://lite.duckduckgo.com/lite/" /></div>
 </div>
-<label class="on-between on-text-xs" style="cursor:pointer;padding:0.15rem 0.25rem"><span class="on-muted">Hardware WebGPU (Zero history · Applies on restart)</span><input id="chk-webgpu" type="checkbox" role="switch" class="on-switch" name="webgpu" /></label>
-</section>
+<label class="on-between on-text-xs" style="cursor:pointer;padding:0.15rem 0.25rem"><span class="on-muted">Hardware WebGPU (Applies on restart)</span><input data-md-id="chk-webgpu" type="checkbox" role="switch" class="on-switch" name="webgpu" /></label>
+</section></div>
   <script src="./assets/oniya.js" defer></script>
   <script type="module">
-    const VALS = { "2-Row": "standard", "Single Bar": "single", "Vertical Tabs": "vertical", Top: "top", Bottom: "bottom", Left: "left", Right: "right", Dark: "dark", Light: "light" };
-    document.querySelectorAll("#seg-layout button, #seg-position button, #seg-theme button").forEach((b) => { b.dataset.val = VALS[b.textContent.trim()] || ""; });
+    const META = {
+      appearance: ["Appearance", "Make Oniya Browser feel like yours."],
+      layout: ["Layout", "Customize toolbar and tab placement."],
+      privacy: ["Privacy & Search", "Zero history, ephemeral storage & search defaults."],
+    };
+    document.getElementById("s-nav").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-tab]");
+      if (!btn) return;
+      const tab = btn.dataset.tab;
+      document.querySelectorAll("#s-nav [data-tab]").forEach((b) => b.setAttribute("aria-selected", String(b === btn)));
+      document.querySelectorAll("#s-body [data-panel]").forEach((p) => { p.hidden = p.dataset.panel !== tab; });
+      document.getElementById("s-page-title").textContent = META[tab][0];
+      document.getElementById("s-page-sub").textContent = META[tab][1];
+    });
     const ACCENTS = [["none","No Accent","transparent","1px solid var(--br-border-strong)"],["blue","Blue","#3b82f6",""],["zinc","Zinc","#a1a1aa",""],["emerald","Emerald","#10b981",""],["violet","Violet","#8b5cf6",""],["rose","Rose","#f43f5e",""],["amber","Amber","#f59e0b",""]];
     document.getElementById("seg-accent").innerHTML = ACCENTS.map(([v, t, bg, bd]) => `<button class="swatch" type="button" data-val="${v}" style="background:${bg};${bd ? "border:" + bd : ""}" title="${t}"></button>`).join("");
     let prefs = {};
@@ -133,11 +299,16 @@
       markSeg("seg-layout", prefs.layout);
       markSeg("seg-position", prefs.position);
       markSeg("seg-theme", prefs.dark ? "dark" : "light");
+      markSeg("seg-scale", String(prefs.scale || 1));
       markSeg("seg-accent", prefs.accent || "none");
       document.getElementById("chk-pill").checked = !!prefs.showPill;
+      document.getElementById("chk-web-theme").checked = !!prefs.webTheme;
       document.getElementById("chk-webgpu").checked = prefs.webgpu !== false;
-      document.getElementById("sel-search").value = prefs.searchEngine || "duckduckgo";
-      document.getElementById("inp-newtab").value = prefs.newTabUrl || "https://duckduckgo.com";
+      document.getElementById("chk-dock-float").checked = !!prefs.dockFloat;
+      document.getElementById("card-dock-float").hidden = prefs.layout !== "dock";
+      document.getElementById("card-position").hidden = prefs.layout === "dock" && !!prefs.dockFloat;
+      document.getElementById("sel-search").value = prefs.searchEngine || "duckduckgo_lite";
+      document.getElementById("inp-newtab").value = prefs.newTabUrl || "https://lite.duckduckgo.com/lite/";
     };
     document.getElementById("seg-layout").addEventListener("click", (e) => {
       const b = e.target.closest("[data-val]");
@@ -145,18 +316,47 @@
       const layout = b.dataset.val;
       const patch = { layout };
       if (layout === "vertical" && prefs.position !== "left" && prefs.position !== "right") patch.position = "left";
-      if (layout !== "vertical" && (prefs.position === "left" || prefs.position === "right")) patch.position = "top";
+      if (layout === "dock") {
+        if (prefs.dockFloat) patch.position = "top";
+        else if (prefs.position !== "top" && prefs.position !== "bottom") patch.position = "bottom";
+      }
+      if (layout !== "vertical" && layout !== "dock" && (prefs.position === "left" || prefs.position === "right")) patch.position = "top";
       save(patch);
     });
     document.getElementById("seg-position").addEventListener("click", (e) => { const b = e.target.closest("[data-val]"); if (b) save({ position: b.dataset.val }); });
     document.getElementById("seg-theme").addEventListener("click", (e) => { const b = e.target.closest("[data-val]"); if (b) save({ dark: b.dataset.val === "dark" }); });
+    document.getElementById("seg-scale").addEventListener("click", (e) => { const b = e.target.closest("[data-val]"); if (b) save({ scale: Number(b.dataset.val) || 1 }); });
     document.getElementById("seg-accent").addEventListener("click", (e) => { const b = e.target.closest("[data-val]"); if (b) save({ accent: b.dataset.val }); });
     document.getElementById("chk-pill").addEventListener("change", (e) => save({ showPill: e.target.checked }));
+    document.getElementById("chk-web-theme").addEventListener("change", (e) => save({ webTheme: e.target.checked }));
     document.getElementById("chk-webgpu").addEventListener("change", (e) => save({ webgpu: e.target.checked }));
+    document.getElementById("chk-dock-float").addEventListener("change", (e) => save(e.target.checked ? { dockFloat: true, position: "top" } : { dockFloat: false }));
     document.getElementById("sel-search").addEventListener("change", (e) => { if (e.target.value) save({ searchEngine: e.target.value }); });
-    document.getElementById("inp-newtab").addEventListener("change", (e) => save({ newTabUrl: e.target.value.trim() || "https://duckduckgo.com" }));
+    document.getElementById("inp-newtab").addEventListener("change", (e) => save({ newTabUrl: e.target.value.trim() || "https://lite.duckduckgo.com/lite/" }));
     document.getElementById("s-close").addEventListener("click", () => fetch("/api/action?cmd=close_settings", { method: "POST" }).catch(() => {}));
+    document.getElementById("act-cmd").addEventListener("click", () => fetch("/api/action?cmd=open_cmd", { method: "POST" }).catch(() => {}));
+    document.getElementById("act-req").addEventListener("click", () => fetch("/api/action?cmd=open_inspector", { method: "POST" }).catch(() => {}));
+    document.getElementById("act-newtab").addEventListener("click", async () => {
+      await fetch("/api/tabs/new", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({}) }).catch(() => {});
+      fetch("/api/action?cmd=close_settings", { method: "POST" }).catch(() => {});
+    });
+    window.__refreshSettings = () => {
+      window.__syncThemeFromPrefs && window.__syncThemeFromPrefs();
+      fetch("/api/requests").then((r) => r.json()).then((arr) => { document.getElementById("req-count").textContent = String(arr.length); }).catch(() => {});
+      fetch("/api/prefs").then((r) => r.json()).then((p) => { prefs = p; syncUI(); }).catch(() => {});
+    };
+    window.__refreshSettings();
     window.addEventListener("keydown", (e) => { if (e.key === "Escape") fetch("/api/action?cmd=close_settings", { method: "POST" }).catch(() => {}); });
+    const sHead = document.getElementById("s-head");
+    let sDrag = null, sPend = { x: 0, y: 0 }, sBusy = false;
+    const sFlush = () => {
+      if (sBusy || (!sPend.x && !sPend.y)) return;
+      const { x, y } = sPend; sPend = { x: 0, y: 0 }; sBusy = true;
+      fetch("/api/modal/move?dx=" + x + "&dy=" + y, { method: "POST" }).catch(() => {}).finally(() => { sBusy = false; sFlush(); });
+    };
+    sHead.addEventListener("pointerdown", (e) => { if (e.target.closest("button")) return; sDrag = { x: e.screenX, y: e.screenY }; sHead.setPointerCapture(e.pointerId); });
+    sHead.addEventListener("pointermove", (e) => { if (!sDrag) return; sPend.x += e.screenX - sDrag.x; sPend.y += e.screenY - sDrag.y; sDrag = { x: e.screenX, y: e.screenY }; sFlush(); });
+    sHead.addEventListener("pointerup", () => { sDrag = null; });
     fetch("/api/prefs").then((r) => r.json()).then((p) => { prefs = p; syncUI(); }).catch(() => {});
   </script>
 </body>

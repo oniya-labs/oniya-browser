@@ -6,8 +6,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <link rel="stylesheet" href="./assets/oniya.css" />
   <link rel="stylesheet" href="./assets/oniya-themes.css" />
-  <link rel="stylesheet" href="./assets/oniya-icons-line.css" />
+  <link rel="stylesheet" href="./assets/oniya-icons-full-duotone.css" />
   <style>
+    @font-face { font-family: "DM Sans"; font-style: normal; font-weight: 400; font-display: swap; src: url("./assets/fonts/dm-sans-400.woff2") format("woff2"); }
+    @font-face { font-family: "DM Sans"; font-style: normal; font-weight: 500; font-display: swap; src: url("./assets/fonts/dm-sans-500.woff2") format("woff2"); }
+    @font-face { font-family: "DM Sans"; font-style: normal; font-weight: 600; font-display: swap; src: url("./assets/fonts/dm-sans-600.woff2") format("woff2"); }
     :root {
       --br-strip: #111318;
       --br-bar: #181b22;
@@ -18,9 +21,11 @@
       --br-fg: var(--on-fg, #f1f5f9);
       --br-muted: var(--on-fg-muted, #94a3b8);
       --br-accent: var(--on-accent, #3b82f6);
+      --br-accent-fg: var(--on-accent-fg, #ffffff);
       --br-hover: rgba(255, 255, 255, 0.07);
     }
-    html[data-accent="none"] { --br-accent: #94a3b8; }
+    html[data-accent="none"] { --br-accent: #64748b; --br-accent-fg: #ffffff; }
+    html[data-accent="zinc"] { --br-accent: #52525b; --br-accent-fg: #ffffff; }
     html[data-accent]:not([data-accent="none"]) body { --br-strip: color-mix(in oklch, #111318 93%, var(--br-accent) 7%); --br-bar: color-mix(in oklch, #181b22 95%, var(--br-accent) 5%); }
     html[data-on-theme="light"][data-accent]:not([data-accent="none"]) body { --br-strip: color-mix(in oklch, #eef0f3 92%, var(--br-accent) 8%); --br-bar: color-mix(in oklch, #ffffff 97%, var(--br-accent) 3%); }
     html[data-on-theme="light"] {
@@ -33,58 +38,121 @@
       --br-fg: var(--on-fg, #0f172a);
       --br-muted: var(--on-fg-muted, #64748b);
       --br-accent: var(--on-accent, #2563eb);
+      --br-accent-fg: var(--on-accent-fg, #ffffff);
       --br-hover: rgba(15, 23, 42, 0.06);
     }
-    html, body { margin: 0; padding: 0; font-family: var(--on-font-sans, system-ui, -apple-system, sans-serif); background: var(--br-bar); color: var(--br-fg); overflow: hidden; }
+    html, body { margin: 0; padding: 0; font-family: "DM Sans", var(--on-font-sans, system-ui, -apple-system, sans-serif); background: var(--br-bar); color: var(--br-fg); overflow: hidden; }
+    button, input, select, textarea { font-family: inherit; }
     .br-icon-btn { -webkit-app-region: no-drag; width: 30px; height: 30px; padding: 0; border: 0; border-radius: var(--on-radius-sm, 6px); background: transparent; color: var(--br-muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; transition: background 120ms ease, color 120ms ease; }
     .br-icon-btn:hover { background: var(--br-hover); color: var(--br-fg); }
     .br-icon-btn.close:hover { background: #e11d48; color: #fff; }
   </style>
-  <script>try{var t=localStorage.getItem("on-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-on-theme",t);}catch(e){}</script>
+  <script>try{var t=localStorage.getItem("on-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-on-theme",t);}catch(e){}window.__syncThemeFromPrefs=function(){fetch("/api/prefs").then(function(r){return r.json();}).then(function(p){var d=document.documentElement;d.setAttribute("data-on-theme",p.dark===false?"light":"dark");d.setAttribute("data-accent",p.accent||"none");if(["blue","emerald","violet","rose","amber"].indexOf(p.accent)>=0)d.setAttribute("data-on-palette",p.accent);else d.removeAttribute("data-on-palette");}).catch(function(){});};window.__syncThemeFromPrefs();</script>
 
   <title>Outgoing Requests</title>
   <style>
-    body { height: 100vh; display: flex; flex-direction: column; background: var(--br-bar); border: 1px solid var(--br-border-strong); border-radius: 12px; overflow: hidden; box-sizing: border-box; }
-    #m-head { flex: 0 0 44px; padding: 0 12px 0 14px; background: var(--br-strip); border-bottom: 1px solid var(--br-border); cursor: move; user-select: none; flex-wrap: nowrap; }
-    #m-toolbar { flex: 0 0 44px; padding: 0 14px; background: var(--br-bar); border-bottom: 1px solid var(--br-border); flex-wrap: nowrap; }
-    #type-chips { background: var(--br-strip); border: 1px solid var(--br-border); border-radius: 7px; padding: 2px; gap: 2px; }
-    #type-chips .on-btn[data-active="true"] { background: var(--br-omni); color: var(--br-fg); }
-    #m-toolbar .on-field { margin: 0; width: 220px; }
-    #m-toolbar .on-input { height: 30px; min-height: 30px; font-size: 12px; }
-    #m-body { flex: 1; overflow: auto; }
-    #m-body .on-table-wrap { border: 0; border-radius: 0; }
+    body { height: 100vh; display: flex; flex-direction: row; background: var(--br-bar); border: 1px solid var(--br-border-strong); overflow: hidden; box-sizing: border-box; }
+    .i-side { flex: 0 0 192px; background: var(--br-strip); border-right: 1px solid var(--br-border); display: flex; flex-direction: column; padding: 14px 10px; gap: 6px; box-sizing: border-box; }
+    .i-brand { display: flex; align-items: center; gap: 9px; padding: 4px 8px 10px; cursor: move; user-select: none; }
+    .i-brand-badge { width: 28px; height: 28px; border-radius: 7px; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .i-brand-badge img { width: 28px; height: 28px; object-fit: contain; display: block; }
+    .i-brand strong { font-size: 13.5px; font-weight: 600; color: var(--br-fg); line-height: 1.1; }
+    .i-brand span { font-size: 11px; color: var(--br-muted); display: block; }
+    #type-chips { display: flex; flex-direction: column; gap: 2px; }
+    .i-nav-btn { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--br-muted); font: inherit; font-size: 12.5px; font-weight: 500; cursor: pointer; text-align: left; outline: none; transition: background 120ms ease, color 120ms ease; }
+    .i-nav-btn:hover { background: var(--br-hover); color: var(--br-fg); }
+    .i-nav-btn[data-active="true"] { background: var(--br-accent); color: var(--br-accent-fg); font-weight: 600; }
+    .i-nav-btn[data-active="true"] .on-badge { background: rgba(255,255,255,0.22); color: #fff; border-color: transparent; }
+    .i-nav-left { display: inline-flex; align-items: center; gap: 8px; }
+    .i-actions { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--br-border); flex: 1; }
+    .i-act-label { padding: 0 10px 4px; font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--br-muted); }
+    .i-side-foot { padding: 8px 10px 2px; font-size: 10.5px; color: var(--br-muted); display: flex; align-items: center; gap: 6px; border-top: 1px solid var(--br-border); }
+    .i-main { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--br-bar); }
+    #m-head { flex: 0 0 70px; padding: 12px 18px 12px 22px; background: transparent; border-bottom: 1px solid var(--br-border); display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: move; user-select: none; box-sizing: border-box; }
+    .i-head-title { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+    .i-head-top { display: flex; align-items: center; gap: 8px; }
+    .i-head-top strong { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.2; }
+    .i-head-sub { font-size: 12px; color: var(--br-muted); line-height: 1.3; }
+    .i-head-right { display: flex; align-items: center; gap: 8px; }
+    #req-search { width: 220px; height: 32px; min-height: 32px; font-size: 12px; border-radius: 8px; background: var(--br-strip); border: 1px solid var(--br-border); }
+    #m-body { flex: 1; overflow: auto; scrollbar-width: thin; padding: 12px 16px; background: var(--br-bar); }
+    #m-body .on-table-wrap { border: 1px solid var(--br-border); border-radius: 10px; background: var(--br-strip); overflow: hidden; }
     #m-body .on-table { font-size: 12px; }
-    #m-body .on-table thead th { position: sticky; top: 0; z-index: 2; background: var(--br-strip); color: var(--br-muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; padding: 8px 14px; border-bottom: 1px solid var(--br-border); }
-    #m-body .on-table tbody td { padding: 8px 14px; border-bottom: 1px solid var(--br-border); vertical-align: middle; }
-    #m-body .on-table tbody tr:hover { background: var(--br-hover); }
+    #m-body .on-table thead th { position: sticky; top: 0; z-index: 2; background: var(--br-strip); color: var(--br-muted); font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; padding: 9px 14px; border-bottom: 1px solid var(--br-border); }
+    #m-body .on-table tbody td { padding: 8px 14px; border-bottom: 1px solid var(--br-border); vertical-align: middle; background: var(--br-bar); }
+    #m-body .on-table tbody tr:last-child td { border-bottom: 0; }
+    #m-body .on-table tbody tr:hover td { background: var(--br-hover); }
     .mono { font-family: var(--on-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace); font-size: 11.5px; }
     .url-cell { max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .url-dom { font-weight: 600; color: var(--br-fg); }
     .url-path { color: var(--br-muted); }
-    #m-foot { flex: 0 0 48px; padding: 0 14px; background: var(--br-strip); border-top: 1px solid var(--br-border); flex-wrap: nowrap; }
+    #m-foot { flex: 0 0 52px; padding: 0 16px; background: var(--br-strip); border-top: 1px solid var(--br-border); display: flex; align-items: center; justify-content: space-between; gap: 10px; }
     #blocklist-chips { display: flex; flex-direction: row; align-items: center; gap: 6px; flex: 1; overflow-x: auto; scrollbar-width: none; }
     #block-form { display: flex; flex-direction: row; align-items: center; gap: 6px; flex-shrink: 0; }
-    #block-form .on-field { margin: 0; width: 240px; }
-    #block-form .on-input { height: 30px; min-height: 30px; font-size: 12px; }
+    #block-input { width: 230px; height: 32px; min-height: 32px; font-size: 12px; border-radius: 8px; background: var(--br-bar); border: 1px solid var(--br-border); }
+    #block-submit { height: 32px; border-radius: 8px; padding: 0 12px; }
+    #md-src-hidden { display: none; }
   </style>
 </head>
 <body>
-<div class="on-between on-gap-2 on-wrap" id="m-head">
+  <aside class="i-side">
+    <div class="i-brand" id="i-drag-brand">
+      <span class="i-brand-badge"><img src="./assets/oniya-logo.png" alt="Oniya" /></span>
+      <div><strong>Oniya</strong><span>Inspector</span></div>
+    </div>
+    <nav id="type-chips" role="tablist" aria-label="Filter type">
+      <button class="i-nav-btn" data-type="" data-active="true" type="button"><span class="i-nav-left"><i class="on-icon on-icon-globe" style="--on-icon-size:15px" aria-hidden="true"></i> All Requests</span><span id="req-count" class="on-badge" data-variant="accent">0</span></button>
+      <button class="i-nav-btn" data-type="main_frame" type="button"><span class="i-nav-left"><i class="on-icon on-icon-file-text" style="--on-icon-size:15px" aria-hidden="true"></i> Documents</span></button>
+      <button class="i-nav-btn" data-type="xhr" type="button"><span class="i-nav-left"><i class="on-icon on-icon-activity" style="--on-icon-size:15px" aria-hidden="true"></i> XHR / Fetch</span></button>
+      <button class="i-nav-btn" data-type="script" type="button"><span class="i-nav-left"><i class="on-icon on-icon-code" style="--on-icon-size:15px" aria-hidden="true"></i> Scripts</span></button>
+      <button class="i-nav-btn" data-type="stylesheet" type="button"><span class="i-nav-left"><i class="on-icon on-icon-columns" style="--on-icon-size:15px" aria-hidden="true"></i> Stylesheets</span></button>
+      <button class="i-nav-btn" data-type="image" type="button"><span class="i-nav-left"><i class="on-icon on-icon-eye" style="--on-icon-size:15px" aria-hidden="true"></i> Images</span></button>
+      <button class="i-nav-btn" data-type="blocked" type="button"><span class="i-nav-left"><i class="on-icon on-icon-shield-check" style="--on-icon-size:15px" aria-hidden="true"></i> Blocked</span></button>
+    </nav>
+    <div class="i-actions">
+      <div class="i-act-label">Actions</div>
+      <button id="scope-btn" class="i-nav-btn" type="button"><span class="i-nav-left"><i class="on-icon on-icon-columns" style="--on-icon-size:15px" aria-hidden="true"></i> All Tabs</span></button>
+      <button id="export-btn" class="i-nav-btn" type="button"><span class="i-nav-left"><i class="on-icon on-icon-download" style="--on-icon-size:15px" aria-hidden="true"></i> Export JSON</span></button>
+      <button id="clear-btn" class="i-nav-btn" type="button"><span class="i-nav-left"><i class="on-icon on-icon-x" style="--on-icon-size:15px" aria-hidden="true"></i> Clear Log</span></button>
+    </div>
+    <div class="i-side-foot"><i class="on-icon on-icon-lock" style="--on-icon-size:11px" aria-hidden="true"></i><span>Live Rust filter</span></div>
+  </aside>
+  <main class="i-main">
+    <div id="m-head">
+      <div class="i-head-title">
+        <div class="i-head-top"><strong>Outgoing Requests</strong><span id="site-badge" class="on-badge">Current Tab</span></div>
+        <span class="i-head-sub">Real-time network requests intercepted before leaving CEF.</span>
+      </div>
+      <div class="i-head-right">
+        <input id="req-search" class="on-input" type="text" placeholder="Filter URL or domain..." />
+        <button id="close-btn" class="br-icon-btn close" style="width:34px;height:34px;border-radius:8px" type="button" title="Close (Esc)" aria-label="Close"><i class="on-icon on-icon-x" style="--on-icon-size:20px" aria-hidden="true"></i></button>
+      </div>
+    </div>
+    <div id="m-body"></div>
+    <div id="m-foot">
+      <div id="blocklist-chips"><span style="font-size:11.5px;color:var(--br-muted)">No blocked domains</span></div>
+      <div id="block-form">
+        <input id="block-input" class="on-input" placeholder="Block domain (e.g. doubleclick.net)" />
+        <button id="block-submit" class="on-btn" data-variant="danger" data-size="sm" type="button">Block</button>
+      </div>
+    </div>
+  </main>
+  <div id="md-src-hidden" aria-hidden="true"><div class="on-between on-gap-2 on-wrap" data-md-id="m-head">
 <div class="on-row on-gap-2 on-wrap">
 <i class="on-icon on-icon-shield-check" style="--on-icon-size:15px" aria-hidden="true"></i>
 <p class="on-text-sm" style="margin:0"><strong>Outgoing Requests</strong></p>
-<span class="on-badge" data-variant="accent" id="req-count">0</span>
-<span class="on-badge" id="site-badge">Current Tab</span>
+<span class="on-badge" data-variant="accent" data-md-id="req-count">0</span>
+<span class="on-badge" data-md-id="site-badge">Current Tab</span>
 </div>
 <div class="on-row on-gap-2 on-wrap">
-<button class="on-btn" data-variant="ghost" data-size="sm" id="scope-btn" type="button">All Tabs</button>
-<button class="on-btn" data-variant="ghost" data-size="sm" id="export-btn" type="button">Export</button>
-<button class="on-btn" data-variant="ghost" data-size="sm" id="clear-btn" type="button">Clear</button>
-<button class="on-btn" data-variant="ghost" data-size="sm" id="close-btn" type="button"><i class="on-icon on-icon-x" aria-hidden="true"></i></button>
+<button class="on-btn" data-variant="ghost" data-size="sm" data-md-id="scope-btn" type="button">All Tabs</button>
+<button class="on-btn" data-variant="ghost" data-size="sm" data-md-id="export-btn" type="button">Export</button>
+<button class="on-btn" data-variant="ghost" data-size="sm" data-md-id="clear-btn" type="button">Clear</button>
+<button class="on-btn" data-variant="ghost" data-size="sm" data-md-id="close-btn" type="button"><i class="on-icon on-icon-x" aria-hidden="true"></i></button>
 </div>
 </div>
-<div class="on-between on-gap-2 on-wrap" id="m-toolbar">
-<div class="on-row on-gap-2 on-wrap" id="type-chips">
+<div class="on-between on-gap-2 on-wrap" data-md-id="m-toolbar">
+<div class="on-row on-gap-2 on-wrap" data-md-id="type-chips">
 <button class="on-btn" data-variant="ghost" data-size="sm" type="button">All</button>
 <button class="on-btn" data-variant="ghost" data-size="sm" type="button">Doc</button>
 <button class="on-btn" data-variant="ghost" data-size="sm" type="button">XHR</button>
@@ -93,25 +161,20 @@
 <button class="on-btn" data-variant="ghost" data-size="sm" type="button">Img</button>
 <button class="on-btn" data-variant="ghost" data-size="sm" type="button">Blocked</button>
 </div>
-<div class="on-field"><input id="req-search" name="reqSearch" class="on-input" type="text" placeholder="Filter URL or domain..." /></div>
+<div class="on-field"><input data-md-id="req-search" name="reqSearch" class="on-input" type="text" placeholder="Filter URL or domain..." /></div>
 </div>
-<div id="m-body" class="on-stack on-gap-2"></div>
-<div class="on-between on-gap-2 on-wrap" id="m-foot">
-<div id="blocklist-chips" class="on-stack on-gap-2"><p class="on-muted on-text-sm">No blocked domains</p></div>
-<div class="on-row on-gap-2 on-wrap" id="block-form">
-<div class="on-field"><input id="block-input" name="domain" class="on-input" type="text" placeholder="Block domain (e.g. doubleclick.net)" required /></div>
-<button class="on-btn" data-variant="danger" data-size="sm" id="block-submit" type="button">Block</button>
+<div data-md-id="m-body" class="on-stack on-gap-2"></div>
+<div class="on-between on-gap-2 on-wrap" data-md-id="m-foot">
+<div data-md-id="blocklist-chips" class="on-stack on-gap-2"><p class="on-muted on-text-sm">No blocked domains</p></div>
+<div class="on-row on-gap-2 on-wrap" data-md-id="block-form">
+<div class="on-field"><input data-md-id="block-input" name="domain" class="on-input" type="text" placeholder="Block domain (e.g. doubleclick.net)" required /></div>
+<button class="on-btn" data-variant="danger" data-size="sm" data-md-id="block-submit" type="button">Block</button>
 </div>
-</div>
+</div></div>
   <script src="./assets/oniya.js" defer></script>
   <script type="module">
     import { createClient } from "./client.js";
     const api = createClient();
-    const TYPE_MAP = { All: "", Doc: "main_frame", XHR: "xhr", JS: "script", CSS: "stylesheet", Img: "image", Blocked: "blocked" };
-    document.querySelectorAll("#type-chips button").forEach((b) => {
-      b.dataset.type = TYPE_MAP[b.textContent.trim()] ?? "";
-      if (b.dataset.type === "") b.dataset.active = "true";
-    });
     document.getElementById("m-body").innerHTML = `
       <div class="on-table-wrap">
         <table class="on-table" id="req-table">

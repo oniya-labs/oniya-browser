@@ -71,17 +71,20 @@ struct Controller {
     base_url: String,
     prefs: UiPrefs,
     sidebar_collapsed: bool,
+    saved_bounds: Option<Rect>,
     main_window: Option<Window>,
     toolbar_view: Option<BrowserView>,
     content_panel: Option<Panel>,
     content_layout: Option<BoxLayout>,
     tabs: Vec<TabEntry>,
+    closing_views: Vec<(i32, BrowserView)>,
     active_id: String,
     tab_seq: usize,
     menu_popup: Option<PopupWin>,
     inspector_popup: Option<PopupWin>,
     settings_popup: Option<PopupWin>,
     cmd_popup: Option<PopupWin>,
+    dock_overlay: Option<OverlayController>,
 }
 
 type SharedCtrl = StdRc<RefCell<Controller>>;
@@ -93,17 +96,20 @@ impl Controller {
             base_url,
             prefs,
             sidebar_collapsed: false,
+            saved_bounds: None,
             main_window: None,
             toolbar_view: None,
             content_panel: None,
             content_layout: None,
             tabs: Vec::new(),
+            closing_views: Vec::new(),
             active_id: String::new(),
             tab_seq: 0,
             menu_popup: None,
             inspector_popup: None,
             settings_popup: None,
             cmd_popup: None,
+            dock_overlay: None,
         }
     }
 
@@ -128,6 +134,14 @@ impl Controller {
             .and_then(|t| t.view.browser())
     }
 
+    fn active_url(&self) -> String {
+        self.tabs
+            .iter()
+            .find(|t| t.id == self.active_id)
+            .map(|t| t.url.clone())
+            .unwrap_or_default()
+    }
+
     fn toolbar_browser(&self) -> Option<Browser> {
         self.toolbar_view.as_ref().and_then(|v| v.browser())
     }
@@ -143,17 +157,22 @@ impl Controller {
     }
 
     fn toolbar_size(&self) -> Size {
+        let s = self.prefs.scale.clamp(0.75, 2.5);
         if self.prefs.layout == "vertical" {
-            let w = if self.sidebar_collapsed { 54 } else { 230 };
+            let w = if self.sidebar_collapsed { 54.0 } else { 230.0 };
             Size {
-                width: w,
+                width: (w * s).round() as i32,
                 height: 100,
             }
         } else {
-            let h = if self.prefs.layout == "single" { 38 } else { 78 };
+            let h = match self.prefs.layout.as_str() {
+                "single" => 38.0,
+                "dock" => 54.0,
+                _ => 78.0,
+            };
             Size {
                 width: 100,
-                height: h,
+                height: (h * s).round() as i32,
             }
         }
     }
@@ -163,6 +182,8 @@ impl Controller {
         let is_vert = self.prefs.layout == "vertical"
             || self.prefs.position == "left"
             || self.prefs.position == "right";
+        let is_dock = self.prefs.layout == "dock" && !is_vert;
+        let is_dock_float = is_dock && self.prefs.dock_float;
         let is_single = self.prefs.layout == "single" && !is_vert;
         let prefs_json = serde_json::to_string(&self.prefs).unwrap_or_else(|_| "{}".into());
 
@@ -180,16 +201,26 @@ impl Controller {
         let js = format!(
             "document.documentElement.setAttribute('data-on-theme',{t});\
              document.documentElement.setAttribute('data-accent',{a});\
+             document.documentElement.setAttribute('data-layout',{lay});\
+             document.documentElement.setAttribute('data-position',{pos});\
              {pal}\
+             if(document.body){{\
              document.body.classList.toggle('raycast',{single});\
+             document.body.classList.toggle('dock',{dock});\
+             document.body.classList.toggle('dock-float',{dfloat});\
              document.body.classList.toggle('vertical',{vert});\
              document.body.classList.toggle('v-collapsed',{vcol});\
              document.body.classList.toggle('hide-pill',{hp});\
+             }}\
              window.__applyPrefs && window.__applyPrefs({pj});",
             t = serde_json::to_string(theme).unwrap(),
             a = serde_json::to_string(&self.prefs.accent).unwrap(),
+            lay = serde_json::to_string(&self.prefs.layout).unwrap(),
+            pos = serde_json::to_string(&self.prefs.position).unwrap(),
             pal = palette_js,
             single = is_single,
+            dock = is_dock,
+            dfloat = is_dock_float,
             vert = is_vert,
             vcol = is_vert && self.sidebar_collapsed,
             hp = !self.prefs.show_pill,
@@ -205,6 +236,8 @@ impl Controller {
             a = serde_json::to_string(&self.prefs.accent).unwrap(),
             pal = palette_js,
         );
+        let zoom = (self.prefs.scale.clamp(0.75, 2.5)).ln() / 1.2_f64.ln();
+        apply_zoom(self.toolbar_browser(), zoom);
         for p in [
             &self.menu_popup,
             &self.inspector_popup,
@@ -215,13 +248,78 @@ impl Controller {
         .flatten()
         {
             Self::exec_js(p.view.browser(), &popup_js);
+            apply_zoom(p.view.browser(), zoom);
+        }
+
+        let wt_js = webpage_theme_js(self.prefs.dark, self.prefs.web_theme);
+        let dp_js = dock_pad_js(self.prefs.layout == "dock" && self.prefs.dock_float, self.prefs.dark);
+        for t in &self.tabs {
+            Self::exec_js(t.view.browser(), &wt_js);
+            Self::exec_js(t.view.browser(), &dp_js);
+            apply_zoom(t.view.browser(), zoom);
         }
     }
 }
 
+fn apply_zoom(browser: Option<Browser>, zoom: f64) {
+    if let Some(b) = browser {
+        if let Some(h) = b.host() {
+            h.set_zoom_level(zoom);
+        }
+    }
+}
+
+fn webpage_theme_js(dark: bool, enabled: bool) -> String {
+    format!(
+        r#"(()=>{{
+const id="__oniya_web_theme";
+const old=document.getElementById(id);
+if(!{enabled}){{if(old)old.remove();document.documentElement.style.colorScheme="";return;}}
+document.documentElement.style.colorScheme={dark}?"dark":"light";
+if(!{dark}){{if(old)old.remove();return;}}
+const bg=getComputedStyle(document.body||document.documentElement).backgroundColor||"";
+const m=bg.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?/);
+let isDark=false;
+if(m){{const a=m[4]===undefined?1:parseFloat(m[4]);if(a>0.1){{const lum=(0.299*+m[1]+0.587*+m[2]+0.114*+m[3])/255;isDark=lum<0.45;}}}}
+if(isDark){{if(old)old.remove();return;}}
+if(!old){{
+  const s=document.createElement("style");s.id=id;
+  s.textContent="html{{background:#111318!important;filter:invert(0.92) hue-rotate(180deg)}}img,video,picture,canvas,svg,[style*='background-image']{{filter:invert(1) hue-rotate(180deg)}}";
+  (document.head||document.documentElement).appendChild(s);
+}}
+}})();"#,
+        enabled = enabled,
+        dark = dark
+    )
+}
+
+fn dock_pad_js(enabled: bool, dark: bool) -> String {
+    if !enabled {
+        return r#"(()=>{const e=document.getElementById("__oniya_dock_pad");if(e)e.remove();})();"#.into();
+    }
+    let bg = if dark { "#111318" } else { "#eef0f3" };
+    format!(
+        r#"(()=>{{
+const id="__oniya_dock_pad";
+let s=document.getElementById(id);
+if(!s){{s=document.createElement("style");s.id=id;(document.head||document.documentElement).appendChild(s);}}
+s.textContent="html{{position:relative!important;padding-top:76px!important;scroll-padding-top:80px!important;box-sizing:border-box!important}}html::before{{content:''!important;position:absolute!important;top:0!important;left:0!important;right:0!important;height:76px!important;background:{bg}!important;pointer-events:none!important;z-index:0!important}}";
+}})();"#,
+        bg = bg
+    )
+}
+
+fn dock_float_bounds(wb: Rect, scale: f64, _pos: &str) -> Rect {
+    let s = scale.clamp(0.75, 2.5);
+    let w = ((1140.0 * s).round() as i32).min((wb.width - 32).max(560));
+    let h = (50.0 * s).round() as i32;
+    let x = ((wb.width - w) / 2).max(16);
+    Rect { x, y: 16, width: w, height: h }
+}
+
 fn rebuild_layout(ctrl: &SharedCtrl) {
-    let (win, toolbar, content, tabs, active_id, is_vert, pos) = {
-        let c = ctrl.borrow();
+    let (win, toolbar, content, tabs, active_id, is_vert, pos, is_dock_float, scale, old_overlay) = {
+        let mut c = ctrl.borrow_mut();
         let (Some(win), Some(toolbar), Some(content)) = (
             c.main_window.clone(),
             c.toolbar_view.clone(),
@@ -231,6 +329,7 @@ fn rebuild_layout(ctrl: &SharedCtrl) {
         };
         let tabs: Vec<(String, BrowserView)> =
             c.tabs.iter().map(|t| (t.id.clone(), t.view.clone())).collect();
+        let df = c.prefs.layout == "dock" && c.prefs.dock_float;
         (
             win,
             toolbar,
@@ -239,8 +338,15 @@ fn rebuild_layout(ctrl: &SharedCtrl) {
             c.active_id.clone(),
             c.prefs.layout == "vertical",
             c.prefs.position.clone(),
+            df,
+            c.prefs.scale,
+            c.dock_overlay.take(),
         )
     };
+
+    if let Some(ov) = old_overlay {
+        ov.destroy();
+    }
 
     // Update active tab visibility inside content FillLayout
     for (id, view) in tabs {
@@ -260,23 +366,42 @@ fn rebuild_layout(ctrl: &SharedCtrl) {
     let mut content_v: View = (&content).into();
     let first_content = (is_vert && pos == "right") || (!is_vert && pos == "bottom");
 
-    if first_content {
+    if is_dock_float {
+        win.add_child_view(Some(&mut content_v));
+        if let Some(layout) = layout {
+            layout.set_flex_for_view(Some(&mut content_v), 1);
+        }
+    } else if first_content {
         win.add_child_view(Some(&mut content_v));
         win.add_child_view(Some(&mut toolbar_v));
+        if let Some(layout) = layout {
+            layout.set_flex_for_view(Some(&mut toolbar_v), 0);
+            layout.set_flex_for_view(Some(&mut content_v), 1);
+        }
     } else {
         win.add_child_view(Some(&mut toolbar_v));
         win.add_child_view(Some(&mut content_v));
-    }
-
-    if let Some(layout) = layout {
-        layout.set_flex_for_view(Some(&mut toolbar_v), 0);
-        layout.set_flex_for_view(Some(&mut content_v), 1);
+        if let Some(layout) = layout {
+            layout.set_flex_for_view(Some(&mut toolbar_v), 0);
+            layout.set_flex_for_view(Some(&mut content_v), 1);
+        }
     }
 
     // Ensure content panel uses FillLayout so the active tab fills it exactly
     content.set_to_fill_layout();
     content.layout();
     win.layout();
+
+    if is_dock_float {
+        let mut tv: View = (&toolbar).into();
+        toolbar.set_visible(1);
+        if let Some(ov) = win.add_overlay_view(Some(&mut tv), DockingMode::CUSTOM, 1) {
+            let r = dock_float_bounds(win.bounds(), scale, &pos);
+            ov.set_bounds(Some(&r));
+            ov.set_visible(1);
+            ctrl.borrow_mut().dock_overlay = Some(ov);
+        }
+    }
 }
 
 fn create_tab(ctrl: &SharedCtrl, target_url: String) {
@@ -322,19 +447,25 @@ fn create_tab(ctrl: &SharedCtrl, target_url: String) {
 }
 
 fn switch_tab(ctrl: &SharedCtrl, id: &str) {
-    {
+    let content_panel = {
         let mut c = ctrl.borrow_mut();
         if !c.tabs.iter().any(|t| t.id == id) {
             return;
         }
         c.active_id = id.to_string();
+        for t in &c.tabs {
+            t.view.set_visible(if t.id == c.active_id { 1 } else { 0 });
+        }
         c.sync_tabs();
+        c.content_panel.clone()
+    };
+    if let Some(p) = content_panel {
+        p.layout();
     }
-    rebuild_layout(ctrl);
 }
 
 fn close_tab(ctrl: &SharedCtrl, id: &str) {
-    {
+    let (victim, content_panel) = {
         let mut c = ctrl.borrow_mut();
         if c.tabs.len() <= 1 {
             return;
@@ -343,22 +474,30 @@ fn close_tab(ctrl: &SharedCtrl, id: &str) {
             return;
         };
         let victim = c.tabs.remove(idx);
-        if let Some(p) = &c.content_panel {
-            let mut v: View = (&victim.view).into();
-            p.remove_child_view(Some(&mut v));
-        }
-        if let Some(b) = victim.view.browser() {
-            if let Some(host) = b.host() {
-                host.close_browser(1);
-            }
-        }
         if c.active_id == id {
             let next = idx.min(c.tabs.len() - 1);
             c.active_id = c.tabs[next].id.clone();
         }
+        for t in &c.tabs {
+            t.view.set_visible(if t.id == c.active_id { 1 } else { 0 });
+        }
+        victim.view.set_visible(0);
+        if let Some(b) = victim.view.browser() {
+            c.closing_views.push((b.identifier(), victim.view.clone()));
+        }
         c.sync_tabs();
+        (victim, c.content_panel.clone())
+    };
+    if let Some(p) = content_panel {
+        let mut v: View = (&victim.view).into();
+        p.remove_child_view(Some(&mut v));
+        p.layout();
     }
-    rebuild_layout(ctrl);
+    if let Some(b) = victim.view.browser() {
+        if let Some(host) = b.host() {
+            host.close_browser(1);
+        }
+    }
 }
 
 fn ensure_popup(ctrl: &SharedCtrl, kind: &'static str, path: &str, w: i32, h: i32) {
@@ -427,7 +566,9 @@ fn show_popup_at(ctrl: &SharedCtrl, kind: &'static str, x: i32, y: i32, w: i32, 
     };
     if let Some((win, view)) = target {
         win.set_bounds(Some(&Rect { x, y, width: w, height: h }));
+        win.set_always_on_top(1);
         win.show();
+        ctrl.borrow().apply_chrome_prefs();
         if let Some(code) = js {
             Controller::exec_js(view.browser(), code);
         }
@@ -461,27 +602,35 @@ fn hide_popup(ctrl: &SharedCtrl, kind: &'static str, js: Option<&str>) {
 }
 
 fn open_cmd(ctrl: &SharedCtrl) {
-    ensure_popup(ctrl, "cmd", "cmd.html", 560, 410);
-    hide_popup(ctrl, "menu", None);
+    open_cmd_with_url(ctrl, None);
+}
+
+fn open_cmd_with_url(ctrl: &SharedCtrl, initial_url: Option<&str>) {
+    {
+        let c = ctrl.borrow();
+        *c.state.cmd_prefill.lock().unwrap() = initial_url.map(|s| s.to_string());
+    }
+    let s = ctrl.borrow().prefs.scale.clamp(0.75, 1.25);
     let bounds = ctrl.borrow().main_window.as_ref().map(|w| w.bounds()).unwrap_or(Rect {
         x: 80,
         y: 50,
         width: 1360,
         height: 880,
     });
-    let w = 560;
-    let h = 410;
+    let w = ((540.0 * s).round() as i32).min((bounds.width - 40).max(400));
+    let h = ((380.0 * s).round() as i32).min((bounds.height - 40).max(280));
+    ensure_popup(ctrl, "cmd", "cmd.html", w, h);
+    hide_popup(ctrl, "menu", None);
     let x = bounds.x + (bounds.width - w) / 2;
     let y = bounds.y + ((bounds.height - h) / 3).max(56);
-    show_popup_at(
-        ctrl,
-        "cmd",
-        x,
-        y,
-        w,
-        h,
-        Some("window.__openCmd && window.__openCmd();"),
-    );
+    let js = match initial_url {
+        Some(u) => format!(
+            "window.__openCmd && window.__openCmd({});",
+            serde_json::to_string(u).unwrap_or_else(|_| "\"\"".into())
+        ),
+        None => "window.__openCmd && window.__openCmd();".to_string(),
+    };
+    show_popup_at(ctrl, "cmd", x, y, w, h, Some(&js));
 }
 
 fn toggle_cmd(ctrl: &SharedCtrl) {
@@ -515,9 +664,13 @@ fn handle_cmd(ctrl: &SharedCtrl, cmd: BrowserCmd) {
             ctrl.borrow().apply_chrome_prefs();
         }
         BrowserCmd::ModalMove { dx, dy } => {
-            if let Some(p) = &ctrl.borrow().inspector_popup {
-                let b = p.window.bounds();
-                p.window.set_bounds(Some(&Rect {
+            let c = ctrl.borrow();
+            for pop in [&c.inspector_popup, &c.settings_popup].into_iter().flatten() {
+                if !pop.visible {
+                    continue;
+                }
+                let b = pop.window.bounds();
+                pop.window.set_bounds(Some(&Rect {
                     x: b.x + dx as i32,
                     y: b.y + dy as i32,
                     width: b.width,
@@ -525,74 +678,88 @@ fn handle_cmd(ctrl: &SharedCtrl, cmd: BrowserCmd) {
                 }));
             }
         }
-        BrowserCmd::PrefsUpdated(p) => {
-            let layout_changed = {
+        BrowserCmd::WindowMove { dx, dy } => {
+            let win = {
                 let mut c = ctrl.borrow_mut();
-                let lc = c.prefs.layout != p.layout || c.prefs.position != p.position;
+                c.saved_bounds = None;
+                c.main_window.clone()
+            };
+            if let Some(w) = win {
+                let b = w.bounds();
+                w.set_bounds(Some(&Rect {
+                    x: b.x + dx as i32,
+                    y: b.y + dy as i32,
+                    width: b.width,
+                    height: b.height,
+                }));
+            }
+        }
+        BrowserCmd::PrefsUpdated(mut p) => {
+            if p.layout == "dock" && p.dock_float {
+                p.position = "top".into();
+            }
+            let (layout_changed, scale_changed) = {
+                let mut c = ctrl.borrow_mut();
+                let sc = (c.prefs.scale - p.scale).abs() > 0.01;
+                let lc = c.prefs.layout != p.layout
+                    || c.prefs.position != p.position
+                    || c.prefs.dock_float != p.dock_float
+                    || sc;
                 c.prefs = p;
-                lc
+                (lc, sc)
             };
             if layout_changed {
                 rebuild_layout(ctrl);
             }
+            if scale_changed {
+                let (wb, s, vis) = {
+                    let c = ctrl.borrow();
+                    (
+                        c.main_window.as_ref().map(|w| w.bounds()).unwrap_or_default(),
+                        c.prefs.scale.clamp(0.75, 2.5),
+                        c.settings_popup.as_ref().map(|sp| sp.visible).unwrap_or(false),
+                    )
+                };
+                if vis {
+                    let w = ((760.0 * s).round() as i32).min((wb.width - 40).max(520));
+                    let h = ((480.0 * s).round() as i32).min((wb.height - 40).max(360));
+                    show_popup_at(
+                        ctrl,
+                        "settings",
+                        wb.x + (wb.width - w) / 2,
+                        wb.y + (wb.height - h) / 2,
+                        w,
+                        h,
+                        None,
+                    );
+                }
+            }
             ctrl.borrow().apply_chrome_prefs();
         }
-        BrowserCmd::MenuAt { x, y, w, h } => {
-            ensure_popup(ctrl, "menu", "menu.html", 236, 222);
-            let vis = ctrl
-                .borrow()
-                .menu_popup
-                .as_ref()
-                .map(|p| p.visible)
-                .unwrap_or(false);
+        BrowserCmd::MenuAt { .. } => {
+            let (wb, s, vis) = {
+                let c = ctrl.borrow();
+                (
+                    c.main_window.as_ref().map(|w| w.bounds()).unwrap_or_default(),
+                    c.prefs.scale.clamp(0.75, 2.5),
+                    c.settings_popup.as_ref().map(|sp| sp.visible).unwrap_or(false),
+                )
+            };
             if vis {
-                hide_popup(ctrl, "menu", None);
+                hide_popup(ctrl, "settings", None);
                 return;
             }
-            let (wb, is_vert, pos, tw) = {
-                let c = ctrl.borrow();
-                let wb = c.main_window.as_ref().map(|win| win.bounds()).unwrap_or_default();
-                let tw = c
-                    .toolbar_view
-                    .as_ref()
-                    .map(|tv| tv.bounds().width)
-                    .unwrap_or(230);
-                let is_vert = c.prefs.layout == "vertical"
-                    || c.prefs.position == "left"
-                    || c.prefs.position == "right";
-                (wb, is_vert, c.prefs.position.clone(), tw)
-            };
-            let mw = 236;
-            let mh = 222;
-            let (px, py) = if is_vert {
-                let px = if pos == "right" {
-                    wb.x + wb.width - tw - mw - 6
-                } else {
-                    wb.x + tw + 6
-                };
-                let py = (wb.y + y as i32).min(wb.y + wb.height - mh - 8);
-                (px, py)
-            } else if pos == "bottom" {
-                let px = (wb.x + (x + w) as i32 - mw).max(wb.x + 8);
-                let th = ctrl
-                    .borrow()
-                    .toolbar_view
-                    .as_ref()
-                    .map(|tv| tv.bounds().height)
-                    .unwrap_or(38);
-                (px, wb.y + wb.height - th - mh - 4)
-            } else {
-                let px = (wb.x + (x + w) as i32 - mw).max(wb.x + 8);
-                (px, wb.y + (y + h) as i32 + 4)
-            };
+            let w = ((760.0 * s).round() as i32).min((wb.width - 40).max(520));
+            let h = ((480.0 * s).round() as i32).min((wb.height - 40).max(360));
+            ensure_popup(ctrl, "settings", "settings.html", w, h);
             show_popup_at(
                 ctrl,
-                "menu",
-                px,
-                py,
-                mw,
-                mh,
-                Some("window.__refreshMenu && window.__refreshMenu();"),
+                "settings",
+                wb.x + (wb.width - w) / 2,
+                wb.y + (wb.height - h) / 2,
+                w,
+                h,
+                Some("window.__refreshSettings && window.__refreshSettings();"),
             );
         }
         BrowserCmd::Action(act) => match act.as_str() {
@@ -602,11 +769,35 @@ fn handle_cmd(ctrl: &SharedCtrl, cmd: BrowserCmd) {
                 }
             }
             "win_max" => {
-                if let Some(w) = &ctrl.borrow().main_window {
-                    if w.is_maximized() != 0 {
-                        w.restore();
-                    } else {
-                        w.maximize();
+                let (win, prev) = {
+                    let mut c = ctrl.borrow_mut();
+                    (c.main_window.clone(), c.saved_bounds.take())
+                };
+                if let Some(w) = win {
+                    #[cfg(target_os = "linux")]
+                    {
+                        if let Some(b) = prev {
+                            w.set_bounds(Some(&b));
+                            w.layout();
+                        } else if let Some(disp) = w.display() {
+                            ctrl.borrow_mut().saved_bounds = Some(w.bounds());
+                            let wa = disp.work_area();
+                            w.set_bounds(Some(&wa));
+                            w.layout();
+                        } else if w.is_maximized() != 0 {
+                            w.restore();
+                        } else {
+                            w.maximize();
+                        }
+                    }
+                    #[cfg(not(target_os = "linux"))]
+                    {
+                        let _ = prev;
+                        if w.is_maximized() != 0 {
+                            w.restore();
+                        } else {
+                            w.maximize();
+                        }
                     }
                 }
             }
@@ -634,15 +825,25 @@ fn handle_cmd(ctrl: &SharedCtrl, cmd: BrowserCmd) {
                     b.reload();
                 }
             }
-            "open_cmd" => open_cmd(ctrl),
+            "open_cmd" => open_cmd_with_url(ctrl, None),
+            "open_cmd_url" => {
+                let u = ctrl.borrow().active_url();
+                open_cmd_with_url(ctrl, Some(&u));
+            }
             "close_cmd" => hide_popup(ctrl, "cmd", None),
             "close_menu" => hide_popup(ctrl, "menu", None),
             "open_settings" => {
-                ensure_popup(ctrl, "settings", "settings.html", 560, 500);
+                let (wb, s) = {
+                    let c = ctrl.borrow();
+                    (
+                        c.main_window.as_ref().map(|w| w.bounds()).unwrap_or_default(),
+                        c.prefs.scale.clamp(0.75, 2.5),
+                    )
+                };
+                let w = ((760.0 * s).round() as i32).min((wb.width - 40).max(520));
+                let h = ((480.0 * s).round() as i32).min((wb.height - 40).max(360));
+                ensure_popup(ctrl, "settings", "settings.html", w, h);
                 hide_popup(ctrl, "menu", None);
-                let wb = ctrl.borrow().main_window.as_ref().map(|w| w.bounds()).unwrap_or_default();
-                let w = 560;
-                let h = 500;
                 show_popup_at(
                     ctrl,
                     "settings",
@@ -655,11 +856,17 @@ fn handle_cmd(ctrl: &SharedCtrl, cmd: BrowserCmd) {
             }
             "close_settings" => hide_popup(ctrl, "settings", None),
             "open_inspector" => {
-                ensure_popup(ctrl, "inspector", "inspector.html", 960, 590);
+                let (wb, s) = {
+                    let c = ctrl.borrow();
+                    (
+                        c.main_window.as_ref().map(|w| w.bounds()).unwrap_or_default(),
+                        c.prefs.scale.clamp(0.75, 2.5),
+                    )
+                };
+                let w = ((960.0 * s).round() as i32).min((wb.width - 40).max(520));
+                let h = ((590.0 * s).round() as i32).min((wb.height - 40).max(380));
+                ensure_popup(ctrl, "inspector", "inspector.html", w, h);
                 hide_popup(ctrl, "menu", None);
-                let wb = ctrl.borrow().main_window.as_ref().map(|w| w.bounds()).unwrap_or_default();
-                let w = 960.min((wb.width - 80).max(520));
-                let h = 590.min((wb.height - 80).max(380));
                 show_popup_at(
                     ctrl,
                     "inspector",
@@ -887,17 +1094,45 @@ wrap_request_handler! {
 }
 
 wrap_load_handler! {
-    struct TabLoadHandler {}
+    struct TabLoadHandler {
+        ctrl: SharedCtrl,
+    }
     impl LoadHandler {
         fn on_load_end(
             &self,
-            _browser: Option<&mut Browser>,
+            browser: Option<&mut Browser>,
             frame: Option<&mut Frame>,
             _http_status_code: ::std::os::raw::c_int,
         ) {
             let Some(f) = frame else { return; };
             if f.is_main() == 0 {
                 return;
+            }
+            let (dark, web_theme, scale, dock_pad) = {
+                let c = self.ctrl.borrow();
+                (
+                    c.prefs.dark,
+                    c.prefs.web_theme,
+                    c.prefs.scale,
+                    c.prefs.layout == "dock" && c.prefs.dock_float,
+                )
+            };
+            if (scale - 1.0).abs() > 0.01 {
+                if let Some(b) = browser {
+                    if let Some(h) = b.host() {
+                        h.set_zoom_level(scale.clamp(0.75, 2.5).ln() / 1.2_f64.ln());
+                    }
+                }
+            }
+            if web_theme {
+                let wt = cef_str(&webpage_theme_js(dark, true));
+                let url = cef_str("");
+                f.execute_java_script(Some(&wt), Some(&url), 0);
+            }
+            if dock_pad {
+                let dp = cef_str(&dock_pad_js(true, dark));
+                let url = cef_str("");
+                f.execute_java_script(Some(&dp), Some(&url), 0);
             }
             let js = cef_str(
                 r#"(()=>{if(window.__oniyaSwipeInit)return;window.__oniyaSwipeInit=true;
@@ -906,7 +1141,7 @@ const sh=host.attachShadow({mode:"open"});
 const st=document.createElement("style");
 st.textContent=`.p{position:fixed;top:50%;width:46px;height:46px;border-radius:999px;display:flex;align-items:center;justify-content:center;background:rgba(20,23,29,.88);color:#e2e8f0;box-shadow:0 10px 28px rgba(0,0,0,.38);backdrop-filter:blur(12px);opacity:0;transition:transform 280ms cubic-bezier(.34,1.56,.64,1),opacity 180ms ease,background 160ms ease,color 160ms ease}.p.l{left:-56px;transform:translate3d(0,-50%,0) scale(.75)}.p.r{right:-56px;transform:translate3d(0,-50%,0) scale(.75)}.p.ready{background:#2563eb;color:#fff}.p svg.ring{position:absolute;inset:0;width:46px;height:46px;transform:rotate(-90deg)}.p svg.ring circle{fill:none;stroke:rgba(255,255,255,.16);stroke-width:2.5}.p svg.ring circle.fg{stroke:#60a5fa;stroke-dasharray:126;stroke-dashoffset:126;stroke-linecap:round;transition:stroke 140ms ease}.p.ready svg.ring circle.fg{stroke:#fff}.p svg.arr{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;position:relative;z-index:1}`;
 sh.appendChild(st);
-const mk=(cls,d)=>{const el=document.createElement("div");el.className="p "+cls;el.innerHTML=`<svg class="ring" viewBox="0 0 46 46"><circle cx="23" cy="23" r="20"/><circle class="fg" cx="23" cy="23" r="20"/></svg><svg class="arr" viewBox="0 0 24 24">${d}</svg>`;return el;};
+const mk=(cls,d)=>{const el=document.createElement("div");el.className="p "+cls;el.style.cssText=`position:fixed;top:50%;width:46px;height:46px;border-radius:999px;display:flex;align-items:center;justify-content:center;background:rgba(20,23,29,.88);color:rgb(226,232,240);box-shadow:0 10px 28px rgba(0,0,0,.38);opacity:0;pointer-events:none;${cls==="l"?"left:-56px":"right:-56px"}`;el.innerHTML=`<svg class="ring" width="46" height="46" fill="none" viewBox="0 0 46 46" style="position:absolute;inset:0;width:46px;height:46px;transform:rotate(-90deg)"><circle cx="23" cy="23" r="20" fill="none" stroke="rgba(255,255,255,.16)" stroke-width="2.5"/><circle class="fg" cx="23" cy="23" r="20" fill="none" stroke="rgb(96,165,250)" stroke-width="2.5" stroke-dasharray="126" stroke-dashoffset="126" stroke-linecap="round"/></svg><svg class="arr" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" style="position:relative;z-index:1">${d}</svg>`;return el;};
 const pl=mk("l",'<path d="M19 12H5"/><path d="m12 19-7-7 7-7"/>');
 const pr=mk("r",'<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>');
 const fgl=pl.querySelector(".fg"),fgr=pr.querySelector(".fg");
@@ -920,6 +1155,47 @@ window.addEventListener("wheel",(e)=>{if(e.ctrlKey||Math.abs(e.deltaX)<=Math.abs
             );
             let empty = cef_str("");
             f.execute_java_script(Some(&js), Some(&empty), 0);
+        }
+    }
+}
+
+wrap_life_span_handler! {
+    struct TabLifeSpanHandler {
+        ctrl: SharedCtrl,
+        state: Arc<AppState>,
+    }
+    impl LifeSpanHandler {
+        fn on_before_close(&self, browser: Option<&mut Browser>) {
+            let Some(b) = browser else { return; };
+            let bid = b.identifier();
+            let mut c = self.ctrl.borrow_mut();
+            if let Some(pos) = c.closing_views.iter().position(|(id, _)| *id == bid) {
+                c.closing_views.remove(pos);
+            }
+        }
+        fn on_before_popup(
+            &self,
+            _browser: Option<&mut Browser>,
+            _frame: Option<&mut Frame>,
+            _popup_id: ::std::os::raw::c_int,
+            target_url: Option<&CefString>,
+            _target_frame_name: Option<&CefString>,
+            _target_disposition: WindowOpenDisposition,
+            _user_gesture: ::std::os::raw::c_int,
+            _popup_features: Option<&PopupFeatures>,
+            _window_info: Option<&mut WindowInfo>,
+            _client: Option<&mut Option<Client>>,
+            _settings: Option<&mut BrowserSettings>,
+            _extra_info: Option<&mut Option<DictionaryValue>>,
+            _no_javascript_access: Option<&mut ::std::os::raw::c_int>,
+        ) -> ::std::os::raw::c_int {
+            if let Some(u) = target_url {
+                let s = u.to_string();
+                if !s.is_empty() {
+                    self.state.send_cmd(BrowserCmd::NewTab(s));
+                }
+            }
+            1
         }
     }
 }
@@ -939,7 +1215,10 @@ wrap_client! {
             Some(CmdKHandler::new(self.ctrl.clone()))
         }
         fn load_handler(&self) -> Option<LoadHandler> {
-            Some(TabLoadHandler::new())
+            Some(TabLoadHandler::new(self.ctrl.clone()))
+        }
+        fn life_span_handler(&self) -> Option<LifeSpanHandler> {
+            Some(TabLifeSpanHandler::new(self.ctrl.clone(), self.state.clone()))
         }
         fn request_handler(&self) -> Option<RequestHandler> {
             Some(TabRequestHandler::new(
@@ -1050,24 +1329,71 @@ wrap_window_delegate! {
             }
             rebuild_layout(&self.ctrl);
             win.show();
+            #[cfg(target_os = "linux")]
+            if let Some(disp) = win.display() {
+                self.ctrl.borrow_mut().saved_bounds = Some(Rect {
+                    x: 80,
+                    y: 50,
+                    width: 1360,
+                    height: 880,
+                });
+                let wa = disp.work_area();
+                win.set_bounds(Some(&wa));
+                win.layout();
+            }
+            #[cfg(not(target_os = "linux"))]
+            win.maximize();
             self.ctrl.borrow().apply_chrome_prefs();
             create_tab(&self.ctrl, new_tab_url);
+            let ov_info = {
+                let c = self.ctrl.borrow();
+                c.dock_overlay
+                    .clone()
+                    .map(|ov| (ov, c.prefs.scale, c.prefs.position.clone()))
+            };
+            if let Some((ov, scale, pos)) = ov_info {
+                let r = dock_float_bounds(win.bounds(), scale, &pos);
+                ov.set_bounds(Some(&r));
+                ov.set_visible(1);
+            }
         }
 
         fn on_window_bounds_changed(&self, _window: Option<&mut Window>, _new_bounds: Option<&Rect>) {
-            let (win, content) = {
+            let (win, content, ov_info) = {
                 let c = self.ctrl.borrow();
-                (c.main_window.clone(), c.content_panel.clone())
+                (
+                    c.main_window.clone(),
+                    c.content_panel.clone(),
+                    c.dock_overlay
+                        .clone()
+                        .map(|ov| (ov, c.prefs.scale, c.prefs.position.clone())),
+                )
             };
             if let Some(p) = content {
                 p.layout();
             }
             if let Some(w) = win {
                 w.layout();
+                if let Some((ov, scale, pos)) = ov_info {
+                    let r = dock_float_bounds(w.bounds(), scale, &pos);
+                    ov.set_bounds(Some(&r));
+                    ov.set_visible(1);
+                }
             }
         }
 
         fn on_window_destroyed(&self, _window: Option<&mut Window>) {
+            let pops: Vec<Window> = {
+                let c = self.ctrl.borrow();
+                [&c.menu_popup, &c.inspector_popup, &c.settings_popup, &c.cmd_popup]
+                    .into_iter()
+                    .flatten()
+                    .map(|p| p.window.clone())
+                    .collect()
+            };
+            for w in pops {
+                w.close();
+            }
             quit_message_loop();
         }
 
@@ -1114,13 +1440,27 @@ wrap_window_delegate! {
                 win.add_child_view(Some(&mut v));
             }
         }
+        fn on_window_bounds_changed(&self, window: Option<&mut Window>, _new_bounds: Option<&Rect>) {
+            if let Some(win) = window {
+                win.layout();
+            }
+        }
         fn on_window_activation_changed(
             &self,
             _window: Option<&mut Window>,
             active: ::std::os::raw::c_int,
         ) {
-            if active == 0 && (self.kind == "menu" || self.kind == "cmd") {
-                hide_popup(&self.ctrl, self.kind, None);
+            if active == 0 {
+                let cmd = match self.kind {
+                    "menu" => Some("close_menu"),
+                    "cmd" => Some("close_cmd"),
+                    "settings" => Some("close_settings"),
+                    "inspector" => Some("close_inspector"),
+                    _ => None,
+                };
+                if let Some(c) = cmd {
+                    self.ctrl.borrow().state.send_cmd(BrowserCmd::Action(c.into()));
+                }
             }
         }
         fn is_frameless(&self, _window: Option<&mut Window>) -> ::std::os::raw::c_int {
@@ -1168,7 +1508,28 @@ wrap_app! {
             command_line: Option<&mut CommandLine>,
         ) {
             let Some(cl) = command_line else { return; };
-            if self.webgpu {
+            let mut use_hw_gpu = self.webgpu;
+            #[cfg(target_os = "linux")]
+            {
+                let in_wsl = std::env::var_os("WSL_DISTRO_NAME").is_some()
+                    || std::path::Path::new("/mnt/wslg").exists();
+                if in_wsl {
+                    let oz_k = cef_str("ozone-platform");
+                    let oz_v = cef_str("x11");
+                    let shm = cef_str("disable-dev-shm-usage");
+                    cl.append_switch_with_value(Some(&oz_k), Some(&oz_v));
+                    cl.append_switch(Some(&shm));
+                    if let Ok(scale) = std::env::var("ONIYA_SCALE") {
+                        let dsf_k = cef_str("force-device-scale-factor");
+                        let dsf_v = cef_str(&scale);
+                        cl.append_switch_with_value(Some(&dsf_k), Some(&dsf_v));
+                    }
+                    if !std::path::Path::new("/dev/dri").exists() {
+                        use_hw_gpu = false;
+                    }
+                }
+            }
+            if use_hw_gpu {
                 let s1 = cef_str("enable-unsafe-webgpu");
                 let s2 = cef_str("ignore-gpu-blocklist");
                 let s3 = cef_str("enable-gpu-rasterization");

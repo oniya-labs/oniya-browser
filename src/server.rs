@@ -60,22 +60,31 @@ pub struct UiPrefs {
     pub show_pill: bool,
     #[serde(default = "default_true")]
     pub webgpu: bool,
+    #[serde(default)]
+    pub web_theme: bool,
+    #[serde(default = "default_scale")]
+    pub scale: f64,
+    #[serde(default)]
+    pub dock_float: bool,
 }
 
 fn default_layout() -> String {
-    "single".into()
+    "vertical".into()
 }
 fn default_position() -> String {
-    "top".into()
+    "left".into()
 }
 fn default_accent() -> String {
-    "none".into()
+    "blue".into()
 }
 fn default_search() -> String {
-    "duckduckgo".into()
+    "duckduckgo_lite".into()
 }
 fn default_newtab() -> String {
-    "https://duckduckgo.com".into()
+    "https://lite.duckduckgo.com/lite/".into()
+}
+fn default_scale() -> f64 {
+    1.0
 }
 fn default_true() -> bool {
     true
@@ -86,12 +95,15 @@ impl Default for UiPrefs {
         Self {
             layout: default_layout(),
             position: default_position(),
-            dark: true,
+            dark: false,
             accent: default_accent(),
             search_engine: default_search(),
             new_tab_url: default_newtab(),
             show_pill: false,
             webgpu: true,
+            web_theme: false,
+            scale: 1.0,
+            dock_float: false,
         }
     }
 }
@@ -119,13 +131,16 @@ pub fn load_prefs() -> UiPrefs {
         p.position = "top".into();
     }
     if p.accent.is_empty() {
-        p.accent = "none".into();
+        p.accent = "blue".into();
     }
     if p.search_engine.is_empty() {
-        p.search_engine = "duckduckgo".into();
+        p.search_engine = "duckduckgo_lite".into();
     }
     if p.new_tab_url.is_empty() || p.new_tab_url == "about:blank" {
-        p.new_tab_url = "https://duckduckgo.com".into();
+        p.new_tab_url = "https://lite.duckduckgo.com/lite/".into();
+    }
+    if p.scale < 0.75 || p.scale > 2.5 {
+        p.scale = 1.0;
     }
     p
 }
@@ -150,6 +165,7 @@ pub enum BrowserCmd {
     CloseTab(String),
     Dpi(f64),
     ModalMove { dx: f64, dy: f64 },
+    WindowMove { dx: f64, dy: f64 },
     PrefsUpdated(UiPrefs),
 }
 
@@ -158,6 +174,7 @@ pub struct AppState {
     pub blocklist: Mutex<Vec<BlockEntry>>,
     pub tabs: Mutex<Vec<TabInfo>>,
     pub prefs: Mutex<UiPrefs>,
+    pub cmd_prefill: Mutex<Option<String>>,
     clients: Mutex<Vec<mpsc::Sender<String>>>,
     cmd_tx: mpsc::Sender<BrowserCmd>,
 }
@@ -169,6 +186,7 @@ impl AppState {
             blocklist: Mutex::new(Vec::new()),
             tabs: Mutex::new(Vec::new()),
             prefs: Mutex::new(prefs),
+            cmd_prefill: Mutex::new(None),
             clients: Mutex::new(Vec::new()),
             cmd_tx,
         })
@@ -504,6 +522,18 @@ fn handle_conn(mut stream: TcpStream, state: Arc<AppState>) -> std::io::Result<(
             }
             write_json(&mut stream, 200, r#"{"ok":true}"#)
         }
+        ("POST", "/api/window/move") => {
+            let dx = query_param(&query, "dx")
+                .and_then(|v| v.parse::<f64>().ok())
+                .unwrap_or(0.0);
+            let dy = query_param(&query, "dy")
+                .and_then(|v| v.parse::<f64>().ok())
+                .unwrap_or(0.0);
+            if dx != 0.0 || dy != 0.0 {
+                state.send_cmd(BrowserCmd::WindowMove { dx, dy });
+            }
+            write_json(&mut stream, 200, r#"{"ok":true}"#)
+        }
         ("POST", "/api/dpi") => {
             if let Some(s) = query_param(&query, "scale").and_then(|v| v.parse::<f64>().ok()) {
                 if (1.0..=4.0).contains(&s) {
@@ -515,6 +545,12 @@ fn handle_conn(mut stream: TcpStream, state: Arc<AppState>) -> std::io::Result<(
         ("GET", "/api/tabs") => {
             let tabs = state.tabs.lock().unwrap();
             let json = serde_json::to_string(&*tabs).unwrap_or_else(|_| "[]".into());
+            write_json(&mut stream, 200, &json)
+        }
+        ("GET", "/api/cmd-prefill") => {
+            let url = state.cmd_prefill.lock().unwrap().take();
+            let json = serde_json::to_string(&serde_json::json!({ "url": url }))
+                .unwrap_or_else(|_| r#"{"url":null}"#.into());
             write_json(&mut stream, 200, &json)
         }
         ("POST", "/api/tabs/new") => {

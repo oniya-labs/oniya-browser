@@ -40,20 +40,31 @@ theme: dark
 :::
 :::
 :::between
+**Scale**
+:::row id="seg-scale"
+:::button variant="ghost" size="sm" label="100%"
+:::button variant="ghost" size="sm" label="125%"
+:::button variant="ghost" size="sm" label="150%"
+:::button variant="ghost" size="sm" label="175%"
+:::button variant="ghost" size="sm" label="200%"
+:::
+:::
+:::switch id="chk-web-theme" name="webTheme" label="Match Webpage Theme"
+:::between
 **Accent Color**
 :::mount id="seg-accent"
 :::
-:::switch id="chk-pill" name="showPill" label="Show Ephemeral Pill (Display badge inside address bar)"
+:::switch id="chk-pill" name="showPill" label="Show Ephemeral Pill"
 :::
 
 :::card id="s-privacy-card" title="Defaults & Privacy"
 :::between
 **Search Engine**
-:::select id="sel-search" name="searchEngine" options="duckduckgo:DuckDuckGo,brave:Brave Search,google:Google"
+:::select id="sel-search" name="searchEngine" options="duckduckgo:DuckDuckGo,duckduckgo_lite:DuckDuckGo Lite,brave:Brave Search,google:Google"
 :::
 :::between
 **New Tab URL**
-:::input id="inp-newtab" name="newTabUrl" placeholder="https://duckduckgo.com"
+:::input id="inp-newtab" name="newTabUrl" placeholder="https://lite.duckduckgo.com/lite/"
 :::
-:::switch id="chk-webgpu" name="webgpu" label="Hardware WebGPU (Zero history · Applies on restart)"
+:::switch id="chk-webgpu" name="webgpu" label="Hardware WebGPU (Applies on restart)"
 :::
