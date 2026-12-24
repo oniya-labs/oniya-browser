@@ -4,10 +4,8 @@
   
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./assets/oniya.css" />
+  <link rel="stylesheet" href="./assets/oniya-themes.css" />
   <link rel="stylesheet" href="./assets/oniya-icons-line.css" />
   <style>
     :root {
@@ -15,19 +13,14 @@
       --br-bar: #181b22;
       --br-omni: #232730;
       --br-omni-hover: #292e39;
-      --br-border: rgba(255, 255, 255, 0.08);
+      --br-border: var(--on-border, rgba(255, 255, 255, 0.08));
       --br-border-strong: rgba(255, 255, 255, 0.14);
-      --br-fg: #f1f5f9;
-      --br-muted: #94a3b8;
-      --br-accent: #3b82f6;
+      --br-fg: var(--on-fg, #f1f5f9);
+      --br-muted: var(--on-fg-muted, #94a3b8);
+      --br-accent: var(--on-accent, #3b82f6);
       --br-hover: rgba(255, 255, 255, 0.07);
     }
     html[data-accent="none"] { --br-accent: #94a3b8; }
-    html[data-accent="zinc"] { --br-accent: #a1a1aa; }
-    html[data-accent="emerald"] { --br-accent: #10b981; }
-    html[data-accent="violet"] { --br-accent: #8b5cf6; }
-    html[data-accent="rose"] { --br-accent: #f43f5e; }
-    html[data-accent="amber"] { --br-accent: #f59e0b; }
     html[data-accent]:not([data-accent="none"]) body { --br-strip: color-mix(in oklch, #111318 93%, var(--br-accent) 7%); --br-bar: color-mix(in oklch, #181b22 95%, var(--br-accent) 5%); }
     html[data-on-theme="light"][data-accent]:not([data-accent="none"]) body { --br-strip: color-mix(in oklch, #eef0f3 92%, var(--br-accent) 8%); --br-bar: color-mix(in oklch, #ffffff 97%, var(--br-accent) 3%); }
     html[data-on-theme="light"] {
@@ -35,15 +28,15 @@
       --br-bar: #ffffff;
       --br-omni: #f1f3f5;
       --br-omni-hover: #e9ecef;
-      --br-border: rgba(15, 23, 42, 0.09);
+      --br-border: var(--on-border, rgba(15, 23, 42, 0.09));
       --br-border-strong: rgba(15, 23, 42, 0.16);
-      --br-fg: #0f172a;
-      --br-muted: #64748b;
-      --br-accent: #2563eb;
+      --br-fg: var(--on-fg, #0f172a);
+      --br-muted: var(--on-fg-muted, #64748b);
+      --br-accent: var(--on-accent, #2563eb);
       --br-hover: rgba(15, 23, 42, 0.06);
     }
-    html, body { margin: 0; padding: 0; font-family: "DM Sans", var(--on-font, system-ui, sans-serif); background: var(--br-bar); color: var(--br-fg); overflow: hidden; }
-    .br-icon-btn { -webkit-app-region: no-drag; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--br-muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; transition: background 120ms ease, color 120ms ease; }
+    html, body { margin: 0; padding: 0; font-family: var(--on-font-sans, system-ui, -apple-system, sans-serif); background: var(--br-bar); color: var(--br-fg); overflow: hidden; }
+    .br-icon-btn { -webkit-app-region: no-drag; width: 30px; height: 30px; padding: 0; border: 0; border-radius: var(--on-radius-sm, 6px); background: transparent; color: var(--br-muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; transition: background 120ms ease, color 120ms ease; }
     .br-icon-btn:hover { background: var(--br-hover); color: var(--br-fg); }
     .br-icon-btn.close:hover { background: #e11d48; color: #fff; }
   </style>
@@ -51,129 +44,91 @@
 
   <title>Settings</title>
   <style>
-    body { height: 100vh; display: flex; flex-direction: column; background: var(--br-bar); border: 1px solid var(--br-border-strong); border-radius: 12px; overflow: hidden; box-sizing: border-box; }
-    .s-head { flex: 0 0 46px; padding: 0 12px 0 16px; background: var(--br-strip); border-bottom: 1px solid var(--br-border); display: flex; align-items: center; justify-content: space-between; }
-    .s-body { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 16px; }
-    .s-group { display: flex; flex-direction: column; gap: 8px; }
-    .s-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--br-muted); }
-    .s-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: 8px; background: var(--br-strip); border: 1px solid var(--br-border); }
-    .s-row strong { font-size: 13px; font-weight: 500; }
-    .s-row span { font-size: 11.5px; color: var(--br-muted); }
-    .seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 7px; background: var(--br-bar); border: 1px solid var(--br-border); }
-    .seg button { height: 26px; padding: 0 10px; border: 0; border-radius: 5px; background: transparent; color: var(--br-muted); font: inherit; font-size: 12px; cursor: pointer; }
-    .seg button[data-active="true"] { background: color-mix(in oklch, var(--br-accent) 22%, var(--br-omni)); color: var(--br-fg); font-weight: 500; box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--br-accent) 45%, transparent); }
-    .swatches { display: inline-flex; gap: 7px; }
+    body { height: 100vh; display: flex; flex-direction: column; background: var(--br-bar); border: 1px solid var(--br-border-strong); border-radius: 12px; overflow: hidden; box-sizing: border-box; gap: 12px; padding-bottom: 14px; }
+    #s-head { flex: 0 0 46px; padding: 0 12px 0 16px; background: var(--br-strip); border-bottom: 1px solid var(--br-border); flex-wrap: nowrap; }
+    .on-card { margin: 0 14px; padding: 12px 14px; background: var(--br-strip); border-color: var(--br-border); box-shadow: none; }
+    .on-card .on-card-title { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--br-muted); margin-bottom: 4px; }
+    .on-card .on-between { flex-wrap: nowrap; }
+    #seg-layout, #seg-position, #seg-theme { background: var(--br-bar); border: 1px solid var(--br-border); border-radius: 7px; padding: 2px; gap: 2px; }
+    .on-btn[data-active="true"] { background: color-mix(in oklch, var(--br-accent) 22%, var(--br-omni)); color: var(--br-fg); box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--br-accent) 45%, transparent); }
+    #seg-accent { display: inline-flex; flex-direction: row; gap: 7px; }
     .swatch { width: 22px; height: 22px; border-radius: 999px; border: 2px solid transparent; cursor: pointer; padding: 0; }
     .swatch[data-active="true"] { border-color: var(--br-fg); }
-    .s-input { height: 30px; width: 210px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--br-border); background: var(--br-bar); color: var(--br-fg); font: inherit; font-size: 12px; outline: 0; }
-    .s-input:focus { border-color: var(--br-accent); }
-    .s-select-wrap { position: relative; width: 175px; }
-    .s-select-wrap .on-input { min-height: 32px !important; height: 32px !important; padding: 0 26px 0 10px !important; font-size: 12.5px !important; border-radius: 7px !important; background: var(--br-bar) !important; border: 1px solid var(--br-border) !important; color: var(--br-fg) !important; cursor: pointer !important; }
-    .s-select-wrap .on-input input { font-size: 12.5px !important; cursor: pointer !important; min-width: 0 !important; }
-    .s-select-wrap .on-card { top: auto !important; bottom: calc(100% + 4px) !important; background: var(--br-bar) !important; border: 1px solid var(--br-border-strong) !important; border-radius: 8px !important; box-shadow: 0 -10px 26px rgba(0,0,0,0.35) !important; z-index: 90 !important; }
-    .s-select-chev { position: absolute; right: 9px; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--br-muted); z-index: 2; }
+    .on-field { margin: 0; }
+    #sel-search { width: 175px; height: 32px; font-size: 12.5px; }
+    #inp-newtab { width: 210px; height: 32px; font-size: 12.5px; }
   </style>
 </head>
 <body>
-  <div class="s-head">
-    <div style="display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600">
-      <i class="on-icon on-icon-settings" style="--on-icon-size:15px;color:var(--br-accent)" aria-hidden="true"></i>
-      <span>Browser Settings</span>
-    </div>
-    <button id="s-close" class="br-icon-btn" type="button" title="Close (Esc)" aria-label="Close"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
-  </div>
-
-  <div class="s-body">
-    <div class="s-group">
-      <div class="s-label">Layout &amp; Position</div>
-      <div class="s-row">
-        <div><strong>Toolbar Layout</strong></div>
-        <div class="seg" id="seg-layout">
-          <button type="button" data-val="standard">2-Row</button>
-          <button type="button" data-val="single">Single Bar</button>
-          <button type="button" data-val="vertical">Vertical Tabs</button>
-        </div>
-      </div>
-      <div class="s-row">
-        <div><strong>Bar Position</strong></div>
-        <div class="seg" id="seg-position">
-          <button type="button" data-val="top">Top</button>
-          <button type="button" data-val="bottom">Bottom</button>
-          <button type="button" data-val="left">Left</button>
-          <button type="button" data-val="right">Right</button>
-        </div>
-      </div>
-    </div>
-
-    <div class="s-group">
-      <div class="s-label">Appearance</div>
-      <div class="s-row">
-        <div><strong>Theme</strong></div>
-        <div class="seg" id="seg-theme">
-          <button type="button" data-val="dark">Dark</button>
-          <button type="button" data-val="light">Light</button>
-        </div>
-      </div>
-      <div class="s-row">
-        <div><strong>Accent Color</strong></div>
-        <div class="swatches" id="seg-accent">
-          <button class="swatch" type="button" data-val="none" style="background:transparent;border:1px solid var(--br-border-strong);position:relative" title="No Accent"></button>
-          <button class="swatch" type="button" data-val="blue" style="background:#3b82f6" title="Blue"></button>
-          <button class="swatch" type="button" data-val="zinc" style="background:#a1a1aa" title="Zinc"></button>
-          <button class="swatch" type="button" data-val="emerald" style="background:#10b981" title="Emerald"></button>
-          <button class="swatch" type="button" data-val="violet" style="background:#8b5cf6" title="Violet"></button>
-          <button class="swatch" type="button" data-val="rose" style="background:#f43f5e" title="Rose"></button>
-          <button class="swatch" type="button" data-val="amber" style="background:#f59e0b" title="Amber"></button>
-        </div>
-      </div>
-      <div class="s-row">
-        <div><strong>Show Ephemeral Pill</strong><br /><span>Display badge inside address bar</span></div>
-        <input id="chk-pill" class="on-switch" type="checkbox" />
-      </div>
-    </div>
-
-    <div class="s-group">
-      <div class="s-label">Defaults &amp; Privacy</div>
-      <div class="s-row">
-        <div><strong>Search Engine</strong></div>
-        <div class="s-select-wrap">
-          <select id="sel-search" data-on-select>
-            <option value="duckduckgo">DuckDuckGo</option>
-            <option value="brave">Brave Search</option>
-            <option value="google">Google</option>
-          </select>
-          <span class="s-select-chev" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>
-        </div>
-      </div>
-      <div class="s-row">
-        <div><strong>New Tab URL</strong></div>
-        <input id="inp-newtab" class="on-input" style="width:210px;height:32px;font-size:12.5px" placeholder="https://duckduckgo.com" />
-      </div>
-      <div class="s-row">
-        <div><strong>Hardware WebGPU</strong><br /><span>Zero history · Applies on restart</span></div>
-        <input id="chk-webgpu" class="on-switch" type="checkbox" />
-      </div>
-    </div>
-  </div>
-
+<div class="on-between on-gap-2 on-wrap" id="s-head">
+<div class="on-row on-gap-2 on-wrap">
+<i class="on-icon on-icon-settings" style="--on-icon-size:15px" aria-hidden="true"></i>
+<p class="on-text-sm" style="margin:0"><strong>Browser Settings</strong></p>
+</div>
+<button class="on-btn" data-variant="ghost" data-size="sm" id="s-close" type="button"><i class="on-icon on-icon-x" aria-hidden="true"></i></button>
+</div>
+<section class="on-card on-stack on-gap-2" id="s-layout-card"><h2 class="on-card-title">Layout &amp; Position</h2>
+<div class="on-between on-gap-2 on-wrap">
+<p class="on-text-sm" style="margin:0"><strong>Toolbar Layout</strong></p>
+<div class="on-row on-gap-2 on-wrap" id="seg-layout">
+<button class="on-btn" data-variant="ghost" data-size="sm" type="button">2-Row</button>
+<button class="on-btn" data-variant="ghost" data-size="sm" type="button">Single Bar</button>
+<button class="on-btn" data-variant="ghost" data-size="sm" type="button">Vertical Tabs</button>
+</div>
+</div>
+<div class="on-between on-gap-2 on-wrap">
+<p class="on-text-sm" style="margin:0"><strong>Bar Position</strong></p>
+<div class="on-row on-gap-2 on-wrap" id="seg-position">
+<button class="on-btn" data-variant="ghost" data-size="sm" type="button">Top</button>
+<button class="on-btn" data-variant="ghost" data-size="sm" type="button">Bottom</button>
+<button class="on-btn" data-variant="ghost" data-size="sm" type="button">Left</button>
+<button class="on-btn" data-variant="ghost" data-size="sm" type="button">Right</button>
+</div>
+</div>
+</section>
+<section class="on-card on-stack on-gap-2" id="s-appearance-card"><h2 class="on-card-title">Appearance</h2>
+<div class="on-between on-gap-2 on-wrap">
+<p class="on-text-sm" style="margin:0"><strong>Theme</strong></p>
+<div class="on-row on-gap-2 on-wrap" id="seg-theme">
+<button class="on-btn" data-variant="ghost" data-size="sm" type="button">Dark</button>
+<button class="on-btn" data-variant="ghost" data-size="sm" type="button">Light</button>
+</div>
+</div>
+<div class="on-between on-gap-2 on-wrap">
+<p class="on-text-sm" style="margin:0"><strong>Accent Color</strong></p>
+<div id="seg-accent" class="on-stack on-gap-2"></div>
+</div>
+<label class="on-between on-text-xs" style="cursor:pointer;padding:0.15rem 0.25rem"><span class="on-muted">Show Ephemeral Pill (Display badge inside address bar)</span><input id="chk-pill" type="checkbox" role="switch" class="on-switch" name="showPill" /></label>
+</section>
+<section class="on-card on-stack on-gap-2" id="s-privacy-card"><h2 class="on-card-title">Defaults &amp; Privacy</h2>
+<div class="on-between on-gap-2 on-wrap">
+<p class="on-text-sm" style="margin:0"><strong>Search Engine</strong></p>
+<div class="on-field"><select id="sel-search" name="searchEngine" class="on-select"><option value="duckduckgo">DuckDuckGo</option><option value="brave">Brave Search</option><option value="google">Google</option></select></div>
+</div>
+<div class="on-between on-gap-2 on-wrap">
+<p class="on-text-sm" style="margin:0"><strong>New Tab URL</strong></p>
+<div class="on-field"><input id="inp-newtab" name="newTabUrl" class="on-input" type="text" placeholder="https://duckduckgo.com" /></div>
+</div>
+<label class="on-between on-text-xs" style="cursor:pointer;padding:0.15rem 0.25rem"><span class="on-muted">Hardware WebGPU (Zero history · Applies on restart)</span><input id="chk-webgpu" type="checkbox" role="switch" class="on-switch" name="webgpu" /></label>
+</section>
   <script src="./assets/oniya.js" defer></script>
-  <script src="./assets/oniya-select.js" defer></script>
   <script type="module">
+    const VALS = { "2-Row": "standard", "Single Bar": "single", "Vertical Tabs": "vertical", Top: "top", Bottom: "bottom", Left: "left", Right: "right", Dark: "dark", Light: "light" };
+    document.querySelectorAll("#seg-layout button, #seg-position button, #seg-theme button").forEach((b) => { b.dataset.val = VALS[b.textContent.trim()] || ""; });
+    const ACCENTS = [["none","No Accent","transparent","1px solid var(--br-border-strong)"],["blue","Blue","#3b82f6",""],["zinc","Zinc","#a1a1aa",""],["emerald","Emerald","#10b981",""],["violet","Violet","#8b5cf6",""],["rose","Rose","#f43f5e",""],["amber","Amber","#f59e0b",""]];
+    document.getElementById("seg-accent").innerHTML = ACCENTS.map(([v, t, bg, bd]) => `<button class="swatch" type="button" data-val="${v}" style="background:${bg};${bd ? "border:" + bd : ""}" title="${t}"></button>`).join("");
     let prefs = {};
     const save = async (patch) => {
       prefs = { ...prefs, ...patch };
       await fetch("/api/prefs", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(prefs) }).catch(() => {});
       syncUI();
     };
-    const markSeg = (id, val) => {
-      document.querySelectorAll("#" + id + " [data-val]").forEach((b) => { b.dataset.active = String(b.dataset.val === val); });
-    };
+    const markSeg = (id, val) => { document.querySelectorAll("#" + id + " [data-val]").forEach((b) => { b.dataset.active = String(b.dataset.val === val); }); };
     const syncUI = () => {
       const isVert = prefs.layout === "vertical";
       document.querySelectorAll("#seg-position [data-val]").forEach((b) => {
         const v = b.dataset.val;
-        const ok = isVert ? (v === "left" || v === "right") : (v === "top" || v === "bottom");
-        b.style.display = ok ? "" : "none";
+        b.style.display = (isVert ? (v === "left" || v === "right") : (v === "top" || v === "bottom")) ? "" : "none";
       });
       markSeg("seg-layout", prefs.layout);
       markSeg("seg-position", prefs.position);
@@ -181,13 +136,7 @@
       markSeg("seg-accent", prefs.accent || "none");
       document.getElementById("chk-pill").checked = !!prefs.showPill;
       document.getElementById("chk-webgpu").checked = prefs.webgpu !== false;
-      const nextSearch = prefs.searchEngine || "duckduckgo";
-      const selEl = document.getElementById("sel-search");
-      if (selEl._onSelect && selEl._onSelect.getValue() !== nextSearch) {
-        selEl._onSelect.setValue(nextSearch);
-      } else if (!selEl._onSelect) {
-        selEl.value = nextSearch;
-      }
+      document.getElementById("sel-search").value = prefs.searchEngine || "duckduckgo";
       document.getElementById("inp-newtab").value = prefs.newTabUrl || "https://duckduckgo.com";
     };
     document.getElementById("seg-layout").addEventListener("click", (e) => {
@@ -204,11 +153,7 @@
     document.getElementById("seg-accent").addEventListener("click", (e) => { const b = e.target.closest("[data-val]"); if (b) save({ accent: b.dataset.val }); });
     document.getElementById("chk-pill").addEventListener("change", (e) => save({ showPill: e.target.checked }));
     document.getElementById("chk-webgpu").addEventListener("change", (e) => save({ webgpu: e.target.checked }));
-    document.getElementById("sel-search").addEventListener("change", (e) => {
-      if (e.target.value && e.target.value !== (prefs.searchEngine || "duckduckgo")) {
-        save({ searchEngine: e.target.value });
-      }
-    });
+    document.getElementById("sel-search").addEventListener("change", (e) => { if (e.target.value) save({ searchEngine: e.target.value }); });
     document.getElementById("inp-newtab").addEventListener("change", (e) => save({ newTabUrl: e.target.value.trim() || "https://duckduckgo.com" }));
     document.getElementById("s-close").addEventListener("click", () => fetch("/api/action?cmd=close_settings", { method: "POST" }).catch(() => {}));
     window.addEventListener("keydown", (e) => { if (e.key === "Escape") fetch("/api/action?cmd=close_settings", { method: "POST" }).catch(() => {}); });

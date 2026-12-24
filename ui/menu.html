@@ -4,10 +4,8 @@
   
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./assets/oniya.css" />
+  <link rel="stylesheet" href="./assets/oniya-themes.css" />
   <link rel="stylesheet" href="./assets/oniya-icons-line.css" />
   <style>
     :root {
@@ -15,19 +13,14 @@
       --br-bar: #181b22;
       --br-omni: #232730;
       --br-omni-hover: #292e39;
-      --br-border: rgba(255, 255, 255, 0.08);
+      --br-border: var(--on-border, rgba(255, 255, 255, 0.08));
       --br-border-strong: rgba(255, 255, 255, 0.14);
-      --br-fg: #f1f5f9;
-      --br-muted: #94a3b8;
-      --br-accent: #3b82f6;
+      --br-fg: var(--on-fg, #f1f5f9);
+      --br-muted: var(--on-fg-muted, #94a3b8);
+      --br-accent: var(--on-accent, #3b82f6);
       --br-hover: rgba(255, 255, 255, 0.07);
     }
     html[data-accent="none"] { --br-accent: #94a3b8; }
-    html[data-accent="zinc"] { --br-accent: #a1a1aa; }
-    html[data-accent="emerald"] { --br-accent: #10b981; }
-    html[data-accent="violet"] { --br-accent: #8b5cf6; }
-    html[data-accent="rose"] { --br-accent: #f43f5e; }
-    html[data-accent="amber"] { --br-accent: #f59e0b; }
     html[data-accent]:not([data-accent="none"]) body { --br-strip: color-mix(in oklch, #111318 93%, var(--br-accent) 7%); --br-bar: color-mix(in oklch, #181b22 95%, var(--br-accent) 5%); }
     html[data-on-theme="light"][data-accent]:not([data-accent="none"]) body { --br-strip: color-mix(in oklch, #eef0f3 92%, var(--br-accent) 8%); --br-bar: color-mix(in oklch, #ffffff 97%, var(--br-accent) 3%); }
     html[data-on-theme="light"] {
@@ -35,15 +28,15 @@
       --br-bar: #ffffff;
       --br-omni: #f1f3f5;
       --br-omni-hover: #e9ecef;
-      --br-border: rgba(15, 23, 42, 0.09);
+      --br-border: var(--on-border, rgba(15, 23, 42, 0.09));
       --br-border-strong: rgba(15, 23, 42, 0.16);
-      --br-fg: #0f172a;
-      --br-muted: #64748b;
-      --br-accent: #2563eb;
+      --br-fg: var(--on-fg, #0f172a);
+      --br-muted: var(--on-fg-muted, #64748b);
+      --br-accent: var(--on-accent, #2563eb);
       --br-hover: rgba(15, 23, 42, 0.06);
     }
-    html, body { margin: 0; padding: 0; font-family: "DM Sans", var(--on-font, system-ui, sans-serif); background: var(--br-bar); color: var(--br-fg); overflow: hidden; }
-    .br-icon-btn { -webkit-app-region: no-drag; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--br-muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; transition: background 120ms ease, color 120ms ease; }
+    html, body { margin: 0; padding: 0; font-family: var(--on-font-sans, system-ui, -apple-system, sans-serif); background: var(--br-bar); color: var(--br-fg); overflow: hidden; }
+    .br-icon-btn { -webkit-app-region: no-drag; width: 30px; height: 30px; padding: 0; border: 0; border-radius: var(--on-radius-sm, 6px); background: transparent; color: var(--br-muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; transition: background 120ms ease, color 120ms ease; }
     .br-icon-btn:hover { background: var(--br-hover); color: var(--br-fg); }
     .br-icon-btn.close:hover { background: #e11d48; color: #fff; }
   </style>
@@ -52,41 +45,33 @@
   <title>Menu</title>
   <style>
     body { height: 100vh; padding: 6px; background: var(--br-bar); border: 1px solid var(--br-border-strong); box-sizing: border-box; display: flex; flex-direction: column; gap: 2px; }
-    .m-item { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border: 0; border-radius: 6px; background: transparent; color: var(--br-fg); font: inherit; font-size: 12.5px; cursor: pointer; text-align: left; }
-    .m-item:hover { background: var(--br-hover); }
-    .m-left { display: inline-flex; align-items: center; gap: 9px; }
-    .m-badge { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: color-mix(in oklch, var(--br-accent) 22%, transparent); color: var(--br-accent); }
-    .m-sep { height: 1px; background: var(--br-border); margin: 4px 0; }
-    .m-meta { padding: 6px 10px; font-size: 11px; color: var(--br-muted); display: flex; align-items: center; gap: 7px; }
+    body > .on-between { flex-wrap: nowrap; padding-right: 8px; border-radius: 6px; }
+    body > .on-between:hover, body > .on-btn:hover { background: var(--br-hover); }
+    body .on-btn { justify-content: flex-start; width: 100%; font-size: 12.5px; color: var(--br-fg); border-radius: 6px; }
+    body > .on-between .on-btn:hover { background: transparent; }
+    #m-meta { padding: 6px 10px; font-size: 11px; color: var(--br-muted); align-items: center; }
   </style>
 </head>
 <body>
-  <button id="m-cmd" class="m-item" type="button">
-    <span class="m-left"><i class="on-icon on-icon-search" style="--on-icon-size:14px;color:var(--br-accent)" aria-hidden="true"></i> Command Palette</span>
-    <span style="font-size:10.5px;font-weight:600;color:var(--br-muted);padding:1px 6px;border-radius:4px;border:1px solid var(--br-border)">Ctrl+K</span>
-  </button>
-  <button id="m-requests" class="m-item" type="button">
-    <span class="m-left"><i class="on-icon on-icon-shield-check" style="--on-icon-size:14px;color:var(--br-accent)" aria-hidden="true"></i> Outgoing Requests</span>
-    <span id="req-count" class="m-badge">0</span>
-  </button>
-  <button id="m-newtab" class="m-item" type="button">
-    <span class="m-left"><i class="on-icon on-icon-plus" style="--on-icon-size:14px" aria-hidden="true"></i> New Ephemeral Tab</span>
-  </button>
-  <button id="m-settings" class="m-item" type="button">
-    <span class="m-left"><i class="on-icon on-icon-settings" style="--on-icon-size:14px" aria-hidden="true"></i> Settings</span>
-  </button>
-  <div class="m-sep"></div>
-  <div class="m-meta">
-    <i class="on-icon on-icon-lock" style="--on-icon-size:12px" aria-hidden="true"></i>
-    <span>Zero history · Cleared on exit</span>
-  </div>
-
+<div class="on-between on-gap-2 on-wrap" id="m-row-cmd">
+<button class="on-btn" data-variant="ghost" data-size="sm" id="m-cmd" type="button"><i class="on-icon on-icon-search" aria-hidden="true"></i> Command Palette</button>
+<kbd class="on-kbd">Ctrl+K</kbd>
+</div>
+<div class="on-between on-gap-2 on-wrap" id="m-row-req">
+<button class="on-btn" data-variant="ghost" data-size="sm" id="m-requests" type="button"><i class="on-icon on-icon-shield-check" aria-hidden="true"></i> Outgoing Requests</button>
+<span class="on-badge" data-variant="accent" id="req-count">0</span>
+</div>
+<button class="on-btn" data-variant="ghost" data-size="sm" id="m-newtab" type="button"><i class="on-icon on-icon-plus" aria-hidden="true"></i> New Ephemeral Tab</button>
+<button class="on-btn" data-variant="ghost" data-size="sm" id="m-settings" type="button"><i class="on-icon on-icon-settings" aria-hidden="true"></i> Settings</button>
+<hr class="on-sep" />
+<div class="on-row on-gap-2 on-wrap" id="m-meta">
+<i class="on-icon on-icon-lock" style="--on-icon-size:12px" aria-hidden="true"></i>
+<p class="on-text-sm" style="margin:0">Zero history · Cleared on exit</p>
+</div>
   <script src="./assets/oniya.js" defer></script>
-  <script src="./assets/oniya-select.js" defer></script>
   <script type="module">
     const countEl = document.getElementById("req-count");
-    let count = 0;
-    const refreshCount = () => fetch("/api/requests").then((r) => r.json()).then((arr) => { count = arr.length; countEl.textContent = String(count); }).catch(() => {});
+    const refreshCount = () => fetch("/api/requests").then((r) => r.json()).then((arr) => { countEl.textContent = String(arr.length); }).catch(() => {});
     window.__refreshMenu = refreshCount;
     document.getElementById("m-cmd").addEventListener("click", () => fetch("/api/action?cmd=open_cmd", { method: "POST" }).catch(() => {}));
     document.getElementById("m-requests").addEventListener("click", () => fetch("/api/action?cmd=open_inspector", { method: "POST" }).catch(() => {}));

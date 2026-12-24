@@ -4,10 +4,8 @@
   
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./assets/oniya.css" />
+  <link rel="stylesheet" href="./assets/oniya-themes.css" />
   <link rel="stylesheet" href="./assets/oniya-icons-line.css" />
   <style>
     :root {
@@ -15,19 +13,14 @@
       --br-bar: #181b22;
       --br-omni: #232730;
       --br-omni-hover: #292e39;
-      --br-border: rgba(255, 255, 255, 0.08);
+      --br-border: var(--on-border, rgba(255, 255, 255, 0.08));
       --br-border-strong: rgba(255, 255, 255, 0.14);
-      --br-fg: #f1f5f9;
-      --br-muted: #94a3b8;
-      --br-accent: #3b82f6;
+      --br-fg: var(--on-fg, #f1f5f9);
+      --br-muted: var(--on-fg-muted, #94a3b8);
+      --br-accent: var(--on-accent, #3b82f6);
       --br-hover: rgba(255, 255, 255, 0.07);
     }
     html[data-accent="none"] { --br-accent: #94a3b8; }
-    html[data-accent="zinc"] { --br-accent: #a1a1aa; }
-    html[data-accent="emerald"] { --br-accent: #10b981; }
-    html[data-accent="violet"] { --br-accent: #8b5cf6; }
-    html[data-accent="rose"] { --br-accent: #f43f5e; }
-    html[data-accent="amber"] { --br-accent: #f59e0b; }
     html[data-accent]:not([data-accent="none"]) body { --br-strip: color-mix(in oklch, #111318 93%, var(--br-accent) 7%); --br-bar: color-mix(in oklch, #181b22 95%, var(--br-accent) 5%); }
     html[data-on-theme="light"][data-accent]:not([data-accent="none"]) body { --br-strip: color-mix(in oklch, #eef0f3 92%, var(--br-accent) 8%); --br-bar: color-mix(in oklch, #ffffff 97%, var(--br-accent) 3%); }
     html[data-on-theme="light"] {
@@ -35,15 +28,15 @@
       --br-bar: #ffffff;
       --br-omni: #f1f3f5;
       --br-omni-hover: #e9ecef;
-      --br-border: rgba(15, 23, 42, 0.09);
+      --br-border: var(--on-border, rgba(15, 23, 42, 0.09));
       --br-border-strong: rgba(15, 23, 42, 0.16);
-      --br-fg: #0f172a;
-      --br-muted: #64748b;
-      --br-accent: #2563eb;
+      --br-fg: var(--on-fg, #0f172a);
+      --br-muted: var(--on-fg-muted, #64748b);
+      --br-accent: var(--on-accent, #2563eb);
       --br-hover: rgba(15, 23, 42, 0.06);
     }
-    html, body { margin: 0; padding: 0; font-family: "DM Sans", var(--on-font, system-ui, sans-serif); background: var(--br-bar); color: var(--br-fg); overflow: hidden; }
-    .br-icon-btn { -webkit-app-region: no-drag; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--br-muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; transition: background 120ms ease, color 120ms ease; }
+    html, body { margin: 0; padding: 0; font-family: var(--on-font-sans, system-ui, -apple-system, sans-serif); background: var(--br-bar); color: var(--br-fg); overflow: hidden; }
+    .br-icon-btn { -webkit-app-region: no-drag; width: 30px; height: 30px; padding: 0; border: 0; border-radius: var(--on-radius-sm, 6px); background: transparent; color: var(--br-muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; transition: background 120ms ease, color 120ms ease; }
     .br-icon-btn:hover { background: var(--br-hover); color: var(--br-fg); }
     .br-icon-btn.close:hover { background: #e11d48; color: #fff; }
   </style>
@@ -151,29 +144,29 @@
 </head>
 <body>
   <div class="tab-row">
-    <button id="v-collapse" class="br-icon-btn" style="display:none;width:28px;height:26px" type="button" title="Collapse / Expand Sidebar" aria-label="Toggle Sidebar"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg></button>
+    <button id="v-collapse" class="br-icon-btn" style="display:none;width:28px;height:26px" type="button" title="Collapse / Expand Sidebar" aria-label="Toggle Sidebar"><i class="on-icon on-icon-sidebar" style="--on-icon-size:14px" aria-hidden="true"></i></button>
     <div id="tabs-list" class="tabs-scroll" role="tablist"></div>
-    <button id="btn-new-tab" class="br-icon-btn" style="width:26px;height:26px;margin-bottom:2px" type="button" title="New Tab" aria-label="New Tab"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg></button>
+    <button id="btn-new-tab" class="br-icon-btn" style="width:26px;height:26px;margin-bottom:2px" type="button" title="New Tab" aria-label="New Tab"><i class="on-icon on-icon-plus" style="--on-icon-size:14px" aria-hidden="true"></i></button>
     <div class="drag-spacer" title="Drag window"></div>
     <div class="win-controls">
-      <button id="win-min" class="br-icon-btn" style="width:30px;height:26px" type="button" title="Minimize" aria-label="Minimize"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
-      <button id="win-max" class="br-icon-btn" style="width:30px;height:26px" type="button" title="Maximize" aria-label="Maximize"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><rect width="16" height="16" x="4" y="4" rx="2"/></svg></button>
-      <button id="win-close" class="br-icon-btn close" style="width:30px;height:26px" type="button" title="Close" aria-label="Close"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+      <button id="win-min" class="br-icon-btn" style="width:30px;height:26px" type="button" title="Minimize" aria-label="Minimize"><i class="on-icon on-icon-minus" style="--on-icon-size:12px" aria-hidden="true"></i></button>
+      <button id="win-max" class="br-icon-btn" style="width:30px;height:26px" type="button" title="Maximize" aria-label="Maximize"><i class="on-icon on-icon-square" style="--on-icon-size:11px" aria-hidden="true"></i></button>
+      <button id="win-close" class="br-icon-btn close" style="width:30px;height:26px" type="button" title="Close" aria-label="Close"><i class="on-icon on-icon-x" style="--on-icon-size:13px" aria-hidden="true"></i></button>
     </div>
   </div>
   <form id="nav-form" class="nav-row">
-    <button id="btn-back" class="br-icon-btn" type="button" title="Back" aria-label="Back"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg></button>
-    <button id="btn-fwd" class="br-icon-btn" type="button" title="Forward" aria-label="Forward"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></button>
-    <button id="btn-reload" class="br-icon-btn" type="button" title="Reload" aria-label="Reload"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg></button>
+    <button id="btn-back" class="br-icon-btn" type="button" title="Back" aria-label="Back"><i class="on-icon on-icon-arrow-left" style="--on-icon-size:14px" aria-hidden="true"></i></button>
+    <button id="btn-fwd" class="br-icon-btn" type="button" title="Forward" aria-label="Forward"><i class="on-icon on-icon-arrow-right" style="--on-icon-size:14px" aria-hidden="true"></i></button>
+    <button id="btn-reload" class="br-icon-btn" type="button" title="Reload" aria-label="Reload"><i class="on-icon on-icon-refresh" style="--on-icon-size:13px" aria-hidden="true"></i></button>
     <div class="omnibox" id="omnibox">
-      <span style="color:var(--br-muted);display:inline-flex;flex-shrink:0"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
+      <span style="color:var(--br-muted);display:inline-flex;flex-shrink:0"><i class="on-icon on-icon-lock" style="--on-icon-size:12px" aria-hidden="true"></i></span>
       <span id="omni-display" class="omni-display"><span class="omni-host">duckduckgo.com</span></span>
       <input id="url-input" class="omnibox-input" type="text" placeholder="Search or enter website (e.g. google.com)" value="https://duckduckgo.com" autocomplete="off" />
       <span class="omnibox-pill" title="Zero history, no persisted cookies, localStorage wiped on exit">Ephemeral</span>
     </div>
     <span id="v-spacer" style="display:none"></span>
-    <button id="v-new-tab" class="br-icon-btn" style="display:none" type="button" title="New Tab" aria-label="New Tab"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg></button>
-    <button id="menu-btn" class="br-icon-btn" type="button" title="Menu" aria-label="Menu"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.75"/><circle cx="12" cy="12" r="1.75"/><circle cx="12" cy="19" r="1.75"/></svg></button>
+    <button id="v-new-tab" class="br-icon-btn" style="display:none" type="button" title="New Tab" aria-label="New Tab"><i class="on-icon on-icon-plus" style="--on-icon-size:14px" aria-hidden="true"></i></button>
+    <button id="menu-btn" class="br-icon-btn" type="button" title="Menu" aria-label="Menu"><i class="on-icon on-icon-more-v" style="--on-icon-size:14px" aria-hidden="true"></i></button>
   </form>
   <div id="v-tabs-host" style="display:none" role="tablist"></div>
 
@@ -226,18 +219,18 @@
     function renderTabs(tabs) {
       if (!Array.isArray(tabs) || !tabs.length) return;
       const html = tabs.map((t) => {
-        let fav = `<span class="tab-fav-fb"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span>`;
+        let fav = `<span class="tab-fav-fb"><i class="on-icon on-icon-globe" style="--on-icon-size:12px" aria-hidden="true"></i></span>`;
         try {
           const u = new URL(t.url);
           if (u.protocol.startsWith("http")) {
-            fav = `<img class="tab-fav" src="${esc(u.origin)}/favicon.ico" alt="" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='inline-flex'" /><span class="tab-fav-fb" style="display:none"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span>`;
+            fav = `<img class="tab-fav" src="${esc(u.origin)}/favicon.ico" alt="" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='inline-flex'" /><span class="tab-fav-fb" style="display:none"><i class="on-icon on-icon-globe" style="--on-icon-size:12px" aria-hidden="true"></i></span>`;
           }
         } catch {}
         return `
         <button class="tab-chip" data-tab-id="${esc(t.id)}" role="tab" aria-selected="${t.active ? "true" : "false"}" type="button">
           ${fav}
           <span class="tab-label" title="${esc(t.title)}">${esc(t.title || "New Tab")}</span>
-          ${tabs.length > 1 ? `<span class="tab-x" data-close-tab="${esc(t.id)}" role="button" aria-label="Close tab"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></span>` : ""}
+          ${tabs.length > 1 ? `<span class="tab-x" data-close-tab="${esc(t.id)}" role="button" aria-label="Close tab"><i class="on-icon on-icon-x" style="--on-icon-size:13px" aria-hidden="true"></i></span>` : ""}
         </button>`;
       }).join("");
       tabsEl.innerHTML = html;

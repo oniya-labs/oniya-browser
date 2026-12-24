@@ -323,6 +323,24 @@ pub fn start_server(state: Arc<AppState>) -> Result<String, String> {
     Ok(base_url)
 }
 
+fn load_ui_asset(asset_path: &str) -> Option<Vec<u8>> {
+    if let Some(dir) = std::env::var_os("ONIYA_UI_DIR").filter(|v| !v.is_empty()) {
+        let mut rel = PathBuf::new();
+        for comp in std::path::Path::new(asset_path).components() {
+            if let std::path::Component::Normal(part) = comp {
+                rel.push(part);
+            } else {
+                return None;
+            }
+        }
+        let disk_path = std::path::Path::new(&dir).join(rel);
+        if let Ok(bytes) = std::fs::read(&disk_path) {
+            return Some(bytes);
+        }
+    }
+    UiAssets::get(asset_path).map(|f| f.data.into_owned())
+}
+
 fn handle_conn(mut stream: TcpStream, state: Arc<AppState>) -> std::io::Result<()> {
     let mut reader = BufReader::new(stream.try_clone()?);
     let mut request_line = String::new();
@@ -559,15 +577,15 @@ fn handle_conn(mut stream: TcpStream, state: Arc<AppState>) -> std::io::Result<(
             } else {
                 asset_path
             };
-            if let Some(content) = UiAssets::get(asset_path) {
+            if let Some(data) = load_ui_asset(asset_path) {
                 let mime = mime_guess::from_path(asset_path).first_or_octet_stream();
                 let header = format!(
                     "HTTP/1.1 200 OK\r\nContent-Type: {}\r\nContent-Length: {}\r\nCache-Control: no-cache\r\nConnection: close\r\n\r\n",
                     mime.as_ref(),
-                    content.data.len()
+                    data.len()
                 );
                 stream.write_all(header.as_bytes())?;
-                stream.write_all(&content.data)?;
+                stream.write_all(&data)?;
                 stream.flush()
             } else {
                 let msg = b"Not Found";

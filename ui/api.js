@@ -54,12 +54,7 @@ export default {
       const params = pathname === "/api/requests/clear" ? {} : null;
       if (params) {
         if (!_rateOk("r2", 120)) return _json({ error: "Too Many Requests" }, 429);
-        const key = "requests";
-        if (!_stores[key]) _stores[key] = [];
-        let body = {}; try { body = await request.json(); } catch {}
-        const item = { id: String(Date.now()), ...body };
-        _stores[key].push(item);
-        return _json(item, 201, {});
+        return _json({"cleared":true}, 201, {});
       }
     }
 

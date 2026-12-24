@@ -166,9 +166,21 @@ impl Controller {
         let is_single = self.prefs.layout == "single" && !is_vert;
         let prefs_json = serde_json::to_string(&self.prefs).unwrap_or_else(|_| "{}".into());
 
+        let palette = match self.prefs.accent.as_str() {
+            "blue" | "emerald" | "violet" | "rose" | "amber" => Some(self.prefs.accent.as_str()),
+            _ => None,
+        };
+        let palette_js = match palette {
+            Some(p) => format!(
+                "document.documentElement.setAttribute('data-on-palette',{p});",
+                p = serde_json::to_string(p).unwrap()
+            ),
+            None => "document.documentElement.removeAttribute('data-on-palette');".to_string(),
+        };
         let js = format!(
             "document.documentElement.setAttribute('data-on-theme',{t});\
              document.documentElement.setAttribute('data-accent',{a});\
+             {pal}\
              document.body.classList.toggle('raycast',{single});\
              document.body.classList.toggle('vertical',{vert});\
              document.body.classList.toggle('v-collapsed',{vcol});\
@@ -176,6 +188,7 @@ impl Controller {
              window.__applyPrefs && window.__applyPrefs({pj});",
             t = serde_json::to_string(theme).unwrap(),
             a = serde_json::to_string(&self.prefs.accent).unwrap(),
+            pal = palette_js,
             single = is_single,
             vert = is_vert,
             vcol = is_vert && self.sidebar_collapsed,
@@ -186,9 +199,11 @@ impl Controller {
 
         let popup_js = format!(
             "document.documentElement.setAttribute('data-on-theme',{t});\
-             document.documentElement.setAttribute('data-accent',{a});",
+             document.documentElement.setAttribute('data-accent',{a});\
+             {pal}",
             t = serde_json::to_string(theme).unwrap(),
             a = serde_json::to_string(&self.prefs.accent).unwrap(),
+            pal = palette_js,
         );
         for p in [
             &self.menu_popup,

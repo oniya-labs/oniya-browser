@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { renderAPI, renderClient, renderOpenAPI } from "../../core/packages/ui/index.mjs";
+import { renderAPI, renderClient, renderMarkdown, renderOpenAPI } from "../../core/packages/ui/index.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, "..");
@@ -31,10 +31,8 @@ if (fs.existsSync(apiPath)) {
 const headCommon = `
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./assets/oniya.css" />
+  <link rel="stylesheet" href="./assets/oniya-themes.css" />
   <link rel="stylesheet" href="./assets/oniya-icons-line.css" />
   <style>
     :root {
@@ -42,19 +40,14 @@ const headCommon = `
       --br-bar: #181b22;
       --br-omni: #232730;
       --br-omni-hover: #292e39;
-      --br-border: rgba(255, 255, 255, 0.08);
+      --br-border: var(--on-border, rgba(255, 255, 255, 0.08));
       --br-border-strong: rgba(255, 255, 255, 0.14);
-      --br-fg: #f1f5f9;
-      --br-muted: #94a3b8;
-      --br-accent: #3b82f6;
+      --br-fg: var(--on-fg, #f1f5f9);
+      --br-muted: var(--on-fg-muted, #94a3b8);
+      --br-accent: var(--on-accent, #3b82f6);
       --br-hover: rgba(255, 255, 255, 0.07);
     }
     html[data-accent="none"] { --br-accent: #94a3b8; }
-    html[data-accent="zinc"] { --br-accent: #a1a1aa; }
-    html[data-accent="emerald"] { --br-accent: #10b981; }
-    html[data-accent="violet"] { --br-accent: #8b5cf6; }
-    html[data-accent="rose"] { --br-accent: #f43f5e; }
-    html[data-accent="amber"] { --br-accent: #f59e0b; }
     html[data-accent]:not([data-accent="none"]) body { --br-strip: color-mix(in oklch, #111318 93%, var(--br-accent) 7%); --br-bar: color-mix(in oklch, #181b22 95%, var(--br-accent) 5%); }
     html[data-on-theme="light"][data-accent]:not([data-accent="none"]) body { --br-strip: color-mix(in oklch, #eef0f3 92%, var(--br-accent) 8%); --br-bar: color-mix(in oklch, #ffffff 97%, var(--br-accent) 3%); }
     html[data-on-theme="light"] {
@@ -62,33 +55,34 @@ const headCommon = `
       --br-bar: #ffffff;
       --br-omni: #f1f3f5;
       --br-omni-hover: #e9ecef;
-      --br-border: rgba(15, 23, 42, 0.09);
+      --br-border: var(--on-border, rgba(15, 23, 42, 0.09));
       --br-border-strong: rgba(15, 23, 42, 0.16);
-      --br-fg: #0f172a;
-      --br-muted: #64748b;
-      --br-accent: #2563eb;
+      --br-fg: var(--on-fg, #0f172a);
+      --br-muted: var(--on-fg-muted, #64748b);
+      --br-accent: var(--on-accent, #2563eb);
       --br-hover: rgba(15, 23, 42, 0.06);
     }
-    html, body { margin: 0; padding: 0; font-family: "DM Sans", var(--on-font, system-ui, sans-serif); background: var(--br-bar); color: var(--br-fg); overflow: hidden; }
-    .br-icon-btn { -webkit-app-region: no-drag; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--br-muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; transition: background 120ms ease, color 120ms ease; }
+    html, body { margin: 0; padding: 0; font-family: var(--on-font-sans, system-ui, -apple-system, sans-serif); background: var(--br-bar); color: var(--br-fg); overflow: hidden; }
+    .br-icon-btn { -webkit-app-region: no-drag; width: 30px; height: 30px; padding: 0; border: 0; border-radius: var(--on-radius-sm, 6px); background: transparent; color: var(--br-muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; transition: background 120ms ease, color 120ms ease; }
     .br-icon-btn:hover { background: var(--br-hover); color: var(--br-fg); }
     .br-icon-btn.close:hover { background: #e11d48; color: #fff; }
   </style>
   <script>try{var t=localStorage.getItem("on-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-on-theme",t);}catch(e){}</script>
 `;
 
+const icon = (name, size = 14) => `<i class="on-icon on-icon-${name}" style="--on-icon-size:${size}px" aria-hidden="true"></i>`;
 const ICONS = {
-  back: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>`,
-  fwd: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>`,
-  reload: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>`,
-  lock: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>`,
-  plus: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>`,
-  minus: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg>`,
-  square: `<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><rect width="16" height="16" x="4" y="4" rx="2"/></svg>`,
-  x: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>`,
-  moreV: `<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.75"/><circle cx="12" cy="12" r="1.75"/><circle cx="12" cy="19" r="1.75"/></svg>`,
-  sidebar: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg>`,
-  globe: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>`,
+  back: icon("arrow-left", 14),
+  fwd: icon("arrow-right", 14),
+  reload: icon("refresh", 13),
+  lock: icon("lock", 12),
+  plus: icon("plus", 14),
+  minus: icon("minus", 12),
+  square: icon("square", 11),
+  x: icon("x", 13),
+  moreV: icon("more-v", 14),
+  sidebar: icon("sidebar", 14),
+  globe: icon("globe", 12),
 };
 
 // 1. Sleek Connected 2-Row Dark Dev Chrome (36px Tab Strip + 42px Toolbar = 78px)
@@ -353,7 +347,13 @@ const toolbarHtml = `<!doctype html>
 </html>
 `;
 
-// 2. Pre-warmed Dark Dev Popup Menu (ui/menu.html)
+const mdPage = (name) => renderMarkdown(fs.readFileSync(path.join(srcDir, `${name}.oniya.md`), "utf8"));
+const menuMd = mdPage("menu");
+const inspectorMd = mdPage("inspector");
+const settingsMd = mdPage("settings");
+const cmdMd = mdPage("cmd");
+
+// 2. Markdown UI Popup Menu (ui/menu.html <- src/menu.oniya.md)
 const menuHtml = `<!doctype html>
 <html lang="en" data-on-theme="dark">
 <head>
@@ -361,41 +361,19 @@ const menuHtml = `<!doctype html>
   <title>Menu</title>
   <style>
     body { height: 100vh; padding: 6px; background: var(--br-bar); border: 1px solid var(--br-border-strong); box-sizing: border-box; display: flex; flex-direction: column; gap: 2px; }
-    .m-item { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border: 0; border-radius: 6px; background: transparent; color: var(--br-fg); font: inherit; font-size: 12.5px; cursor: pointer; text-align: left; }
-    .m-item:hover { background: var(--br-hover); }
-    .m-left { display: inline-flex; align-items: center; gap: 9px; }
-    .m-badge { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: color-mix(in oklch, var(--br-accent) 22%, transparent); color: var(--br-accent); }
-    .m-sep { height: 1px; background: var(--br-border); margin: 4px 0; }
-    .m-meta { padding: 6px 10px; font-size: 11px; color: var(--br-muted); display: flex; align-items: center; gap: 7px; }
+    body > .on-between { flex-wrap: nowrap; padding-right: 8px; border-radius: 6px; }
+    body > .on-between:hover, body > .on-btn:hover { background: var(--br-hover); }
+    body .on-btn { justify-content: flex-start; width: 100%; font-size: 12.5px; color: var(--br-fg); border-radius: 6px; }
+    body > .on-between .on-btn:hover { background: transparent; }
+    #m-meta { padding: 6px 10px; font-size: 11px; color: var(--br-muted); align-items: center; }
   </style>
 </head>
 <body>
-  <button id="m-cmd" class="m-item" type="button">
-    <span class="m-left"><i class="on-icon on-icon-search" style="--on-icon-size:14px;color:var(--br-accent)" aria-hidden="true"></i> Command Palette</span>
-    <span style="font-size:10.5px;font-weight:600;color:var(--br-muted);padding:1px 6px;border-radius:4px;border:1px solid var(--br-border)">Ctrl+K</span>
-  </button>
-  <button id="m-requests" class="m-item" type="button">
-    <span class="m-left"><i class="on-icon on-icon-shield-check" style="--on-icon-size:14px;color:var(--br-accent)" aria-hidden="true"></i> Outgoing Requests</span>
-    <span id="req-count" class="m-badge">0</span>
-  </button>
-  <button id="m-newtab" class="m-item" type="button">
-    <span class="m-left"><i class="on-icon on-icon-plus" style="--on-icon-size:14px" aria-hidden="true"></i> New Ephemeral Tab</span>
-  </button>
-  <button id="m-settings" class="m-item" type="button">
-    <span class="m-left"><i class="on-icon on-icon-settings" style="--on-icon-size:14px" aria-hidden="true"></i> Settings</span>
-  </button>
-  <div class="m-sep"></div>
-  <div class="m-meta">
-    <i class="on-icon on-icon-lock" style="--on-icon-size:12px" aria-hidden="true"></i>
-    <span>Zero history · Cleared on exit</span>
-  </div>
-
+${menuMd.html}
   <script src="./assets/oniya.js" defer></script>
-  <script src="./assets/oniya-select.js" defer></script>
   <script type="module">
     const countEl = document.getElementById("req-count");
-    let count = 0;
-    const refreshCount = () => fetch("/api/requests").then((r) => r.json()).then((arr) => { count = arr.length; countEl.textContent = String(count); }).catch(() => {});
+    const refreshCount = () => fetch("/api/requests").then((r) => r.json()).then((arr) => { countEl.textContent = String(arr.length); }).catch(() => {});
     window.__refreshMenu = refreshCount;
     document.getElementById("m-cmd").addEventListener("click", () => fetch("/api/action?cmd=open_cmd", { method: "POST" }).catch(() => {}));
     document.getElementById("m-requests").addEventListener("click", () => fetch("/api/action?cmd=open_inspector", { method: "POST" }).catch(() => {}));
@@ -412,7 +390,7 @@ const menuHtml = `<!doctype html>
 </html>
 `;
 
-// 3. Sleek Dark DevTools-Style Outgoing Requests Modal (ui/inspector.html) — draggable, 1 proper toolbar, wide URL column
+// 3. Markdown UI Outgoing Requests Modal (ui/inspector.html <- src/inspector.oniya.md)
 const inspectorHtml = `<!doctype html>
 <html lang="en" data-on-theme="dark">
 <head>
@@ -420,109 +398,48 @@ const inspectorHtml = `<!doctype html>
   <title>Outgoing Requests</title>
   <style>
     body { height: 100vh; display: flex; flex-direction: column; background: var(--br-bar); border: 1px solid var(--br-border-strong); border-radius: 12px; overflow: hidden; box-sizing: border-box; }
-    .m-head { flex: 0 0 44px; padding: 0 12px 0 14px; background: var(--br-strip); border-bottom: 1px solid var(--br-border); display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: move; user-select: none; }
-    .m-title { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
-    .pill { font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 999px; background: var(--br-omni); color: var(--br-muted); border: 1px solid var(--br-border); }
-    .pill.accent { background: color-mix(in oklch, var(--br-accent) 18%, transparent); color: var(--br-accent); border-color: color-mix(in oklch, var(--br-accent) 30%, transparent); }
-    .m-act { height: 28px; padding: 0 10px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--br-muted); font: inherit; font-size: 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
-    .m-act:hover { background: var(--br-hover); color: var(--br-fg); }
-    .m-act.danger { background: rgba(225, 29, 72, 0.16); color: #fb7185; border-color: rgba(225, 29, 72, 0.28); }
-    .m-act.danger:hover { background: #e11d48; color: #fff; }
-    .m-toolbar { flex: 0 0 44px; padding: 0 14px; background: var(--br-bar); border-bottom: 1px solid var(--br-border); display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-    .seg { display: inline-flex; align-items: center; gap: 2px; padding: 3px; border-radius: 7px; background: var(--br-strip); border: 1px solid var(--br-border); }
-    .seg-btn { height: 24px; padding: 0 9px; border: 0; border-radius: 5px; background: transparent; color: var(--br-muted); font: inherit; font-size: 11.5px; cursor: pointer; }
-    .seg-btn:hover { color: var(--br-fg); }
-    .seg-btn[data-active="true"] { background: var(--br-omni); color: var(--br-fg); font-weight: 500; }
-    .search-box { width: 220px; height: 30px; display: flex; align-items: center; gap: 7px; padding: 0 10px; border-radius: 6px; background: var(--br-strip); border: 1px solid var(--br-border); }
-    .search-box:focus-within { border-color: var(--br-accent); }
-    .search-box input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--br-fg); font: inherit; font-size: 12px; }
-    .m-body { flex: 1; overflow: auto; }
-    table.req-tbl { width: 100%; border-collapse: collapse; font-size: 12px; }
-    table.req-tbl thead th { position: sticky; top: 0; z-index: 2; background: var(--br-strip); color: var(--br-muted); font-weight: 500; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; text-align: left; padding: 8px 14px; border-bottom: 1px solid var(--br-border); }
-    table.req-tbl tbody td { padding: 8px 14px; border-bottom: 1px solid var(--br-border); vertical-align: middle; }
-    table.req-tbl tbody tr:hover { background: var(--br-hover); }
-    .st { font-size: 11px; font-weight: 600; font-family: ui-monospace, monospace; padding: 2px 6px; border-radius: 4px; background: rgba(16, 185, 129, 0.14); color: #34d399; }
-    .st.warn { background: rgba(245, 158, 11, 0.16); color: #fbbf24; }
-    .st.err { background: rgba(244, 63, 94, 0.18); color: #fb7185; }
-    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; }
+    #m-head { flex: 0 0 44px; padding: 0 12px 0 14px; background: var(--br-strip); border-bottom: 1px solid var(--br-border); cursor: move; user-select: none; flex-wrap: nowrap; }
+    #m-toolbar { flex: 0 0 44px; padding: 0 14px; background: var(--br-bar); border-bottom: 1px solid var(--br-border); flex-wrap: nowrap; }
+    #type-chips { background: var(--br-strip); border: 1px solid var(--br-border); border-radius: 7px; padding: 2px; gap: 2px; }
+    #type-chips .on-btn[data-active="true"] { background: var(--br-omni); color: var(--br-fg); }
+    #m-toolbar .on-field { margin: 0; width: 220px; }
+    #m-toolbar .on-input { height: 30px; min-height: 30px; font-size: 12px; }
+    #m-body { flex: 1; overflow: auto; }
+    #m-body .on-table-wrap { border: 0; border-radius: 0; }
+    #m-body .on-table { font-size: 12px; }
+    #m-body .on-table thead th { position: sticky; top: 0; z-index: 2; background: var(--br-strip); color: var(--br-muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; padding: 8px 14px; border-bottom: 1px solid var(--br-border); }
+    #m-body .on-table tbody td { padding: 8px 14px; border-bottom: 1px solid var(--br-border); vertical-align: middle; }
+    #m-body .on-table tbody tr:hover { background: var(--br-hover); }
+    .mono { font-family: var(--on-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace); font-size: 11.5px; }
     .url-cell { max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .url-dom { font-weight: 600; color: var(--br-fg); }
     .url-path { color: var(--br-muted); }
-    .m-foot { flex: 0 0 48px; padding: 0 14px; background: var(--br-strip); border-top: 1px solid var(--br-border); display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-    .chips { display: flex; align-items: center; gap: 6px; flex: 1; overflow-x: auto; scrollbar-width: none; }
-    .block-input { width: 250px; height: 30px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--br-border); background: var(--br-bar); color: var(--br-fg); font: inherit; font-size: 12px; outline: 0; }
-    .block-input:focus { border-color: var(--br-accent); }
+    #m-foot { flex: 0 0 48px; padding: 0 14px; background: var(--br-strip); border-top: 1px solid var(--br-border); flex-wrap: nowrap; }
+    #blocklist-chips { display: flex; flex-direction: row; align-items: center; gap: 6px; flex: 1; overflow-x: auto; scrollbar-width: none; }
+    #block-form { display: flex; flex-direction: row; align-items: center; gap: 6px; flex-shrink: 0; }
+    #block-form .on-field { margin: 0; width: 240px; }
+    #block-form .on-input { height: 30px; min-height: 30px; font-size: 12px; }
   </style>
 </head>
 <body>
-  <div class="m-head">
-    <div class="m-title">
-      <i class="on-icon on-icon-shield-check" style="--on-icon-size:15px;color:var(--br-accent)" aria-hidden="true"></i>
-      <span>Outgoing Requests</span>
-      <span id="req-count" class="pill accent">0</span>
-      <span id="site-badge" class="pill">Current Tab</span>
-    </div>
-    <div style="display:flex;align-items:center;gap:4px">
-      <button id="scope-btn" class="m-act" type="button">All Tabs</button>
-      <button id="export-btn" class="m-act" type="button">Export</button>
-      <button id="clear-btn" class="m-act" type="button">Clear</button>
-      <button id="close-btn" class="br-icon-btn" type="button" title="Close (Esc)" aria-label="Close"><i class="on-icon on-icon-x" style="--on-icon-size:14px" aria-hidden="true"></i></button>
-    </div>
-  </div>
-
-  <div class="m-toolbar">
-    <div id="type-chips" class="seg" role="group" aria-label="Filter type">
-      <button class="seg-btn" data-type="" data-active="true" type="button">All</button>
-      <button class="seg-btn" data-type="main_frame" type="button">Doc</button>
-      <button class="seg-btn" data-type="xhr" type="button">XHR</button>
-      <button class="seg-btn" data-type="script" type="button">JS</button>
-      <button class="seg-btn" data-type="stylesheet" type="button">CSS</button>
-      <button class="seg-btn" data-type="image" type="button">Img</button>
-      <button class="seg-btn" data-type="blocked" type="button">Blocked</button>
-    </div>
-    <div class="search-box">
-      <i class="on-icon on-icon-search" style="--on-icon-size:12px;color:var(--br-muted);flex-shrink:0" aria-hidden="true"></i>
-      <input id="req-search" type="text" placeholder="Filter URL or domain..." />
-    </div>
-  </div>
-
-  <div class="m-body">
-    <table class="req-tbl" id="req-table">
-      <thead>
-        <tr>
-          <th scope="col" style="width:82px">Status</th>
-          <th scope="col" style="width:66px">Method</th>
-          <th scope="col" style="width:86px">Type</th>
-          <th scope="col">Request URL</th>
-          <th scope="col" style="width:74px;text-align:right">Action</th>
-        </tr>
-      </thead>
-      <tbody id="req-tbody">
-        <tr><td colspan="5" style="color:var(--br-muted);padding:24px 14px;text-align:center">No outgoing requests yet for this site.</td></tr>
-      </tbody>
-    </table>
-  </div>
-
-  <div class="m-foot">
-    <div id="blocklist-chips" class="chips">
-      <span style="font-size:11.5px;color:var(--br-muted)">No blocked domains</span>
-    </div>
-    <form id="block-form" style="display:flex;align-items:center;gap:6px;flex-shrink:0">
-      <input id="block-input" class="block-input" placeholder="Block domain (e.g. doubleclick.net)" required />
-      <button class="m-act danger" type="submit">Block</button>
-    </form>
-  </div>
-
+${inspectorMd.html}
   <script src="./assets/oniya.js" defer></script>
-  <script src="./assets/oniya-select.js" defer></script>
   <script type="module">
     import { createClient } from "./client.js";
     const api = createClient();
-    let requests = [];
-    let blocklist = [];
-    let activeTabId = "";
-    let showAllTabs = false;
-    let activeType = "";
+    const TYPE_MAP = { All: "", Doc: "main_frame", XHR: "xhr", JS: "script", CSS: "stylesheet", Img: "image", Blocked: "blocked" };
+    document.querySelectorAll("#type-chips button").forEach((b) => {
+      b.dataset.type = TYPE_MAP[b.textContent.trim()] ?? "";
+      if (b.dataset.type === "") b.dataset.active = "true";
+    });
+    document.getElementById("m-body").innerHTML = \`
+      <div class="on-table-wrap">
+        <table class="on-table" id="req-table">
+          <thead><tr><th scope="col" style="width:88px">Status</th><th scope="col" style="width:66px">Method</th><th scope="col" style="width:86px">Type</th><th scope="col">Request URL</th><th scope="col" style="width:74px;text-align:right">Action</th></tr></thead>
+          <tbody id="req-tbody"><tr><td colspan="5" style="color:var(--br-muted);padding:24px 14px;text-align:center">No outgoing requests yet for this site.</td></tr></tbody>
+        </table>
+      </div>\`;
+    let requests = [], blocklist = [], activeTabId = "", showAllTabs = false, activeType = "";
     const tbody = document.getElementById("req-tbody");
     const countEl = document.getElementById("req-count");
     const siteBadge = document.getElementById("site-badge");
@@ -534,26 +451,20 @@ const inspectorHtml = `<!doctype html>
     function formatURL(raw, dom) {
       try {
         const u = new URL(raw);
-        const path = (u.pathname || "/") + (u.search || "");
-        return \`<span class="url-dom">\${esc(u.hostname || dom)}</span><span class="url-path">\${esc(path)}</span>\`;
+        return \`<span class="url-dom">\${esc(u.hostname || dom)}</span><span class="url-path">\${esc((u.pathname || "/") + (u.search || ""))}</span>\`;
       } catch {
         return \`<span class="url-dom">\${esc(dom || "")}</span> <span class="url-path">\${esc(raw || "")}</span>\`;
       }
     }
-
     function updateScope(tabs) {
       const active = (tabs || []).find((t) => t.active);
       if (active) {
         activeTabId = active.id;
-        try {
-          siteBadge.textContent = showAllTabs ? "All Tabs" : (new URL(active.url).hostname || active.title || "Current Tab");
-        } catch {
-          siteBadge.textContent = showAllTabs ? "All Tabs" : (active.title || "Current Tab");
-        }
+        try { siteBadge.textContent = showAllTabs ? "All Tabs" : (new URL(active.url).hostname || active.title || "Current Tab"); }
+        catch { siteBadge.textContent = showAllTabs ? "All Tabs" : (active.title || "Current Tab"); }
       }
       render();
     }
-
     function render() {
       const q = searchEl.value.trim().toLowerCase();
       const rows = requests.filter((r) => {
@@ -565,47 +476,26 @@ const inspectorHtml = `<!doctype html>
       });
       countEl.textContent = String(rows.length);
       tbody.innerHTML = rows.length ? rows.slice(0, 200).map((r) => {
-        const stCls = r.blocked ? "err" : (r.status >= 400 ? "warn" : "");
-        return \`
-        <tr title="\${esc(r.url)}">
-          <td><span class="st \${stCls}">\${r.blocked ? "BLOCKED" : (r.status || "...")}</span></td>
-          <td class="mono" style="color:var(--br-muted)">\${esc(r.method || "GET")}</td>
-          <td class="mono" style="color:var(--br-muted)">\${esc(r.type || "other")}</td>
-          <td class="url-cell mono">\${formatURL(r.url, r.domain)}</td>
-          <td style="text-align:right"><button class="m-act" style="height:24px;padding:0 8px;font-size:11.5px" data-block-domain="\${esc(r.domain)}" type="button">Block</button></td>
-        </tr>\`;
+        const stVar = r.blocked ? "danger" : (r.status >= 400 ? "warning" : "success");
+        return \`<tr title="\${esc(r.url)}"><td><span class="on-badge mono" data-variant="\${stVar}">\${r.blocked ? "BLOCKED" : (r.status || "...")}</span></td><td class="mono" style="color:var(--br-muted)">\${esc(r.method || "GET")}</td><td class="mono" style="color:var(--br-muted)">\${esc(r.type || "other")}</td><td class="url-cell mono">\${formatURL(r.url, r.domain)}</td><td style="text-align:right"><button class="on-btn" data-variant="ghost" data-size="sm" data-block-domain="\${esc(r.domain)}" type="button">Block</button></td></tr>\`;
       }).join("") : '<tr><td colspan="5" style="color:var(--br-muted);padding:24px 14px;text-align:center">No matching outgoing requests.</td></tr>';
     }
-
     function renderBlocks() {
-      chipsEl.innerHTML = blocklist.length ? blocklist.map((b) => \`
-        <span class="pill" style="background:rgba(244,63,94,0.16);color:#fb7185;border-color:rgba(244,63,94,0.28)">\${esc(b.domain)} <button type="button" data-unblock="\${esc(b.id)}" style="background:none;border:0;color:inherit;cursor:pointer;padding:0 2px">×</button></span>
-      \`).join("") : '<span style="font-size:11.5px;color:var(--br-muted)">No blocked domains</span>';
+      chipsEl.innerHTML = blocklist.length ? blocklist.map((b) => \`<span class="on-badge" data-variant="danger">\${esc(b.domain)} <button type="button" data-unblock="\${esc(b.id)}" style="background:none;border:0;color:inherit;cursor:pointer;padding:0 2px">×</button></span>\`).join("") : '<span style="font-size:11.5px;color:var(--br-muted)">No blocked domains</span>';
     }
-
-    let isVisible = true;
-    let rafPending = false;
+    let isVisible = true, rafPending = false;
     const scheduleRender = () => {
       if (!isVisible || rafPending) return;
       rafPending = true;
-      requestAnimationFrame(() => {
-        rafPending = false;
-        render();
-      });
+      requestAnimationFrame(() => { rafPending = false; render(); });
     };
     window.__setInspectorVisible = (vis) => {
       isVisible = !!vis;
       if (isVisible) {
-        Promise.all([
-          api.getRequests().catch(() => []),
-          api.getBlocklist().catch(() => []),
-          fetch("/api/tabs").then((r) => r.json()).catch(() => []),
-        ]).then(([r, b, t]) => {
-          requests = r; blocklist = b; renderBlocks(); updateScope(t);
-        });
+        Promise.all([api.getRequests().catch(() => []), api.getBlocklist().catch(() => []), fetch("/api/tabs").then((r) => r.json()).catch(() => [])])
+          .then(([r, b, t]) => { requests = r; blocklist = b; renderBlocks(); updateScope(t); });
       }
     };
-
     if ("EventSource" in window) {
       const es = new EventSource("/api/stream");
       es.addEventListener("request", (e) => {
@@ -617,12 +507,8 @@ const inspectorHtml = `<!doctype html>
           scheduleRender();
         } catch {}
       });
-      es.addEventListener("tabs", (e) => {
-        if (!isVisible) return;
-        try { updateScope(JSON.parse(e.data)); } catch {}
-      });
+      es.addEventListener("tabs", (e) => { if (isVisible) try { updateScope(JSON.parse(e.data)); } catch {} });
     }
-
     document.getElementById("type-chips").addEventListener("click", (e) => {
       const b = e.target.closest("[data-type]");
       if (!b) return;
@@ -630,52 +516,38 @@ const inspectorHtml = `<!doctype html>
       document.querySelectorAll("#type-chips [data-type]").forEach((x) => { x.dataset.active = String(x === b); });
       render();
     });
-
-    scopeBtn.addEventListener("click", () => {
-      showAllTabs = !showAllTabs;
-      scopeBtn.textContent = showAllTabs ? "Current Tab" : "All Tabs";
-      fetch("/api/tabs").then((r) => r.json()).then(updateScope).catch(render);
-    });
+    scopeBtn.addEventListener("click", () => { showAllTabs = !showAllTabs; scopeBtn.textContent = showAllTabs ? "Current Tab" : "All Tabs"; fetch("/api/tabs").then((r) => r.json()).then(updateScope).catch(render); });
     document.getElementById("close-btn").addEventListener("click", () => fetch("/api/action?cmd=close_inspector", { method: "POST" }).catch(() => {}));
     window.addEventListener("keydown", (e) => { if (e.key === "Escape") fetch("/api/action?cmd=close_inspector", { method: "POST" }).catch(() => {}); });
-    document.getElementById("clear-btn").addEventListener("click", async () => {
-      await fetch("/api/requests/clear", { method: "POST" }).catch(() => {});
-      requests = []; render();
-    });
+    document.getElementById("clear-btn").addEventListener("click", async () => { await fetch("/api/requests/clear", { method: "POST" }).catch(() => {}); requests = []; render(); });
     document.getElementById("export-btn").addEventListener("click", () => {
       const a = document.createElement("a");
       a.href = URL.createObjectURL(new Blob([JSON.stringify(requests, null, 2)], { type: "application/json" }));
       a.download = "oniya-outgoing-requests.json";
       a.click();
     });
-    document.getElementById("block-form").addEventListener("submit", async (e) => {
-      e.preventDefault();
+    const submitBlock = async () => {
       const dom = document.getElementById("block-input").value.trim();
-      if (dom) await api.createBlocklist({ domain: dom });
+      if (!dom) return;
+      await api.createBlocklist({ domain: dom });
       document.getElementById("block-input").value = "";
       blocklist = await api.getBlocklist().catch(() => []);
       renderBlocks();
+    };
+    document.getElementById("block-submit").addEventListener("click", submitBlock);
+    document.getElementById("block-input").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); submitBlock(); }
     });
     tbody.addEventListener("click", async (e) => {
       const btn = e.target.closest("[data-block-domain]");
-      if (btn) {
-        await api.createBlocklist({ domain: btn.dataset.blockDomain });
-        blocklist = await api.getBlocklist().catch(() => []);
-        renderBlocks();
-      }
+      if (btn) { await api.createBlocklist({ domain: btn.dataset.blockDomain }); blocklist = await api.getBlocklist().catch(() => []); renderBlocks(); }
     });
     chipsEl.addEventListener("click", async (e) => {
       const btn = e.target.closest("[data-unblock]");
-      if (btn) {
-        await api.deleteBlocklistById(btn.dataset.unblock);
-        blocklist = await api.getBlocklist().catch(() => []);
-        renderBlocks();
-      }
+      if (btn) { await api.deleteBlocklistById(btn.dataset.unblock); blocklist = await api.getBlocklist().catch(() => []); renderBlocks(); }
     });
     searchEl.addEventListener("input", render);
-
-    // Drag the modal smoothly by its header
-    const head = document.querySelector(".m-head");
+    const head = document.getElementById("m-head");
     let drag = null, pend = { x: 0, y: 0 }, inflight = false;
     const flush = () => {
       if (inflight || (!pend.x && !pend.y)) return;
@@ -685,149 +557,55 @@ const inspectorHtml = `<!doctype html>
     head.addEventListener("pointerdown", (e) => { if (e.target.closest("button")) return; drag = { x: e.screenX, y: e.screenY }; head.setPointerCapture(e.pointerId); });
     head.addEventListener("pointermove", (e) => { if (!drag) return; pend.x += e.screenX - drag.x; pend.y += e.screenY - drag.y; drag = { x: e.screenX, y: e.screenY }; flush(); });
     head.addEventListener("pointerup", () => { drag = null; });
-
-    Promise.all([
-      api.getRequests().catch(() => []),
-      api.getBlocklist().catch(() => []),
-      fetch("/api/tabs").then((r) => r.json()).catch(() => []),
-    ]).then(([r, b, t]) => {
-      requests = r; blocklist = b; renderBlocks(); updateScope(t);
-    });
+    Promise.all([api.getRequests().catch(() => []), api.getBlocklist().catch(() => []), fetch("/api/tabs").then((r) => r.json()).catch(() => [])])
+      .then(([r, b, t]) => { requests = r; blocklist = b; renderBlocks(); updateScope(t); });
   </script>
 </body>
 </html>
 `;
 
-// 4. Dedicated Rounded Settings Modal (ui/settings.html)
+// 4. Markdown UI Settings Modal (ui/settings.html <- src/settings.oniya.md)
 const settingsHtml = `<!doctype html>
 <html lang="en" data-on-theme="dark">
 <head>
   ${headCommon}
   <title>Settings</title>
   <style>
-    body { height: 100vh; display: flex; flex-direction: column; background: var(--br-bar); border: 1px solid var(--br-border-strong); border-radius: 12px; overflow: hidden; box-sizing: border-box; }
-    .s-head { flex: 0 0 46px; padding: 0 12px 0 16px; background: var(--br-strip); border-bottom: 1px solid var(--br-border); display: flex; align-items: center; justify-content: space-between; }
-    .s-body { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 16px; }
-    .s-group { display: flex; flex-direction: column; gap: 8px; }
-    .s-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--br-muted); }
-    .s-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: 8px; background: var(--br-strip); border: 1px solid var(--br-border); }
-    .s-row strong { font-size: 13px; font-weight: 500; }
-    .s-row span { font-size: 11.5px; color: var(--br-muted); }
-    .seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 7px; background: var(--br-bar); border: 1px solid var(--br-border); }
-    .seg button { height: 26px; padding: 0 10px; border: 0; border-radius: 5px; background: transparent; color: var(--br-muted); font: inherit; font-size: 12px; cursor: pointer; }
-    .seg button[data-active="true"] { background: color-mix(in oklch, var(--br-accent) 22%, var(--br-omni)); color: var(--br-fg); font-weight: 500; box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--br-accent) 45%, transparent); }
-    .swatches { display: inline-flex; gap: 7px; }
+    body { height: 100vh; display: flex; flex-direction: column; background: var(--br-bar); border: 1px solid var(--br-border-strong); border-radius: 12px; overflow: hidden; box-sizing: border-box; gap: 12px; padding-bottom: 14px; }
+    #s-head { flex: 0 0 46px; padding: 0 12px 0 16px; background: var(--br-strip); border-bottom: 1px solid var(--br-border); flex-wrap: nowrap; }
+    .on-card { margin: 0 14px; padding: 12px 14px; background: var(--br-strip); border-color: var(--br-border); box-shadow: none; }
+    .on-card .on-card-title { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--br-muted); margin-bottom: 4px; }
+    .on-card .on-between { flex-wrap: nowrap; }
+    #seg-layout, #seg-position, #seg-theme { background: var(--br-bar); border: 1px solid var(--br-border); border-radius: 7px; padding: 2px; gap: 2px; }
+    .on-btn[data-active="true"] { background: color-mix(in oklch, var(--br-accent) 22%, var(--br-omni)); color: var(--br-fg); box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--br-accent) 45%, transparent); }
+    #seg-accent { display: inline-flex; flex-direction: row; gap: 7px; }
     .swatch { width: 22px; height: 22px; border-radius: 999px; border: 2px solid transparent; cursor: pointer; padding: 0; }
     .swatch[data-active="true"] { border-color: var(--br-fg); }
-    .s-input { height: 30px; width: 210px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--br-border); background: var(--br-bar); color: var(--br-fg); font: inherit; font-size: 12px; outline: 0; }
-    .s-input:focus { border-color: var(--br-accent); }
-    .s-select-wrap { position: relative; width: 175px; }
-    .s-select-wrap .on-input { min-height: 32px !important; height: 32px !important; padding: 0 26px 0 10px !important; font-size: 12.5px !important; border-radius: 7px !important; background: var(--br-bar) !important; border: 1px solid var(--br-border) !important; color: var(--br-fg) !important; cursor: pointer !important; }
-    .s-select-wrap .on-input input { font-size: 12.5px !important; cursor: pointer !important; min-width: 0 !important; }
-    .s-select-wrap .on-card { top: auto !important; bottom: calc(100% + 4px) !important; background: var(--br-bar) !important; border: 1px solid var(--br-border-strong) !important; border-radius: 8px !important; box-shadow: 0 -10px 26px rgba(0,0,0,0.35) !important; z-index: 90 !important; }
-    .s-select-chev { position: absolute; right: 9px; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--br-muted); z-index: 2; }
+    .on-field { margin: 0; }
+    #sel-search { width: 175px; height: 32px; font-size: 12.5px; }
+    #inp-newtab { width: 210px; height: 32px; font-size: 12.5px; }
   </style>
 </head>
 <body>
-  <div class="s-head">
-    <div style="display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600">
-      <i class="on-icon on-icon-settings" style="--on-icon-size:15px;color:var(--br-accent)" aria-hidden="true"></i>
-      <span>Browser Settings</span>
-    </div>
-    <button id="s-close" class="br-icon-btn" type="button" title="Close (Esc)" aria-label="Close">${ICONS.x}</button>
-  </div>
-
-  <div class="s-body">
-    <div class="s-group">
-      <div class="s-label">Layout &amp; Position</div>
-      <div class="s-row">
-        <div><strong>Toolbar Layout</strong></div>
-        <div class="seg" id="seg-layout">
-          <button type="button" data-val="standard">2-Row</button>
-          <button type="button" data-val="single">Single Bar</button>
-          <button type="button" data-val="vertical">Vertical Tabs</button>
-        </div>
-      </div>
-      <div class="s-row">
-        <div><strong>Bar Position</strong></div>
-        <div class="seg" id="seg-position">
-          <button type="button" data-val="top">Top</button>
-          <button type="button" data-val="bottom">Bottom</button>
-          <button type="button" data-val="left">Left</button>
-          <button type="button" data-val="right">Right</button>
-        </div>
-      </div>
-    </div>
-
-    <div class="s-group">
-      <div class="s-label">Appearance</div>
-      <div class="s-row">
-        <div><strong>Theme</strong></div>
-        <div class="seg" id="seg-theme">
-          <button type="button" data-val="dark">Dark</button>
-          <button type="button" data-val="light">Light</button>
-        </div>
-      </div>
-      <div class="s-row">
-        <div><strong>Accent Color</strong></div>
-        <div class="swatches" id="seg-accent">
-          <button class="swatch" type="button" data-val="none" style="background:transparent;border:1px solid var(--br-border-strong);position:relative" title="No Accent"></button>
-          <button class="swatch" type="button" data-val="blue" style="background:#3b82f6" title="Blue"></button>
-          <button class="swatch" type="button" data-val="zinc" style="background:#a1a1aa" title="Zinc"></button>
-          <button class="swatch" type="button" data-val="emerald" style="background:#10b981" title="Emerald"></button>
-          <button class="swatch" type="button" data-val="violet" style="background:#8b5cf6" title="Violet"></button>
-          <button class="swatch" type="button" data-val="rose" style="background:#f43f5e" title="Rose"></button>
-          <button class="swatch" type="button" data-val="amber" style="background:#f59e0b" title="Amber"></button>
-        </div>
-      </div>
-      <div class="s-row">
-        <div><strong>Show Ephemeral Pill</strong><br /><span>Display badge inside address bar</span></div>
-        <input id="chk-pill" class="on-switch" type="checkbox" />
-      </div>
-    </div>
-
-    <div class="s-group">
-      <div class="s-label">Defaults &amp; Privacy</div>
-      <div class="s-row">
-        <div><strong>Search Engine</strong></div>
-        <div class="s-select-wrap">
-          <select id="sel-search" data-on-select>
-            <option value="duckduckgo">DuckDuckGo</option>
-            <option value="brave">Brave Search</option>
-            <option value="google">Google</option>
-          </select>
-          <span class="s-select-chev" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>
-        </div>
-      </div>
-      <div class="s-row">
-        <div><strong>New Tab URL</strong></div>
-        <input id="inp-newtab" class="on-input" style="width:210px;height:32px;font-size:12.5px" placeholder="https://duckduckgo.com" />
-      </div>
-      <div class="s-row">
-        <div><strong>Hardware WebGPU</strong><br /><span>Zero history · Applies on restart</span></div>
-        <input id="chk-webgpu" class="on-switch" type="checkbox" />
-      </div>
-    </div>
-  </div>
-
+${settingsMd.html}
   <script src="./assets/oniya.js" defer></script>
-  <script src="./assets/oniya-select.js" defer></script>
   <script type="module">
+    const VALS = { "2-Row": "standard", "Single Bar": "single", "Vertical Tabs": "vertical", Top: "top", Bottom: "bottom", Left: "left", Right: "right", Dark: "dark", Light: "light" };
+    document.querySelectorAll("#seg-layout button, #seg-position button, #seg-theme button").forEach((b) => { b.dataset.val = VALS[b.textContent.trim()] || ""; });
+    const ACCENTS = [["none","No Accent","transparent","1px solid var(--br-border-strong)"],["blue","Blue","#3b82f6",""],["zinc","Zinc","#a1a1aa",""],["emerald","Emerald","#10b981",""],["violet","Violet","#8b5cf6",""],["rose","Rose","#f43f5e",""],["amber","Amber","#f59e0b",""]];
+    document.getElementById("seg-accent").innerHTML = ACCENTS.map(([v, t, bg, bd]) => \`<button class="swatch" type="button" data-val="\${v}" style="background:\${bg};\${bd ? "border:" + bd : ""}" title="\${t}"></button>\`).join("");
     let prefs = {};
     const save = async (patch) => {
       prefs = { ...prefs, ...patch };
       await fetch("/api/prefs", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(prefs) }).catch(() => {});
       syncUI();
     };
-    const markSeg = (id, val) => {
-      document.querySelectorAll("#" + id + " [data-val]").forEach((b) => { b.dataset.active = String(b.dataset.val === val); });
-    };
+    const markSeg = (id, val) => { document.querySelectorAll("#" + id + " [data-val]").forEach((b) => { b.dataset.active = String(b.dataset.val === val); }); };
     const syncUI = () => {
       const isVert = prefs.layout === "vertical";
       document.querySelectorAll("#seg-position [data-val]").forEach((b) => {
         const v = b.dataset.val;
-        const ok = isVert ? (v === "left" || v === "right") : (v === "top" || v === "bottom");
-        b.style.display = ok ? "" : "none";
+        b.style.display = (isVert ? (v === "left" || v === "right") : (v === "top" || v === "bottom")) ? "" : "none";
       });
       markSeg("seg-layout", prefs.layout);
       markSeg("seg-position", prefs.position);
@@ -835,13 +613,7 @@ const settingsHtml = `<!doctype html>
       markSeg("seg-accent", prefs.accent || "none");
       document.getElementById("chk-pill").checked = !!prefs.showPill;
       document.getElementById("chk-webgpu").checked = prefs.webgpu !== false;
-      const nextSearch = prefs.searchEngine || "duckduckgo";
-      const selEl = document.getElementById("sel-search");
-      if (selEl._onSelect && selEl._onSelect.getValue() !== nextSearch) {
-        selEl._onSelect.setValue(nextSearch);
-      } else if (!selEl._onSelect) {
-        selEl.value = nextSearch;
-      }
+      document.getElementById("sel-search").value = prefs.searchEngine || "duckduckgo";
       document.getElementById("inp-newtab").value = prefs.newTabUrl || "https://duckduckgo.com";
     };
     document.getElementById("seg-layout").addEventListener("click", (e) => {
@@ -858,11 +630,7 @@ const settingsHtml = `<!doctype html>
     document.getElementById("seg-accent").addEventListener("click", (e) => { const b = e.target.closest("[data-val]"); if (b) save({ accent: b.dataset.val }); });
     document.getElementById("chk-pill").addEventListener("change", (e) => save({ showPill: e.target.checked }));
     document.getElementById("chk-webgpu").addEventListener("change", (e) => save({ webgpu: e.target.checked }));
-    document.getElementById("sel-search").addEventListener("change", (e) => {
-      if (e.target.value && e.target.value !== (prefs.searchEngine || "duckduckgo")) {
-        save({ searchEngine: e.target.value });
-      }
-    });
+    document.getElementById("sel-search").addEventListener("change", (e) => { if (e.target.value) save({ searchEngine: e.target.value }); });
     document.getElementById("inp-newtab").addEventListener("change", (e) => save({ newTabUrl: e.target.value.trim() || "https://duckduckgo.com" }));
     document.getElementById("s-close").addEventListener("click", () => fetch("/api/action?cmd=close_settings", { method: "POST" }).catch(() => {}));
     window.addEventListener("keydown", (e) => { if (e.key === "Escape") fetch("/api/action?cmd=close_settings", { method: "POST" }).catch(() => {}); });
@@ -873,52 +641,37 @@ const settingsHtml = `<!doctype html>
 `;
 
 // 5. Oniya Core Command Palette (Ctrl+K) — ui/cmd.html
+// 5. Markdown UI Command Palette (ui/cmd.html <- src/cmd.oniya.md)
 const cmdHtml = `<!doctype html>
 <html lang="en" data-on-theme="dark">
 <head>
   ${headCommon}
   <title>Command Palette</title>
   <style>
-    html, body { height: 100vh; margin: 0; background: var(--br-bar); color: var(--br-fg); overflow: hidden; }
-    .on-cmd { display: flex; flex-direction: column; width: 100%; max-width: none; height: 100vh; border: 1px solid var(--br-border-strong); border-radius: 12px; background: var(--br-bar); box-sizing: border-box; box-shadow: none; }
-    .on-cmd-head { flex: 0 0 48px; padding: 0 14px; border-bottom: 1px solid var(--br-border); background: var(--br-strip); }
-    .on-cmd-input { padding: 0; height: 100%; font-size: 13.5px; color: var(--br-fg); }
-    .on-cmd-input::placeholder { color: var(--br-muted); }
-    .on-cmd-list { flex: 1; max-height: none; padding: 6px; gap: 2px; overflow-y: auto; }
+    body { display: flex; flex-direction: column; width: 100%; height: 100vh; border: 1px solid var(--br-border-strong); border-radius: 12px; background: var(--br-bar); box-sizing: border-box; overflow: hidden; }
+    #cmd-head { flex: 0 0 48px; padding: 0 14px; border-bottom: 1px solid var(--br-border); background: var(--br-strip); flex-wrap: nowrap; }
+    #cmd-head .on-field { flex: 1; margin: 0; }
+    #cmd-head .on-input { border: 0; background: transparent; box-shadow: none; padding: 0; font-size: 13.5px; color: var(--br-fg); }
+    #cmd-list { flex: 1; max-height: none; padding: 6px; gap: 2px; overflow-y: auto; }
     .cmd-group { padding: 6px 10px 4px; font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--br-muted); }
     .on-cmd-item { width: 100%; padding: 8px 10px; border-radius: 7px; font-size: 12.5px; color: var(--br-fg); gap: 10px; }
     .on-cmd-item[data-active="true"] { background: color-mix(in oklch, var(--br-accent) 18%, var(--br-omni)); }
     .on-cmd-item .cmd-left { display: inline-flex; align-items: center; gap: 9px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .on-cmd-item .cmd-sub { font-size: 11px; color: var(--br-muted); flex-shrink: 0; }
-    .on-cmd-item .cmd-kbd { font-size: 10.5px; padding: 1px 6px; border-radius: 4px; background: var(--br-strip); border: 1px solid var(--br-border); color: var(--br-muted); flex-shrink: 0; }
-    .cmd-foot { flex: 0 0 32px; padding: 0 12px; background: var(--br-strip); border-top: 1px solid var(--br-border); display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: var(--br-muted); }
+    .on-cmd-item .on-kbd { flex-shrink: 0; }
+    #cmd-foot { flex: 0 0 32px; padding: 0 12px; background: var(--br-strip); border-top: 1px solid var(--br-border); font-size: 11px; color: var(--br-muted); flex-wrap: nowrap; }
   </style>
 </head>
 <body>
-  <dialog class="on-cmd" open aria-label="Command Palette">
-    <div class="on-cmd-head">
-      <i class="on-icon on-icon-search" style="--on-icon-size:15px;color:var(--br-accent)" aria-hidden="true"></i>
-      <input id="cmd-input" class="on-cmd-input" type="text" placeholder="Type a command, search, URL, or switch tab..." autocomplete="off" spellcheck="false" />
-      <span class="cmd-kbd" style="font-size:10px;padding:2px 6px;border-radius:4px;border:1px solid var(--br-border);color:var(--br-muted)">Esc</span>
-    </div>
-    <div id="cmd-list" class="on-cmd-list" role="listbox"></div>
-    <div class="cmd-foot">
-      <span>↑↓ Navigate · ↵ Run · Esc Close</span>
-      <span>Oniya Core</span>
-    </div>
-  </dialog>
-
+${cmdMd.html}
   <script src="./assets/oniya.js" defer></script>
   <script type="module">
     const input = document.getElementById("cmd-input");
     const listEl = document.getElementById("cmd-list");
+    listEl.classList.add("on-cmd-list");
+    listEl.setAttribute("role", "listbox");
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-
-    let tabs = [];
-    let prefs = { searchEngine: "duckduckgo", newTabUrl: "https://duckduckgo.com", layout: "single", dark: true };
-    let items = [];
-    let activeIdx = 0;
-
+    let tabs = [], prefs = { searchEngine: "duckduckgo", newTabUrl: "https://duckduckgo.com", layout: "single", dark: true }, items = [], activeIdx = 0;
     const closeCmd = () => fetch("/api/action?cmd=close_cmd", { method: "POST" }).catch(() => {});
     const searchURL = (q) => {
       const e = prefs.searchEngine || "duckduckgo";
@@ -927,38 +680,15 @@ const cmdHtml = `<!doctype html>
       return "https://duckduckgo.com/?q=" + encodeURIComponent(q);
     };
     const isLikelyURL = (s) => /^https?:\\/\\//i.test(s) || (!s.includes(" ") && s.includes(".") && s.length >= 3);
-
     function buildItems() {
-      const q = input.value.trim();
-      const ql = q.toLowerCase();
-      const out = [];
-
+      const q = input.value.trim(), ql = q.toLowerCase(), out = [];
       if (q) {
         if (isLikelyURL(q)) {
           const target = /^https?:\\/\\//i.test(q) ? q : "https://" + q;
-          out.push({
-            group: "Navigate",
-            icon: "on-icon-globe",
-            label: "Open " + target,
-            sub: "Current Tab",
-            run: async () => {
-              await fetch("/api/navigate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url: target }) });
-              closeCmd();
-            },
-          });
+          out.push({ group: "Navigate", icon: "on-icon-globe", label: "Open " + target, sub: "Current Tab", run: async () => { await fetch("/api/navigate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url: target }) }); closeCmd(); } });
         }
-        out.push({
-          group: "Navigate",
-          icon: "on-icon-search",
-          label: 'Search "' + q + '"',
-          sub: (prefs.searchEngine || "duckduckgo").toUpperCase(),
-          run: async () => {
-            await fetch("/api/navigate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url: searchURL(q) }) });
-            closeCmd();
-          },
-        });
+        out.push({ group: "Navigate", icon: "on-icon-search", label: 'Search "' + q + '"', sub: (prefs.searchEngine || "duckduckgo").toUpperCase(), run: async () => { await fetch("/api/navigate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url: searchURL(q) }) }); closeCmd(); } });
       }
-
       const actions = [
         { icon: "on-icon-plus", label: "New Ephemeral Tab", kbd: "Tab", run: async () => { await fetch("/api/tabs/new", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url: prefs.newTabUrl || "https://duckduckgo.com" }) }); closeCmd(); } },
         { icon: "on-icon-shield-check", label: "Outgoing Requests", kbd: "Net", run: () => fetch("/api/action?cmd=open_inspector", { method: "POST" }) },
@@ -971,108 +701,50 @@ const cmdHtml = `<!doctype html>
         { icon: "on-icon-arrow-left", label: "Go Back", kbd: "Page", run: async () => { await fetch("/api/action?cmd=back", { method: "POST" }); closeCmd(); } },
         { icon: "on-icon-arrow-right", label: "Go Forward", kbd: "Page", run: async () => { await fetch("/api/action?cmd=forward", { method: "POST" }); closeCmd(); } },
       ];
-      actions.forEach((a) => {
-        if (!ql || a.label.toLowerCase().includes(ql) || (a.kbd || "").toLowerCase().includes(ql)) {
-          out.push({ group: "Commands", ...a });
-        }
-      });
-
+      actions.forEach((a) => { if (!ql || a.label.toLowerCase().includes(ql) || (a.kbd || "").toLowerCase().includes(ql)) out.push({ group: "Commands", ...a }); });
       tabs.forEach((t) => {
-        let host = "";
-        try { host = new URL(t.url).hostname; } catch {}
+        let host = ""; try { host = new URL(t.url).hostname; } catch {}
         if (!ql || (t.title || "").toLowerCase().includes(ql) || (t.url || "").toLowerCase().includes(ql)) {
-          out.push({
-            group: "Open Tabs",
-            icon: "on-icon-globe",
-            label: t.title || host || "New Tab",
-            sub: t.active ? "Active" : host,
-            run: async () => {
-              await fetch("/api/tabs/switch", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: t.id }) });
-              closeCmd();
-            },
-          });
+          out.push({ group: "Open Tabs", icon: "on-icon-globe", label: t.title || host || "New Tab", sub: t.active ? "Active" : host, run: async () => { await fetch("/api/tabs/switch", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: t.id }) }); closeCmd(); } });
         }
       });
-
       return out;
     }
-
     function render() {
       items = buildItems();
       if (activeIdx >= items.length) activeIdx = Math.max(0, items.length - 1);
-      if (!items.length) {
-        listEl.innerHTML = '<div style="padding:20px;text-align:center;font-size:12.5px;color:var(--br-muted)">No matching commands</div>';
-        return;
-      }
+      if (!items.length) { listEl.innerHTML = '<div style="padding:20px;text-align:center;font-size:12.5px;color:var(--br-muted)">No matching commands</div>'; return; }
       let lastGroup = "";
       listEl.innerHTML = items.map((it, idx) => {
         let head = "";
-        if (it.group !== lastGroup) {
-          lastGroup = it.group;
-          head = \`<div class="cmd-group">\${esc(it.group)}</div>\`;
-        }
-        return head + \`
-          <button type="button" class="on-cmd-item" data-idx="\${idx}" data-active="\${idx === activeIdx}">
-            <span class="cmd-left"><i class="on-icon \${esc(it.icon)}" style="--on-icon-size:14px;color:var(--br-muted)" aria-hidden="true"></i><span>\${esc(it.label)}</span></span>
-            \${it.kbd ? \`<span class="cmd-kbd">\${esc(it.kbd)}</span>\` : (it.sub ? \`<span class="cmd-sub">\${esc(it.sub)}</span>\` : "")}
-          </button>\`;
+        if (it.group !== lastGroup) { lastGroup = it.group; head = \`<div class="cmd-group">\${esc(it.group)}</div>\`; }
+        return head + \`<button type="button" class="on-cmd-item" data-idx="\${idx}" data-active="\${idx === activeIdx}"><span class="cmd-left"><i class="on-icon \${esc(it.icon)}" style="--on-icon-size:14px;color:var(--br-muted)" aria-hidden="true"></i><span>\${esc(it.label)}</span></span>\${it.kbd ? \`<kbd class="on-kbd">\${esc(it.kbd)}</kbd>\` : (it.sub ? \`<span class="cmd-sub">\${esc(it.sub)}</span>\` : "")}</button>\`;
       }).join("");
       const activeEl = listEl.querySelector('[data-active="true"]');
       if (activeEl) activeEl.scrollIntoView({ block: "nearest" });
     }
-
     async function refresh() {
       try {
-        const [t, p] = await Promise.all([
-          fetch("/api/tabs").then((r) => r.json()).catch(() => []),
-          fetch("/api/prefs").then((r) => r.json()).catch(() => prefs),
-        ]);
-        tabs = t || [];
-        prefs = p || prefs;
+        const [t, p] = await Promise.all([fetch("/api/tabs").then((r) => r.json()).catch(() => []), fetch("/api/prefs").then((r) => r.json()).catch(() => prefs)]);
+        tabs = t || []; prefs = p || prefs;
       } catch {}
       render();
     }
-
-    window.__openCmd = () => {
-      input.value = "";
-      activeIdx = 0;
-      refresh();
-      setTimeout(() => input.focus(), 10);
-    };
-
+    window.__openCmd = () => { input.value = ""; activeIdx = 0; refresh(); setTimeout(() => input.focus(), 10); };
     input.addEventListener("input", () => { activeIdx = 0; render(); });
     listEl.addEventListener("mousemove", (e) => {
       const btn = e.target.closest("[data-idx]");
       if (!btn) return;
       const idx = Number(btn.dataset.idx);
-      if (idx !== activeIdx) {
-        activeIdx = idx;
-        listEl.querySelectorAll(".on-cmd-item").forEach((el, i) => { el.dataset.active = String(i === activeIdx); });
-      }
+      if (idx !== activeIdx) { activeIdx = idx; listEl.querySelectorAll(".on-cmd-item").forEach((el, i) => { el.dataset.active = String(i === activeIdx); }); }
     });
-    listEl.addEventListener("click", (e) => {
-      const btn = e.target.closest("[data-idx]");
-      if (!btn) return;
-      const item = items[Number(btn.dataset.idx)];
-      if (item && item.run) item.run();
-    });
+    listEl.addEventListener("click", (e) => { const btn = e.target.closest("[data-idx]"); if (!btn) return; const item = items[Number(btn.dataset.idx)]; if (item && item.run) item.run(); });
     window.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k")) {
-        e.preventDefault();
-        closeCmd();
-      } else if (e.key === "ArrowDown") {
-        e.preventDefault();
-        if (items.length) { activeIdx = (activeIdx + 1) % items.length; render(); }
-      } else if (e.key === "ArrowUp") {
-        e.preventDefault();
-        if (items.length) { activeIdx = (activeIdx - 1 + items.length) % items.length; render(); }
-      } else if (e.key === "Enter") {
-        e.preventDefault();
-        const item = items[activeIdx];
-        if (item && item.run) item.run();
-      }
+      if (e.key === "Escape" || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k")) { e.preventDefault(); closeCmd(); }
+      else if (e.key === "ArrowDown") { e.preventDefault(); if (items.length) { activeIdx = (activeIdx + 1) % items.length; render(); } }
+      else if (e.key === "ArrowUp") { e.preventDefault(); if (items.length) { activeIdx = (activeIdx - 1 + items.length) % items.length; render(); } }
+      else if (e.key === "Enter") { e.preventDefault(); const item = items[activeIdx]; if (item && item.run) item.run(); }
     });
-
     refresh();
   </script>
 </body>
