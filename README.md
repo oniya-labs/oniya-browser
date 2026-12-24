@@ -8,6 +8,9 @@
 [![CI](https://github.com/oniya-labs/oniya-browser/actions/workflows/ci.yml/badge.svg)](https://github.com/oniya-labs/oniya-browser/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
+<br /><br />
+<img src="docs/screenshot.png" alt="Oniya Browser with Vertical Tabs" width="100%" />
+
 </div>
 
 ---
