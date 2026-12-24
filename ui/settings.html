@@ -154,8 +154,10 @@
         </div>
         <div class="b-card">
           <div class="b-head"><strong>Preferences</strong><span>Fine-tune browser behavior.</span></div>
-          <div class="pref-row"><div><strong>Match Webpage Theme</strong><span>Apply Dark/Light mode to sites</span></div><input id="chk-web-theme" class="on-switch" type="checkbox" /></div>
-          <div class="pref-row"><div><strong>Show Ephemeral Pill</strong><span>Badge inside address bar</span></div><input id="chk-pill" class="on-switch" type="checkbox" /></div>
+          <div class="pref-row" style="gap:10px"><div style="min-width:0;flex:1"><strong>Match Webpage Theme</strong><span>Apply Dark/Light mode to sites</span></div><input id="chk-web-theme" class="on-switch" type="checkbox" /></div>
+          <div class="pref-row" style="gap:10px"><div style="min-width:0;flex:1"><strong>Force Font</strong><span>Google Fonts or system</span></div><select id="sel-force-font" class="on-select" style="width:118px;height:30px;font-size:12px;padding:0 24px 0 9px;flex-shrink:0"><option value="none">Site Default</option><option value="dm-sans">DM Sans</option><option value="inter">Inter</option><option value="jakarta">Plus Jakarta</option><option value="space-grotesk">Space Grotesk</option><option value="jetbrains-mono">JetBrains Mono</option><option value="playfair">Playfair Display</option><option value="system">System UI</option><option value="serif">Serif</option><option value="mono">Monospace</option><option value="custom">Google Font...</option></select></div>
+          <div id="row-custom-font" hidden style="padding:2px 0 4px"><input id="inp-custom-font" class="on-input" type="text" style="height:30px;font-size:12px" placeholder="Google Font name (e.g. Poppins, Lora)" /></div>
+          <div class="pref-row" style="gap:10px"><div style="min-width:0;flex:1"><strong>Show Ephemeral Pill</strong><span>Badge inside address bar</span></div><input id="chk-pill" class="on-switch" type="checkbox" /></div>
         </div>
       </div>
 
@@ -307,6 +309,11 @@
       document.getElementById("chk-dock-float").checked = !!prefs.dockFloat;
       document.getElementById("card-dock-float").hidden = prefs.layout !== "dock";
       document.getElementById("card-position").hidden = prefs.layout === "dock" && !!prefs.dockFloat;
+      const ff = prefs.forceFont || "none";
+      const isCustomFf = ff.startsWith("custom:");
+      document.getElementById("sel-force-font").value = isCustomFf ? "custom" : ff;
+      document.getElementById("row-custom-font").hidden = !isCustomFf;
+      document.getElementById("inp-custom-font").value = isCustomFf ? ff.slice(7) : "";
       document.getElementById("sel-search").value = prefs.searchEngine || "duckduckgo_lite";
       document.getElementById("inp-newtab").value = prefs.newTabUrl || "https://lite.duckduckgo.com/lite/";
     };
@@ -331,6 +338,22 @@
     document.getElementById("chk-web-theme").addEventListener("change", (e) => save({ webTheme: e.target.checked }));
     document.getElementById("chk-webgpu").addEventListener("change", (e) => save({ webgpu: e.target.checked }));
     document.getElementById("chk-dock-float").addEventListener("change", (e) => save(e.target.checked ? { dockFloat: true, position: "top" } : { dockFloat: false }));
+    document.getElementById("sel-force-font").addEventListener("change", (e) => {
+      const v = e.target.value || "none";
+      if (v === "custom") {
+        document.getElementById("row-custom-font").hidden = false;
+        const inp = document.getElementById("inp-custom-font");
+        inp.focus();
+        if (inp.value.trim()) save({ forceFont: "custom:" + inp.value.trim() });
+      } else {
+        document.getElementById("row-custom-font").hidden = true;
+        save({ forceFont: v });
+      }
+    });
+    document.getElementById("inp-custom-font").addEventListener("change", (e) => {
+      const name = e.target.value.trim();
+      if (name) save({ forceFont: "custom:" + name });
+    });
     document.getElementById("sel-search").addEventListener("change", (e) => { if (e.target.value) save({ searchEngine: e.target.value }); });
     document.getElementById("inp-newtab").addEventListener("change", (e) => save({ newTabUrl: e.target.value.trim() || "https://lite.duckduckgo.com/lite/" }));
     document.getElementById("s-close").addEventListener("click", () => fetch("/api/action?cmd=close_settings", { method: "POST" }).catch(() => {}));

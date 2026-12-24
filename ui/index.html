@@ -76,8 +76,8 @@
     .tab-x { -webkit-app-region: no-drag; width: 18px; height: 18px; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; opacity: 0; flex-shrink: 0; transition: opacity 120ms ease, background 120ms ease; }
     .tab-chip:hover .tab-x { opacity: 0.7; }
     .tab-x:hover { opacity: 1 !important; background: var(--br-hover); }
-    .tab-fav { width: 13px; height: 13px; border-radius: 3px; flex-shrink: 0; object-fit: contain; }
-    .tab-fav-fb { width: 13px; height: 13px; display: inline-flex; align-items: center; justify-content: center; color: var(--br-muted); flex-shrink: 0; }
+    .tab-fav { width: 13px; height: 13px; border-radius: 3px; flex-shrink: 0; object-fit: contain; pointer-events: none; -webkit-user-drag: none; }
+    .tab-fav-fb { width: 13px; height: 13px; display: inline-flex; align-items: center; justify-content: center; color: var(--br-muted); flex-shrink: 0; pointer-events: none; }
     .omni-display { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; cursor: text; }
     .omni-host { color: var(--br-fg); font-weight: 500; }
     .omni-path { color: var(--br-muted); font-weight: 400; }
@@ -137,6 +137,29 @@
     body.dock #menu-btn { order: 7; width: 28px; height: 28px; border-radius: 8px; }
     body.dock .win-controls { order: 8; padding: 0 0 0 6px; margin-left: 2px; border-left: 1px solid var(--br-border); gap: 1px; }
     body.dock .win-controls .br-icon-btn { width: 28px; height: 28px; border-radius: 8px; }
+    #dock-collapse { -webkit-app-region: no-drag; display: none; width: 28px; height: 28px; border-radius: 8px; }
+    #dock-pill-drag { -webkit-app-region: no-drag; -webkit-user-drag: none; display: none; align-items: center; gap: 6px; flex: 1; min-width: 0; height: 100%; padding: 0 6px; font-size: 12px; font-weight: 500; color: var(--br-fg); cursor: grab; user-select: none; }
+    #dock-pill-drag:active { cursor: grabbing; }
+    #dock-pill-fav { width: 14px; height: 14px; border-radius: 3px; flex-shrink: 0; object-fit: contain; display: none; pointer-events: none; -webkit-user-drag: none; }
+    #dock-pill-fb { width: 14px; height: 14px; display: inline-flex; align-items: center; justify-content: center; color: var(--br-muted); flex-shrink: 0; pointer-events: none; }
+    #dock-pill-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #dock-pill-tabs { -webkit-app-region: no-drag; display: none; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border-radius: 999px; border: 1px solid var(--br-border); background: var(--br-omni); color: var(--br-fg); font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; flex-shrink: 0; }
+    #dock-pill-tabs:hover { background: var(--br-omni-hover); border-color: var(--br-border-strong); }
+    #dock-pill-next { -webkit-app-region: no-drag; display: none; width: 24px; height: 24px; border-radius: 999px; }
+    body.dock.dock-float #dock-collapse { display: inline-flex; order: 0; }
+    body.dock.dock-float.dock-collapsed { padding: 0 8px; gap: 4px; height: 36px; border-radius: 999px; justify-content: space-between; }
+    body.dock.dock-float.dock-collapsed #dock-pill-drag { display: flex; order: 1; }
+    body.dock.dock-float.dock-collapsed #dock-pill-tabs { display: inline-flex; order: 2; }
+    body.dock.dock-float.dock-collapsed #dock-pill-next { display: inline-flex; order: 3; }
+    body.dock.dock-float.dock-collapsed #dock-collapse { order: 4; border-radius: 999px; width: 26px; height: 26px; }
+    body.dock.dock-float.dock-collapsed #btn-back,
+    body.dock.dock-float.dock-collapsed #btn-fwd,
+    body.dock.dock-float.dock-collapsed #btn-reload,
+    body.dock.dock-float.dock-collapsed .omnibox,
+    body.dock.dock-float.dock-collapsed .tabs-scroll,
+    body.dock.dock-float.dock-collapsed #btn-new-tab,
+    body.dock.dock-float.dock-collapsed #menu-btn,
+    body.dock.dock-float.dock-collapsed .win-controls { display: none !important; }
     body.hide-pill .omnibox-pill { display: none; }
     /* Vertical Sidebar Tabs (Arc / Zen style) — proper horizontal button row! */
     body.vertical { flex-direction: column; height: 100vh; padding: 8px 10px 10px; gap: 8px; background: var(--br-strip); border-right: 1px solid var(--br-border); box-sizing: border-box; }
@@ -195,11 +218,15 @@
     </div>
   </div>
   <form id="nav-form" class="nav-row">
+    <button id="dock-collapse" class="br-icon-btn" type="button" title="Collapse / Expand Dock" aria-label="Collapse Dock"><i class="on-icon on-icon-minimize" style="--on-icon-size:15px" aria-hidden="true"></i></button>
+    <div id="dock-pill-drag" title="Drag floating pill"><i class="on-icon on-icon-grip-v" style="--on-icon-size:15px;color:var(--br-muted);flex-shrink:0" aria-hidden="true"></i><img id="dock-pill-fav" draggable="false" alt="" /><span id="dock-pill-fb"><i class="on-icon on-icon-globe" style="--on-icon-size:14px" aria-hidden="true"></i></span><span id="dock-pill-label">Oniya</span></div>
+    <button id="dock-pill-tabs" type="button" title="Switch Tab (Ctrl+K)" aria-label="Open Tabs"><i class="on-icon on-icon-layers" style="--on-icon-size:12px;color:var(--br-accent)" aria-hidden="true"></i><span id="dock-pill-count">1</span></button>
+    <button id="dock-pill-next" class="br-icon-btn" type="button" title="Next Tab" aria-label="Next Tab"><i class="on-icon on-icon-chevron-right" style="--on-icon-size:14px" aria-hidden="true"></i></button>
     <button id="btn-back" class="br-icon-btn" type="button" title="Back" aria-label="Back"><i class="on-icon on-icon-arrow-left" style="--on-icon-size:18px" aria-hidden="true"></i></button>
     <button id="btn-fwd" class="br-icon-btn" type="button" title="Forward" aria-label="Forward"><i class="on-icon on-icon-arrow-right" style="--on-icon-size:18px" aria-hidden="true"></i></button>
     <button id="btn-reload" class="br-icon-btn" type="button" title="Reload" aria-label="Reload"><i class="on-icon on-icon-refresh" style="--on-icon-size:14px" aria-hidden="true"></i></button>
     <div class="omnibox" id="omnibox">
-      <span style="color:var(--br-muted);display:inline-flex;flex-shrink:0"><i class="on-icon on-icon-lock" style="--on-icon-size:14px" aria-hidden="true"></i></span>
+      <button id="btn-cert" class="br-icon-btn" style="width:22px;height:22px;border-radius:6px;color:var(--br-muted)" type="button" title="Connection &amp; Certificate Info" aria-label="Certificate Details"><i class="on-icon on-icon-lock" style="--on-icon-size:14px" aria-hidden="true"></i></button>
       <span id="omni-display" class="omni-display"><span class="omni-host">lite.duckduckgo.com</span></span>
       <input id="url-input" class="omnibox-input" type="text" placeholder="Search or enter website (e.g. google.com)" value="https://lite.duckduckgo.com/lite/" autocomplete="off" />
       <span class="omnibox-pill" title="Zero history, no persisted cookies, localStorage wiped on exit">Ephemeral</span>
@@ -233,6 +260,7 @@
       document.body.classList.toggle("dock-float", isDock && !!p.dockFloat);
       document.body.classList.toggle("vertical", isVert);
       document.body.classList.toggle("hide-pill", !p.showPill);
+      syncDockCollapseIcon();
     };
     fetch("/api/prefs").then((r) => r.json()).then((p) => { window.__applyPrefs(p); }).catch(() => {});
     const searchURL = (q) => {
@@ -253,6 +281,11 @@
         omniDisplay.innerHTML = `<span class="omni-host">${esc(raw || "")}</span>`;
       }
     }
+    const certBtn = document.getElementById("btn-cert");
+    if (certBtn) certBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      fetch("/api/action?cmd=open_cert", { method: "POST" }).catch(() => {});
+    });
     omniboxEl.addEventListener("click", (e) => {
       if (document.body.classList.contains("vertical") || document.body.classList.contains("dock")) {
         e.preventDefault();
@@ -277,7 +310,7 @@
         try {
           const u = new URL(t.url);
           if (u.protocol.startsWith("http")) {
-            fav = `<img class="tab-fav" src="${esc(u.origin)}/favicon.ico" alt="" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='inline-flex'" /><span class="tab-fav-fb" style="display:none"><i class="on-icon on-icon-globe" style="--on-icon-size:14px" aria-hidden="true"></i></span>`;
+            fav = `<img class="tab-fav" draggable="false" src="${esc(u.origin)}/favicon.ico" alt="" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='inline-flex'" /><span class="tab-fav-fb" style="display:none"><i class="on-icon on-icon-globe" style="--on-icon-size:14px" aria-hidden="true"></i></span>`;
           }
         } catch {}
         return `
@@ -291,9 +324,30 @@
       const vHost = document.getElementById("v-tabs-host");
       if (vHost) vHost.innerHTML = html;
       const active = tabs.find((t) => t.active);
+      window.__latestTabs = tabs;
+      const pc = document.getElementById("dock-pill-count");
+      if (pc) pc.textContent = String(tabs.length);
       if (active && document.activeElement !== urlInput && active.url) {
         urlInput.value = active.url;
         updateOmniDisplay(active.url);
+        const pl = document.getElementById("dock-pill-label");
+        if (pl) { try { pl.textContent = new URL(active.url).hostname || "Oniya"; } catch { pl.textContent = active.title || "Oniya"; } }
+        const pf = document.getElementById("dock-pill-fav");
+        const pfb = document.getElementById("dock-pill-fb");
+        if (pf && pfb) {
+          try {
+            const u = new URL(active.url);
+            if (u.protocol.startsWith("http")) {
+              pf.onerror = () => { pf.style.display = "none"; pfb.style.display = "inline-flex"; };
+              pf.onload = () => { pf.style.display = "block"; pfb.style.display = "none"; };
+              pf.src = u.origin + "/favicon.ico";
+            } else {
+              pf.style.display = "none"; pfb.style.display = "inline-flex";
+            }
+          } catch {
+            pf.style.display = "none"; pfb.style.display = "inline-flex";
+          }
+        }
       }
     }
 
@@ -311,11 +365,50 @@
     };
     tabsEl.addEventListener("click", onTabClick);
     document.getElementById("v-tabs-host").addEventListener("click", onTabClick);
+    const onTabDblClick = (e) => {
+      if (e.target.closest("[data-close-tab]")) return;
+      fetch("/api/action?cmd=open_cmd_url", { method: "POST" }).catch(() => {});
+    };
+    tabsEl.addEventListener("dblclick", onTabDblClick);
+    document.getElementById("v-tabs-host").addEventListener("dblclick", onTabDblClick);
     document.getElementById("v-new-tab").addEventListener("click", () => {
       fetch("/api/tabs/new", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url: currentPrefs.newTabUrl || "about:blank" }) }).catch(() => {});
     });
 
     document.getElementById("v-collapse").addEventListener("click", () => fetch("/api/action?cmd=toggle_collapse", { method: "POST" }).catch(() => {}));
+    const syncDockCollapseIcon = () => {
+      const btn = document.getElementById("dock-collapse");
+      if (!btn) return;
+      const ic = btn.querySelector(".on-icon");
+      if (ic) ic.className = "on-icon " + (document.body.classList.contains("dock-collapsed") ? "on-icon-maximize" : "on-icon-minimize");
+      fetch("/api/tabs").then((r) => r.json()).then(renderTabs).catch(() => {});
+    };
+    const dockColBtn = document.getElementById("dock-collapse");
+    if (dockColBtn) dockColBtn.addEventListener("click", () => fetch("/api/action?cmd=toggle_dock_collapse", { method: "POST" }).catch(() => {}));
+    const pillDrag = document.getElementById("dock-pill-drag");
+    if (pillDrag) {
+      let dDrag = null, dPend = { x: 0, y: 0 }, dBusy = false;
+      const dFlush = () => {
+        if (dBusy || (!dPend.x && !dPend.y)) return;
+        const { x, y } = dPend; dPend = { x: 0, y: 0 }; dBusy = true;
+        fetch("/api/dock/move?dx=" + x + "&dy=" + y, { method: "POST" }).catch(() => {}).finally(() => { dBusy = false; dFlush(); });
+      };
+      pillDrag.addEventListener("pointerdown", (e) => { e.stopPropagation(); dDrag = { x: e.screenX, y: e.screenY }; pillDrag.setPointerCapture(e.pointerId); });
+      pillDrag.addEventListener("pointermove", (e) => { if (!dDrag) return; e.stopPropagation(); dPend.x += e.screenX - dDrag.x; dPend.y += e.screenY - dDrag.y; dDrag = { x: e.screenX, y: e.screenY }; dFlush(); });
+      pillDrag.addEventListener("pointerup", (e) => { e.stopPropagation(); dDrag = null; });
+      pillDrag.addEventListener("dblclick", (e) => { e.stopPropagation(); fetch("/api/action?cmd=open_cmd_url", { method: "POST" }).catch(() => {}); });
+    }
+    const pillTabsBtn = document.getElementById("dock-pill-tabs");
+    if (pillTabsBtn) pillTabsBtn.addEventListener("click", () => fetch("/api/action?cmd=open_cmd_tabs", { method: "POST" }).catch(() => {}));
+    const pillNextBtn = document.getElementById("dock-pill-next");
+    if (pillNextBtn) pillNextBtn.addEventListener("click", async () => {
+      const list = await fetch("/api/tabs").then((r) => r.json()).catch(() => window.__latestTabs || []);
+      if (Array.isArray(list) && list.length) renderTabs(list);
+      if (!Array.isArray(list) || list.length < 2) return;
+      const idx = list.findIndex((t) => t.active);
+      const next = list[(idx + 1) % list.length];
+      if (next) fetch("/api/tabs/switch", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: next.id }) }).catch(() => {});
+    });
     document.getElementById("btn-new-tab").addEventListener("click", () => {
       fetch("/api/tabs/new", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url: currentPrefs.newTabUrl || "about:blank" }) }).catch(() => {});
     });
@@ -350,9 +443,9 @@
       const { x, y } = wPend; wPend = { x: 0, y: 0 }; wBusy = true;
       fetch("/api/window/move?dx=" + x + "&dy=" + y, { method: "POST" }).catch(() => {}).finally(() => { wBusy = false; flushWinMove(); });
     };
-    const isInteractive = (el) => el && el.closest("button, input, a, .tab-chip, .omnibox, .win-controls");
+    const isInteractive = (el) => el && el.closest("button, input, a, .tab-chip, .omnibox, .win-controls, #dock-pill-drag");
     document.body.addEventListener("pointerdown", (e) => {
-      if (e.button !== 0 || isInteractive(e.target)) return;
+      if (e.button !== 0 || isInteractive(e.target) || document.body.classList.contains("dock-collapsed")) return;
       wDrag = { x: e.screenX, y: e.screenY };
       document.body.setPointerCapture(e.pointerId);
     });

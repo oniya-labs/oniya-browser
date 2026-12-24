@@ -86,7 +86,7 @@
     listEl.classList.add("on-cmd-list");
     listEl.setAttribute("role", "listbox");
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-    let tabs = [], prefs = { searchEngine: "duckduckgo", newTabUrl: "https://duckduckgo.com", layout: "single", dark: true }, items = [], activeIdx = 0;
+    let tabs = [], prefs = { searchEngine: "duckduckgo", newTabUrl: "https://duckduckgo.com", layout: "single", dark: true }, items = [], activeIdx = 0, tabsFirst = false;
     const closeCmd = () => fetch("/api/action?cmd=close_cmd", { method: "POST" }).catch(() => {});
     const searchURL = (q) => {
       const e = prefs.searchEngine || "duckduckgo";
@@ -108,8 +108,8 @@
       const actions = [
         { icon: "on-icon-plus", label: "New Ephemeral Tab", kbd: "Tab", run: async () => { await fetch("/api/tabs/new", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url: prefs.newTabUrl || "https://duckduckgo.com" }) }); closeCmd(); } },
         { icon: "on-icon-shield-check", label: "Outgoing Requests", kbd: "Net", run: () => fetch("/api/action?cmd=open_inspector", { method: "POST" }) },
-        { icon: "on-icon-settings", label: "Browser Settings", kbd: "Prefs", run: () => fetch("/api/action?cmd=open_settings", { method: "POST" }) },
-        { icon: "on-icon-sun", label: prefs.dark ? "Switch to Light Theme" : "Switch to Dark Theme", kbd: "Theme", run: async () => { await fetch("/api/action?cmd=toggle_theme", { method: "POST" }); closeCmd(); } },
+        { icon: "on-icon-sliders", label: "Browser Settings", kbd: "Prefs", run: () => fetch("/api/action?cmd=open_settings", { method: "POST" }) },
+        { icon: prefs.dark ? "on-icon-sun" : "on-icon-moon", label: prefs.dark ? "Switch to Light Theme" : "Switch to Dark Theme", kbd: "Theme", run: async () => { await fetch("/api/action?cmd=toggle_theme", { method: "POST" }); closeCmd(); } },
         { icon: "on-icon-layout", label: "Layout: 2-Row Toolbar", kbd: "UI", run: async () => { await fetch("/api/prefs", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...prefs, layout: "standard", position: "top" }) }); closeCmd(); } },
         { icon: "on-icon-layout", label: "Layout: Single Bar", kbd: "UI", run: async () => { await fetch("/api/prefs", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...prefs, layout: "single", position: "top" }) }); closeCmd(); } },
         { icon: "on-icon-layout", label: "Layout: Vertical Tabs", kbd: "UI", run: async () => { await fetch("/api/prefs", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...prefs, layout: "vertical", position: "left" }) }); closeCmd(); } },
@@ -118,13 +118,17 @@
         { icon: "on-icon-arrow-left", label: "Go Back", kbd: "Page", run: async () => { await fetch("/api/action?cmd=back", { method: "POST" }); closeCmd(); } },
         { icon: "on-icon-arrow-right", label: "Go Forward", kbd: "Page", run: async () => { await fetch("/api/action?cmd=forward", { method: "POST" }); closeCmd(); } },
       ];
+      const pushTabs = () => {
+        tabs.forEach((t) => {
+          let host = ""; try { host = new URL(t.url).hostname; } catch {}
+          if (!ql || (t.title || "").toLowerCase().includes(ql) || (t.url || "").toLowerCase().includes(ql)) {
+            out.push({ group: "Open Tabs", icon: "on-icon-globe", label: t.title || host || "New Tab", sub: t.active ? "Active" : host, run: async () => { await fetch("/api/tabs/switch", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: t.id }) }); closeCmd(); } });
+          }
+        });
+      };
+      if (tabsFirst) pushTabs();
       actions.forEach((a) => { if (!ql || a.label.toLowerCase().includes(ql) || (a.kbd || "").toLowerCase().includes(ql)) out.push({ group: "Commands", ...a }); });
-      tabs.forEach((t) => {
-        let host = ""; try { host = new URL(t.url).hostname; } catch {}
-        if (!ql || (t.title || "").toLowerCase().includes(ql) || (t.url || "").toLowerCase().includes(ql)) {
-          out.push({ group: "Open Tabs", icon: "on-icon-globe", label: t.title || host || "New Tab", sub: t.active ? "Active" : host, run: async () => { await fetch("/api/tabs/switch", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: t.id }) }); closeCmd(); } });
-        }
-      });
+      if (!tabsFirst) pushTabs();
       return out;
     }
     function render() {
@@ -147,17 +151,19 @@
         const [t, p, pre] = await Promise.all(reqs);
         tabs = t || []; prefs = p || prefs;
         if (checkPrefill && pre && pre.url && !input.value) {
-          input.value = pre.url;
-          setTimeout(() => { input.focus(); const n = input.value.length; input.setSelectionRange(n, n); }, 10);
+          if (pre.url === "__TABS__") tabsFirst = true;
+          else input.value = pre.url;
         }
       } catch {}
       render();
+      setTimeout(() => { input.focus(); if (input.value) input.select(); }, 20);
     }
     window.__openCmd = (initialUrl) => {
-      input.value = initialUrl || "";
+      tabsFirst = initialUrl === "__TABS__";
+      input.value = tabsFirst ? "" : (initialUrl || "");
       activeIdx = 0;
       refresh(false);
-      setTimeout(() => { input.focus(); const n = input.value.length; input.setSelectionRange(n, n); }, 10);
+      setTimeout(() => { input.focus(); if (input.value) input.select(); }, 20);
     };
     input.addEventListener("input", () => { activeIdx = 0; render(); });
     listEl.addEventListener("mousemove", (e) => {

@@ -16,6 +16,12 @@ A privacy-first, **WebGPU-accelerated** standalone Chromium browser built with *
 - **OKLCH Themes & Palettes:** Driven by `oniya-themes.css`, `data-on-theme` (`dark`/`light`), and `data-on-palette` (`blue`, `emerald`, `violet`, `rose`, `amber`).
 - **Browser Chrome (`ui/index.html`):** Frameless window with 2-Row, Single Bar, and collapsible Vertical Tabs layouts, pixel-anchored `⋮` menu, and `Ctrl+K` Command Palette.
 
+## Quick Install (Linux / macOS / WSL)
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/oniya-labs/oniya-browser/main/install.sh | bash
+```
+
 ## Supported Targets (MIT Licensed)
 - Windows (`x86_64-pc-windows-msvc`, `aarch64-pc-windows-msvc`)
 - macOS (`aarch64-apple-darwin`)

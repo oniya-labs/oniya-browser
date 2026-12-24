@@ -11,6 +11,19 @@ use std::time::{SystemTime, UNIX_EPOCH};
 #[folder = "ui/"]
 struct UiAssets;
 
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct CertInfo {
+    pub url: String,
+    pub host: String,
+    pub secure: bool,
+    pub protocol: String,
+    pub status: String,
+    pub subject: String,
+    pub issuer: String,
+    pub valid_from: String,
+    pub valid_until: String,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OutgoingRequest {
@@ -66,6 +79,8 @@ pub struct UiPrefs {
     pub scale: f64,
     #[serde(default)]
     pub dock_float: bool,
+    #[serde(default = "default_force_font")]
+    pub force_font: String,
 }
 
 fn default_layout() -> String {
@@ -89,6 +104,9 @@ fn default_scale() -> f64 {
 fn default_true() -> bool {
     true
 }
+fn default_force_font() -> String {
+    "none".into()
+}
 
 impl Default for UiPrefs {
     fn default() -> Self {
@@ -104,6 +122,7 @@ impl Default for UiPrefs {
             web_theme: false,
             scale: 1.0,
             dock_float: false,
+            force_font: default_force_font(),
         }
     }
 }
@@ -166,6 +185,7 @@ pub enum BrowserCmd {
     Dpi(f64),
     ModalMove { dx: f64, dy: f64 },
     WindowMove { dx: f64, dy: f64 },
+    DockMove { dx: f64, dy: f64 },
     PrefsUpdated(UiPrefs),
 }
 
@@ -174,6 +194,7 @@ pub struct AppState {
     pub blocklist: Mutex<Vec<BlockEntry>>,
     pub tabs: Mutex<Vec<TabInfo>>,
     pub prefs: Mutex<UiPrefs>,
+    pub cert: Mutex<CertInfo>,
     pub cmd_prefill: Mutex<Option<String>>,
     clients: Mutex<Vec<mpsc::Sender<String>>>,
     cmd_tx: mpsc::Sender<BrowserCmd>,
@@ -186,6 +207,7 @@ impl AppState {
             blocklist: Mutex::new(Vec::new()),
             tabs: Mutex::new(Vec::new()),
             prefs: Mutex::new(prefs),
+            cert: Mutex::new(CertInfo::default()),
             cmd_prefill: Mutex::new(None),
             clients: Mutex::new(Vec::new()),
             cmd_tx,
@@ -547,6 +569,11 @@ fn handle_conn(mut stream: TcpStream, state: Arc<AppState>) -> std::io::Result<(
             let json = serde_json::to_string(&*tabs).unwrap_or_else(|_| "[]".into());
             write_json(&mut stream, 200, &json)
         }
+        ("GET", "/api/cert") => {
+            let cert = state.cert.lock().unwrap();
+            let json = serde_json::to_string(&*cert).unwrap_or_else(|_| "{}".into());
+            write_json(&mut stream, 200, &json)
+        }
         ("GET", "/api/cmd-prefill") => {
             let url = state.cmd_prefill.lock().unwrap().take();
             let json = serde_json::to_string(&serde_json::json!({ "url": url }))
@@ -586,6 +613,16 @@ fn handle_conn(mut stream: TcpStream, state: Arc<AppState>) -> std::io::Result<(
                     state.send_cmd(BrowserCmd::CloseTab(req.id));
                 }
             }
+            write_json(&mut stream, 200, r#"{"ok":true}"#)
+        }
+        ("POST", "/api/dock/move") => {
+            let dx = query_param(&query, "dx")
+                .and_then(|v| v.parse::<f64>().ok())
+                .unwrap_or(0.0);
+            let dy = query_param(&query, "dy")
+                .and_then(|v| v.parse::<f64>().ok())
+                .unwrap_or(0.0);
+            state.send_cmd(BrowserCmd::DockMove { dx, dy });
             write_json(&mut stream, 200, r#"{"ok":true}"#)
         }
         _ => {

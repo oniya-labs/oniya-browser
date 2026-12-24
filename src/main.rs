@@ -71,6 +71,8 @@ struct Controller {
     base_url: String,
     prefs: UiPrefs,
     sidebar_collapsed: bool,
+    dock_collapsed: bool,
+    dock_pos: Option<(i32, i32)>,
     saved_bounds: Option<Rect>,
     main_window: Option<Window>,
     toolbar_view: Option<BrowserView>,
@@ -84,6 +86,7 @@ struct Controller {
     inspector_popup: Option<PopupWin>,
     settings_popup: Option<PopupWin>,
     cmd_popup: Option<PopupWin>,
+    cert_popup: Option<PopupWin>,
     dock_overlay: Option<OverlayController>,
 }
 
@@ -96,6 +99,8 @@ impl Controller {
             base_url,
             prefs,
             sidebar_collapsed: false,
+            dock_collapsed: false,
+            dock_pos: None,
             saved_bounds: None,
             main_window: None,
             toolbar_view: None,
@@ -109,6 +114,7 @@ impl Controller {
             inspector_popup: None,
             settings_popup: None,
             cmd_popup: None,
+            cert_popup: None,
             dock_overlay: None,
         }
     }
@@ -208,6 +214,7 @@ impl Controller {
              document.body.classList.toggle('raycast',{single});\
              document.body.classList.toggle('dock',{dock});\
              document.body.classList.toggle('dock-float',{dfloat});\
+             document.body.classList.toggle('dock-collapsed',{dcol});\
              document.body.classList.toggle('vertical',{vert});\
              document.body.classList.toggle('v-collapsed',{vcol});\
              document.body.classList.toggle('hide-pill',{hp});\
@@ -221,6 +228,7 @@ impl Controller {
             single = is_single,
             dock = is_dock,
             dfloat = is_dock_float,
+            dcol = is_dock_float && self.dock_collapsed,
             vert = is_vert,
             vcol = is_vert && self.sidebar_collapsed,
             hp = !self.prefs.show_pill,
@@ -243,6 +251,7 @@ impl Controller {
             &self.inspector_popup,
             &self.settings_popup,
             &self.cmd_popup,
+            &self.cert_popup,
         ]
         .into_iter()
         .flatten()
@@ -252,10 +261,15 @@ impl Controller {
         }
 
         let wt_js = webpage_theme_js(self.prefs.dark, self.prefs.web_theme);
-        let dp_js = dock_pad_js(self.prefs.layout == "dock" && self.prefs.dock_float, self.prefs.dark);
+        let dp_js = dock_pad_js(
+            self.prefs.layout == "dock" && self.prefs.dock_float && !self.dock_collapsed,
+            self.prefs.dark,
+        );
+        let ff_js = force_font_js(&self.prefs.force_font);
         for t in &self.tabs {
             Self::exec_js(t.view.browser(), &wt_js);
             Self::exec_js(t.view.browser(), &dp_js);
+            Self::exec_js(t.view.browser(), &ff_js);
             apply_zoom(t.view.browser(), zoom);
         }
     }
@@ -267,6 +281,102 @@ fn apply_zoom(browser: Option<Browser>, zoom: f64) {
             h.set_zoom_level(zoom);
         }
     }
+}
+
+fn format_basetime(bt: Basetime) -> String {
+    if bt.val <= 0 {
+        return "—".into();
+    }
+    let unix_secs = bt.val / 1_000_000 - 11_644_473_600;
+    if unix_secs <= 0 {
+        return "—".into();
+    }
+    let z = unix_secs.div_euclid(86_400) + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+    let y = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let yr = if m <= 2 { y + 1 } else { y };
+    format!("{yr:04}-{m:02}-{d:02}")
+}
+
+fn update_cert_info(ctrl: &SharedCtrl) {
+    let (browser, url, state) = {
+        let c = ctrl.borrow();
+        (c.active_browser(), c.active_url(), c.state.clone())
+    };
+    let host = url
+        .split("://")
+        .nth(1)
+        .unwrap_or(&url)
+        .split('/')
+        .next()
+        .unwrap_or("")
+        .to_string();
+    let mut info = server::CertInfo {
+        url: url.clone(),
+        host,
+        secure: url.starts_with("https://"),
+        protocol: if url.starts_with("https://") { "TLS".into() } else { "HTTP".into() },
+        status: if url.starts_with("https://") { "Valid Certificate".into() } else { "Not Encrypted".into() },
+        subject: "—".into(),
+        issuer: "—".into(),
+        valid_from: "—".into(),
+        valid_until: "—".into(),
+    };
+    if let Some(b) = browser {
+        if let Some(h) = b.host() {
+            if let Some(nav) = h.visible_navigation_entry() {
+                if let Some(ssl) = nav.sslstatus() {
+                    info.secure = ssl.is_secure_connection() != 0;
+                    let ver = ssl.sslversion();
+                    info.protocol = if ver == SslVersion::TLS1_3 {
+                        "TLS 1.3".into()
+                    } else if ver == SslVersion::TLS1_2 {
+                        "TLS 1.2".into()
+                    } else if ver == SslVersion::TLS1_1 {
+                        "TLS 1.1".into()
+                    } else if ver == SslVersion::TLS1 {
+                        "TLS 1.0".into()
+                    } else if ver == SslVersion::QUIC {
+                        "QUIC / TLS 1.3".into()
+                    } else if info.secure {
+                        "TLS".into()
+                    } else {
+                        "Plain HTTP".into()
+                    };
+                    info.status = if info.secure && ssl.cert_status().get_raw() == 0 {
+                        "Valid Certificate".into()
+                    } else if info.secure {
+                        "Certificate Warning".into()
+                    } else {
+                        "Not Encrypted".into()
+                    };
+                    if let Some(cert) = ssl.x509_certificate() {
+                        if let Some(sub) = cert.subject() {
+                            let s = CefString::from(&sub.display_name()).to_string();
+                            if !s.is_empty() {
+                                info.subject = s;
+                            }
+                        }
+                        if let Some(iss) = cert.issuer() {
+                            let s = CefString::from(&iss.display_name()).to_string();
+                            if !s.is_empty() {
+                                info.issuer = s;
+                            }
+                        }
+                        info.valid_from = format_basetime(cert.valid_start());
+                        info.valid_until = format_basetime(cert.valid_expiry());
+                    }
+                }
+            }
+        }
+    }
+    *state.cert.lock().unwrap() = info;
 }
 
 fn webpage_theme_js(dark: bool, enabled: bool) -> String {
@@ -293,6 +403,66 @@ if(!old){{
     )
 }
 
+fn force_font_js(font: &str) -> String {
+    if font == "none" || font.is_empty() {
+        return r#"(()=>{for(const id of["__oniya_force_font","__oniya_force_font_link"]){const e=document.getElementById(id);if(e)e.remove();}})();"#.into();
+    }
+    let (gf_name, stack, is_mono) = match font {
+        "dm-sans" => (Some("DM Sans"), r#""DM Sans", system-ui, -apple-system, sans-serif"#.to_string(), false),
+        "inter" => (Some("Inter"), r#""Inter", system-ui, -apple-system, sans-serif"#.to_string(), false),
+        "jakarta" => (Some("Plus Jakarta Sans"), r#""Plus Jakarta Sans", system-ui, -apple-system, sans-serif"#.to_string(), false),
+        "space-grotesk" => (Some("Space Grotesk"), r#""Space Grotesk", system-ui, -apple-system, sans-serif"#.to_string(), false),
+        "jetbrains-mono" => (Some("JetBrains Mono"), r#""JetBrains Mono", ui-monospace, monospace"#.to_string(), true),
+        "playfair" => (Some("Playfair Display"), r#""Playfair Display", Georgia, serif"#.to_string(), false),
+        "system" => (None, r#"system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif"#.to_string(), false),
+        "serif" => (None, r#"Georgia, "Times New Roman", serif"#.to_string(), false),
+        "mono" => (None, r#"ui-monospace, "Cascadia Mono", Consolas, monospace"#.to_string(), true),
+        other => {
+            let name = other.strip_prefix("custom:").unwrap_or(other).trim();
+            let clean: String = name
+                .chars()
+                .filter(|c| c.is_alphanumeric() || *c == ' ' || *c == '-')
+                .collect();
+            if clean.is_empty() {
+                return r#"(()=>{for(const id of["__oniya_force_font","__oniya_force_font_link"]){const e=document.getElementById(id);if(e)e.remove();}})();"#.into();
+            }
+            let stack = format!(r#""{clean}", system-ui, -apple-system, sans-serif"#);
+            return build_force_font_script(Some(&clean), &stack, false);
+        }
+    };
+    build_force_font_script(gf_name, &stack, is_mono)
+}
+
+fn build_force_font_script(gf_name: Option<&str>, stack: &str, is_mono: bool) -> String {
+    let sel = if is_mono {
+        r#"html, body, body *:not(i):not([class*="icon"]):not([class*="fa-"]):not(.material-icons)"#
+    } else {
+        r#"html, body, body *:not(i):not([class*="icon"]):not([class*="fa-"]):not(.material-icons):not(code):not(pre):not(kbd)"#
+    };
+    let link_js = match gf_name {
+        Some(name) => {
+            let q = name.replace(' ', "+");
+            let href = format!("https://fonts.googleapis.com/css2?family={q}:wght@400;500;600;700&display=swap");
+            format!(
+                r#"let l=document.getElementById("__oniya_force_font_link");if(!l){{l=document.createElement("link");l.id="__oniya_force_font_link";l.rel="stylesheet";(document.head||document.documentElement).appendChild(l);}}l.href={href};"#,
+                href = serde_json::to_string(&href).unwrap()
+            )
+        }
+        None => r#"const l=document.getElementById("__oniya_force_font_link");if(l)l.remove();"#.into(),
+    };
+    format!(
+        r#"(()=>{{
+{link_js}
+const id="__oniya_force_font";
+let s=document.getElementById(id);
+if(!s){{s=document.createElement("style");s.id=id;(document.head||document.documentElement).appendChild(s);}}
+s.textContent={css};
+}})();"#,
+        link_js = link_js,
+        css = serde_json::to_string(&format!("{sel}{{font-family:{stack}!important}}")).unwrap()
+    )
+}
+
 fn dock_pad_js(enabled: bool, dark: bool) -> String {
     if !enabled {
         return r#"(()=>{const e=document.getElementById("__oniya_dock_pad");if(e)e.remove();})();"#.into();
@@ -309,16 +479,34 @@ s.textContent="html{{position:relative!important;padding-top:76px!important;scro
     )
 }
 
-fn dock_float_bounds(wb: Rect, scale: f64, _pos: &str) -> Rect {
+fn dock_float_bounds(wb: Rect, scale: f64, collapsed: bool, pos: Option<(i32, i32)>) -> Rect {
     let s = scale.clamp(0.75, 2.5);
-    let w = ((1140.0 * s).round() as i32).min((wb.width - 32).max(560));
-    let h = (50.0 * s).round() as i32;
-    let x = ((wb.width - w) / 2).max(16);
-    Rect { x, y: 16, width: w, height: h }
+    let w = if collapsed {
+        (300.0 * s).round() as i32
+    } else {
+        ((1140.0 * s).round() as i32).min((wb.width - 32).max(560))
+    };
+    let h = if collapsed {
+        (44.0 * s).round() as i32
+    } else {
+        (50.0 * s).round() as i32
+    };
+    let max_x = (wb.width - w - 8).max(8);
+    let max_y = (wb.height - h - 8).max(8);
+    let (x, y) = if collapsed {
+        if let Some((px, py)) = pos {
+            (px.clamp(8, max_x), py.clamp(8, max_y))
+        } else {
+            (((wb.width - w) / 2).max(8), 16)
+        }
+    } else {
+        (((wb.width - w) / 2).max(16), 16)
+    };
+    Rect { x, y, width: w, height: h }
 }
 
 fn rebuild_layout(ctrl: &SharedCtrl) {
-    let (win, toolbar, content, tabs, active_id, is_vert, pos, is_dock_float, scale, old_overlay) = {
+    let (win, toolbar, content, tabs, active_id, is_vert, pos, is_dock_float, scale, old_overlay, dock_col, dock_pos) = {
         let mut c = ctrl.borrow_mut();
         let (Some(win), Some(toolbar), Some(content)) = (
             c.main_window.clone(),
@@ -330,6 +518,10 @@ fn rebuild_layout(ctrl: &SharedCtrl) {
         let tabs: Vec<(String, BrowserView)> =
             c.tabs.iter().map(|t| (t.id.clone(), t.view.clone())).collect();
         let df = c.prefs.layout == "dock" && c.prefs.dock_float;
+        if !df {
+            c.dock_collapsed = false;
+            c.dock_pos = None;
+        }
         (
             win,
             toolbar,
@@ -341,6 +533,8 @@ fn rebuild_layout(ctrl: &SharedCtrl) {
             df,
             c.prefs.scale,
             c.dock_overlay.take(),
+            c.dock_collapsed,
+            c.dock_pos,
         )
     };
 
@@ -396,7 +590,7 @@ fn rebuild_layout(ctrl: &SharedCtrl) {
         let mut tv: View = (&toolbar).into();
         toolbar.set_visible(1);
         if let Some(ov) = win.add_overlay_view(Some(&mut tv), DockingMode::CUSTOM, 1) {
-            let r = dock_float_bounds(win.bounds(), scale, &pos);
+            let r = dock_float_bounds(win.bounds(), scale, dock_col, dock_pos);
             ov.set_bounds(Some(&r));
             ov.set_visible(1);
             ctrl.borrow_mut().dock_overlay = Some(ov);
@@ -508,6 +702,7 @@ fn ensure_popup(ctrl: &SharedCtrl, kind: &'static str, path: &str, w: i32, h: i3
             "inspector" => c.inspector_popup.is_some(),
             "settings" => c.settings_popup.is_some(),
             "cmd" => c.cmd_popup.is_some(),
+            "cert" => c.cert_popup.is_some(),
             _ => true,
         }
     };
@@ -545,6 +740,7 @@ fn ensure_popup(ctrl: &SharedCtrl, kind: &'static str, path: &str, w: i32, h: i3
         "inspector" => c.inspector_popup = Some(pop),
         "settings" => c.settings_popup = Some(pop),
         "cmd" => c.cmd_popup = Some(pop),
+        "cert" => c.cert_popup = Some(pop),
         _ => {}
     }
 }
@@ -557,6 +753,7 @@ fn show_popup_at(ctrl: &SharedCtrl, kind: &'static str, x: i32, y: i32, w: i32, 
             "inspector" => c.inspector_popup.as_mut(),
             "settings" => c.settings_popup.as_mut(),
             "cmd" => c.cmd_popup.as_mut(),
+            "cert" => c.cert_popup.as_mut(),
             _ => None,
         };
         pop.map(|p| {
@@ -583,6 +780,7 @@ fn hide_popup(ctrl: &SharedCtrl, kind: &'static str, js: Option<&str>) {
             "inspector" => c.inspector_popup.as_mut(),
             "settings" => c.settings_popup.as_mut(),
             "cmd" => c.cmd_popup.as_mut(),
+            "cert" => c.cert_popup.as_mut(),
             _ => None,
         };
         pop.and_then(|p| {
@@ -665,7 +863,7 @@ fn handle_cmd(ctrl: &SharedCtrl, cmd: BrowserCmd) {
         }
         BrowserCmd::ModalMove { dx, dy } => {
             let c = ctrl.borrow();
-            for pop in [&c.inspector_popup, &c.settings_popup].into_iter().flatten() {
+            for pop in [&c.inspector_popup, &c.settings_popup, &c.cert_popup].into_iter().flatten() {
                 if !pop.visible {
                     continue;
                 }
@@ -692,6 +890,29 @@ fn handle_cmd(ctrl: &SharedCtrl, cmd: BrowserCmd) {
                     width: b.width,
                     height: b.height,
                 }));
+            }
+        }
+        BrowserCmd::DockMove { dx, dy } => {
+            let (win, ov, scale, col, cur_pos) = {
+                let c = ctrl.borrow();
+                (
+                    c.main_window.clone(),
+                    c.dock_overlay.clone(),
+                    c.prefs.scale,
+                    c.dock_collapsed,
+                    c.dock_pos,
+                )
+            };
+            if let (Some(w), Some(o)) = (win, ov) {
+                let wb = w.bounds();
+                let base = cur_pos.unwrap_or_else(|| {
+                    let r = dock_float_bounds(wb.clone(), scale, col, None);
+                    (r.x, r.y)
+                });
+                let next = (base.0 + dx as i32, base.1 + dy as i32);
+                let r = dock_float_bounds(wb, scale, col, Some(next));
+                ctrl.borrow_mut().dock_pos = Some((r.x, r.y));
+                o.set_bounds(Some(&r));
             }
         }
         BrowserCmd::PrefsUpdated(mut p) => {
@@ -826,6 +1047,30 @@ fn handle_cmd(ctrl: &SharedCtrl, cmd: BrowserCmd) {
                 }
             }
             "open_cmd" => open_cmd_with_url(ctrl, None),
+            "open_cmd_tabs" => open_cmd_with_url(ctrl, Some("__TABS__")),
+            "open_cert" => {
+                update_cert_info(ctrl);
+                let (wb, s) = {
+                    let c = ctrl.borrow();
+                    (
+                        c.main_window.as_ref().map(|w| w.bounds()).unwrap_or_default(),
+                        c.prefs.scale.clamp(0.75, 2.5),
+                    )
+                };
+                let w = ((420.0 * s).round() as i32).min((wb.width - 40).max(340));
+                let h = ((360.0 * s).round() as i32).min((wb.height - 40).max(300));
+                ensure_popup(ctrl, "cert", "cert.html", w, h);
+                show_popup_at(
+                    ctrl,
+                    "cert",
+                    wb.x + (wb.width - w) / 2,
+                    wb.y + (wb.height - h) / 2,
+                    w,
+                    h,
+                    Some("window.__refreshCert && window.__refreshCert();"),
+                );
+            }
+            "close_cert" => hide_popup(ctrl, "cert", None),
             "open_cmd_url" => {
                 let u = ctrl.borrow().active_url();
                 open_cmd_with_url(ctrl, Some(&u));
@@ -890,6 +1135,25 @@ fn handle_cmd(ctrl: &SharedCtrl, cmd: BrowserCmd) {
                     c.sidebar_collapsed = !c.sidebar_collapsed;
                 }
                 rebuild_layout(ctrl);
+                ctrl.borrow().apply_chrome_prefs();
+            }
+            "toggle_dock_collapse" => {
+                let (win, ov, scale, col, pos) = {
+                    let mut c = ctrl.borrow_mut();
+                    c.dock_collapsed = !c.dock_collapsed;
+                    (
+                        c.main_window.clone(),
+                        c.dock_overlay.clone(),
+                        c.prefs.scale,
+                        c.dock_collapsed,
+                        c.dock_pos,
+                    )
+                };
+                if let (Some(w), Some(o)) = (win, ov) {
+                    let r = dock_float_bounds(w.bounds(), scale, col, pos);
+                    o.set_bounds(Some(&r));
+                    o.set_visible(1);
+                }
                 ctrl.borrow().apply_chrome_prefs();
             }
             "toggle_theme" => {
@@ -1108,13 +1372,14 @@ wrap_load_handler! {
             if f.is_main() == 0 {
                 return;
             }
-            let (dark, web_theme, scale, dock_pad) = {
+            let (dark, web_theme, scale, dock_pad, force_font) = {
                 let c = self.ctrl.borrow();
                 (
                     c.prefs.dark,
                     c.prefs.web_theme,
                     c.prefs.scale,
-                    c.prefs.layout == "dock" && c.prefs.dock_float,
+                    c.prefs.layout == "dock" && c.prefs.dock_float && !c.dock_collapsed,
+                    c.prefs.force_font.clone(),
                 )
             };
             if (scale - 1.0).abs() > 0.01 {
@@ -1133,6 +1398,11 @@ wrap_load_handler! {
                 let dp = cef_str(&dock_pad_js(true, dark));
                 let url = cef_str("");
                 f.execute_java_script(Some(&dp), Some(&url), 0);
+            }
+            if force_font != "none" && !force_font.is_empty() {
+                let ff = cef_str(&force_font_js(&force_font));
+                let url = cef_str("");
+                f.execute_java_script(Some(&ff), Some(&url), 0);
             }
             let js = cef_str(
                 r#"(()=>{if(window.__oniyaSwipeInit)return;window.__oniyaSwipeInit=true;
@@ -1349,10 +1619,10 @@ wrap_window_delegate! {
                 let c = self.ctrl.borrow();
                 c.dock_overlay
                     .clone()
-                    .map(|ov| (ov, c.prefs.scale, c.prefs.position.clone()))
+                    .map(|ov| (ov, c.prefs.scale, c.dock_collapsed, c.dock_pos))
             };
-            if let Some((ov, scale, pos)) = ov_info {
-                let r = dock_float_bounds(win.bounds(), scale, &pos);
+            if let Some((ov, scale, col, pos)) = ov_info {
+                let r = dock_float_bounds(win.bounds(), scale, col, pos);
                 ov.set_bounds(Some(&r));
                 ov.set_visible(1);
             }
@@ -1366,7 +1636,7 @@ wrap_window_delegate! {
                     c.content_panel.clone(),
                     c.dock_overlay
                         .clone()
-                        .map(|ov| (ov, c.prefs.scale, c.prefs.position.clone())),
+                        .map(|ov| (ov, c.prefs.scale, c.dock_collapsed, c.dock_pos)),
                 )
             };
             if let Some(p) = content {
@@ -1374,8 +1644,8 @@ wrap_window_delegate! {
             }
             if let Some(w) = win {
                 w.layout();
-                if let Some((ov, scale, pos)) = ov_info {
-                    let r = dock_float_bounds(w.bounds(), scale, &pos);
+                if let Some((ov, scale, col, pos)) = ov_info {
+                    let r = dock_float_bounds(w.bounds(), scale, col, pos);
                     ov.set_bounds(Some(&r));
                     ov.set_visible(1);
                 }
@@ -1385,7 +1655,7 @@ wrap_window_delegate! {
         fn on_window_destroyed(&self, _window: Option<&mut Window>) {
             let pops: Vec<Window> = {
                 let c = self.ctrl.borrow();
-                [&c.menu_popup, &c.inspector_popup, &c.settings_popup, &c.cmd_popup]
+                [&c.menu_popup, &c.inspector_popup, &c.settings_popup, &c.cmd_popup, &c.cert_popup]
                     .into_iter()
                     .flatten()
                     .map(|p| p.window.clone())
@@ -1456,6 +1726,7 @@ wrap_window_delegate! {
                     "cmd" => Some("close_cmd"),
                     "settings" => Some("close_settings"),
                     "inspector" => Some("close_inspector"),
+                    "cert" => Some("close_cert"),
                     _ => None,
                 };
                 if let Some(c) = cmd {

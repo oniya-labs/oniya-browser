@@ -125,8 +125,8 @@ const toolbarHtml = `<!doctype html>
     .tab-x { -webkit-app-region: no-drag; width: 18px; height: 18px; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; opacity: 0; flex-shrink: 0; transition: opacity 120ms ease, background 120ms ease; }
     .tab-chip:hover .tab-x { opacity: 0.7; }
     .tab-x:hover { opacity: 1 !important; background: var(--br-hover); }
-    .tab-fav { width: 13px; height: 13px; border-radius: 3px; flex-shrink: 0; object-fit: contain; }
-    .tab-fav-fb { width: 13px; height: 13px; display: inline-flex; align-items: center; justify-content: center; color: var(--br-muted); flex-shrink: 0; }
+    .tab-fav { width: 13px; height: 13px; border-radius: 3px; flex-shrink: 0; object-fit: contain; pointer-events: none; -webkit-user-drag: none; }
+    .tab-fav-fb { width: 13px; height: 13px; display: inline-flex; align-items: center; justify-content: center; color: var(--br-muted); flex-shrink: 0; pointer-events: none; }
     .omni-display { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; cursor: text; }
     .omni-host { color: var(--br-fg); font-weight: 500; }
     .omni-path { color: var(--br-muted); font-weight: 400; }
@@ -186,6 +186,29 @@ const toolbarHtml = `<!doctype html>
     body.dock #menu-btn { order: 7; width: 28px; height: 28px; border-radius: 8px; }
     body.dock .win-controls { order: 8; padding: 0 0 0 6px; margin-left: 2px; border-left: 1px solid var(--br-border); gap: 1px; }
     body.dock .win-controls .br-icon-btn { width: 28px; height: 28px; border-radius: 8px; }
+    #dock-collapse { -webkit-app-region: no-drag; display: none; width: 28px; height: 28px; border-radius: 8px; }
+    #dock-pill-drag { -webkit-app-region: no-drag; -webkit-user-drag: none; display: none; align-items: center; gap: 6px; flex: 1; min-width: 0; height: 100%; padding: 0 6px; font-size: 12px; font-weight: 500; color: var(--br-fg); cursor: grab; user-select: none; }
+    #dock-pill-drag:active { cursor: grabbing; }
+    #dock-pill-fav { width: 14px; height: 14px; border-radius: 3px; flex-shrink: 0; object-fit: contain; display: none; pointer-events: none; -webkit-user-drag: none; }
+    #dock-pill-fb { width: 14px; height: 14px; display: inline-flex; align-items: center; justify-content: center; color: var(--br-muted); flex-shrink: 0; pointer-events: none; }
+    #dock-pill-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #dock-pill-tabs { -webkit-app-region: no-drag; display: none; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border-radius: 999px; border: 1px solid var(--br-border); background: var(--br-omni); color: var(--br-fg); font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; flex-shrink: 0; }
+    #dock-pill-tabs:hover { background: var(--br-omni-hover); border-color: var(--br-border-strong); }
+    #dock-pill-next { -webkit-app-region: no-drag; display: none; width: 24px; height: 24px; border-radius: 999px; }
+    body.dock.dock-float #dock-collapse { display: inline-flex; order: 0; }
+    body.dock.dock-float.dock-collapsed { padding: 0 8px; gap: 4px; height: 36px; border-radius: 999px; justify-content: space-between; }
+    body.dock.dock-float.dock-collapsed #dock-pill-drag { display: flex; order: 1; }
+    body.dock.dock-float.dock-collapsed #dock-pill-tabs { display: inline-flex; order: 2; }
+    body.dock.dock-float.dock-collapsed #dock-pill-next { display: inline-flex; order: 3; }
+    body.dock.dock-float.dock-collapsed #dock-collapse { order: 4; border-radius: 999px; width: 26px; height: 26px; }
+    body.dock.dock-float.dock-collapsed #btn-back,
+    body.dock.dock-float.dock-collapsed #btn-fwd,
+    body.dock.dock-float.dock-collapsed #btn-reload,
+    body.dock.dock-float.dock-collapsed .omnibox,
+    body.dock.dock-float.dock-collapsed .tabs-scroll,
+    body.dock.dock-float.dock-collapsed #btn-new-tab,
+    body.dock.dock-float.dock-collapsed #menu-btn,
+    body.dock.dock-float.dock-collapsed .win-controls { display: none !important; }
     body.hide-pill .omnibox-pill { display: none; }
     /* Vertical Sidebar Tabs (Arc / Zen style) — proper horizontal button row! */
     body.vertical { flex-direction: column; height: 100vh; padding: 8px 10px 10px; gap: 8px; background: var(--br-strip); border-right: 1px solid var(--br-border); box-sizing: border-box; }
@@ -244,11 +267,15 @@ const toolbarHtml = `<!doctype html>
     </div>
   </div>
   <form id="nav-form" class="nav-row">
+    <button id="dock-collapse" class="br-icon-btn" type="button" title="Collapse / Expand Dock" aria-label="Collapse Dock"><i class="on-icon on-icon-minimize" style="--on-icon-size:15px" aria-hidden="true"></i></button>
+    <div id="dock-pill-drag" title="Drag floating pill"><i class="on-icon on-icon-grip-v" style="--on-icon-size:15px;color:var(--br-muted);flex-shrink:0" aria-hidden="true"></i><img id="dock-pill-fav" draggable="false" alt="" /><span id="dock-pill-fb">${ICONS.globe}</span><span id="dock-pill-label">Oniya</span></div>
+    <button id="dock-pill-tabs" type="button" title="Switch Tab (Ctrl+K)" aria-label="Open Tabs"><i class="on-icon on-icon-layers" style="--on-icon-size:12px;color:var(--br-accent)" aria-hidden="true"></i><span id="dock-pill-count">1</span></button>
+    <button id="dock-pill-next" class="br-icon-btn" type="button" title="Next Tab" aria-label="Next Tab"><i class="on-icon on-icon-chevron-right" style="--on-icon-size:14px" aria-hidden="true"></i></button>
     <button id="btn-back" class="br-icon-btn" type="button" title="Back" aria-label="Back">${ICONS.back}</button>
     <button id="btn-fwd" class="br-icon-btn" type="button" title="Forward" aria-label="Forward">${ICONS.fwd}</button>
     <button id="btn-reload" class="br-icon-btn" type="button" title="Reload" aria-label="Reload">${ICONS.reload}</button>
     <div class="omnibox" id="omnibox">
-      <span style="color:var(--br-muted);display:inline-flex;flex-shrink:0">${ICONS.lock}</span>
+      <button id="btn-cert" class="br-icon-btn" style="width:22px;height:22px;border-radius:6px;color:var(--br-muted)" type="button" title="Connection &amp; Certificate Info" aria-label="Certificate Details">${ICONS.lock}</button>
       <span id="omni-display" class="omni-display"><span class="omni-host">lite.duckduckgo.com</span></span>
       <input id="url-input" class="omnibox-input" type="text" placeholder="Search or enter website (e.g. google.com)" value="https://lite.duckduckgo.com/lite/" autocomplete="off" />
       <span class="omnibox-pill" title="Zero history, no persisted cookies, localStorage wiped on exit">Ephemeral</span>
@@ -282,6 +309,7 @@ const toolbarHtml = `<!doctype html>
       document.body.classList.toggle("dock-float", isDock && !!p.dockFloat);
       document.body.classList.toggle("vertical", isVert);
       document.body.classList.toggle("hide-pill", !p.showPill);
+      syncDockCollapseIcon();
     };
     fetch("/api/prefs").then((r) => r.json()).then((p) => { window.__applyPrefs(p); }).catch(() => {});
     const searchURL = (q) => {
@@ -302,6 +330,11 @@ const toolbarHtml = `<!doctype html>
         omniDisplay.innerHTML = \`<span class="omni-host">\${esc(raw || "")}</span>\`;
       }
     }
+    const certBtn = document.getElementById("btn-cert");
+    if (certBtn) certBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      fetch("/api/action?cmd=open_cert", { method: "POST" }).catch(() => {});
+    });
     omniboxEl.addEventListener("click", (e) => {
       if (document.body.classList.contains("vertical") || document.body.classList.contains("dock")) {
         e.preventDefault();
@@ -326,7 +359,7 @@ const toolbarHtml = `<!doctype html>
         try {
           const u = new URL(t.url);
           if (u.protocol.startsWith("http")) {
-            fav = \`<img class="tab-fav" src="\${esc(u.origin)}/favicon.ico" alt="" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='inline-flex'" /><span class="tab-fav-fb" style="display:none">${ICONS.globe}</span>\`;
+            fav = \`<img class="tab-fav" draggable="false" src="\${esc(u.origin)}/favicon.ico" alt="" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='inline-flex'" /><span class="tab-fav-fb" style="display:none">${ICONS.globe}</span>\`;
           }
         } catch {}
         return \`
@@ -340,9 +373,30 @@ const toolbarHtml = `<!doctype html>
       const vHost = document.getElementById("v-tabs-host");
       if (vHost) vHost.innerHTML = html;
       const active = tabs.find((t) => t.active);
+      window.__latestTabs = tabs;
+      const pc = document.getElementById("dock-pill-count");
+      if (pc) pc.textContent = String(tabs.length);
       if (active && document.activeElement !== urlInput && active.url) {
         urlInput.value = active.url;
         updateOmniDisplay(active.url);
+        const pl = document.getElementById("dock-pill-label");
+        if (pl) { try { pl.textContent = new URL(active.url).hostname || "Oniya"; } catch { pl.textContent = active.title || "Oniya"; } }
+        const pf = document.getElementById("dock-pill-fav");
+        const pfb = document.getElementById("dock-pill-fb");
+        if (pf && pfb) {
+          try {
+            const u = new URL(active.url);
+            if (u.protocol.startsWith("http")) {
+              pf.onerror = () => { pf.style.display = "none"; pfb.style.display = "inline-flex"; };
+              pf.onload = () => { pf.style.display = "block"; pfb.style.display = "none"; };
+              pf.src = u.origin + "/favicon.ico";
+            } else {
+              pf.style.display = "none"; pfb.style.display = "inline-flex";
+            }
+          } catch {
+            pf.style.display = "none"; pfb.style.display = "inline-flex";
+          }
+        }
       }
     }
 
@@ -360,11 +414,50 @@ const toolbarHtml = `<!doctype html>
     };
     tabsEl.addEventListener("click", onTabClick);
     document.getElementById("v-tabs-host").addEventListener("click", onTabClick);
+    const onTabDblClick = (e) => {
+      if (e.target.closest("[data-close-tab]")) return;
+      fetch("/api/action?cmd=open_cmd_url", { method: "POST" }).catch(() => {});
+    };
+    tabsEl.addEventListener("dblclick", onTabDblClick);
+    document.getElementById("v-tabs-host").addEventListener("dblclick", onTabDblClick);
     document.getElementById("v-new-tab").addEventListener("click", () => {
       fetch("/api/tabs/new", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url: currentPrefs.newTabUrl || "about:blank" }) }).catch(() => {});
     });
 
     document.getElementById("v-collapse").addEventListener("click", () => fetch("/api/action?cmd=toggle_collapse", { method: "POST" }).catch(() => {}));
+    const syncDockCollapseIcon = () => {
+      const btn = document.getElementById("dock-collapse");
+      if (!btn) return;
+      const ic = btn.querySelector(".on-icon");
+      if (ic) ic.className = "on-icon " + (document.body.classList.contains("dock-collapsed") ? "on-icon-maximize" : "on-icon-minimize");
+      fetch("/api/tabs").then((r) => r.json()).then(renderTabs).catch(() => {});
+    };
+    const dockColBtn = document.getElementById("dock-collapse");
+    if (dockColBtn) dockColBtn.addEventListener("click", () => fetch("/api/action?cmd=toggle_dock_collapse", { method: "POST" }).catch(() => {}));
+    const pillDrag = document.getElementById("dock-pill-drag");
+    if (pillDrag) {
+      let dDrag = null, dPend = { x: 0, y: 0 }, dBusy = false;
+      const dFlush = () => {
+        if (dBusy || (!dPend.x && !dPend.y)) return;
+        const { x, y } = dPend; dPend = { x: 0, y: 0 }; dBusy = true;
+        fetch("/api/dock/move?dx=" + x + "&dy=" + y, { method: "POST" }).catch(() => {}).finally(() => { dBusy = false; dFlush(); });
+      };
+      pillDrag.addEventListener("pointerdown", (e) => { e.stopPropagation(); dDrag = { x: e.screenX, y: e.screenY }; pillDrag.setPointerCapture(e.pointerId); });
+      pillDrag.addEventListener("pointermove", (e) => { if (!dDrag) return; e.stopPropagation(); dPend.x += e.screenX - dDrag.x; dPend.y += e.screenY - dDrag.y; dDrag = { x: e.screenX, y: e.screenY }; dFlush(); });
+      pillDrag.addEventListener("pointerup", (e) => { e.stopPropagation(); dDrag = null; });
+      pillDrag.addEventListener("dblclick", (e) => { e.stopPropagation(); fetch("/api/action?cmd=open_cmd_url", { method: "POST" }).catch(() => {}); });
+    }
+    const pillTabsBtn = document.getElementById("dock-pill-tabs");
+    if (pillTabsBtn) pillTabsBtn.addEventListener("click", () => fetch("/api/action?cmd=open_cmd_tabs", { method: "POST" }).catch(() => {}));
+    const pillNextBtn = document.getElementById("dock-pill-next");
+    if (pillNextBtn) pillNextBtn.addEventListener("click", async () => {
+      const list = await fetch("/api/tabs").then((r) => r.json()).catch(() => window.__latestTabs || []);
+      if (Array.isArray(list) && list.length) renderTabs(list);
+      if (!Array.isArray(list) || list.length < 2) return;
+      const idx = list.findIndex((t) => t.active);
+      const next = list[(idx + 1) % list.length];
+      if (next) fetch("/api/tabs/switch", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: next.id }) }).catch(() => {});
+    });
     document.getElementById("btn-new-tab").addEventListener("click", () => {
       fetch("/api/tabs/new", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url: currentPrefs.newTabUrl || "about:blank" }) }).catch(() => {});
     });
@@ -399,9 +492,9 @@ const toolbarHtml = `<!doctype html>
       const { x, y } = wPend; wPend = { x: 0, y: 0 }; wBusy = true;
       fetch("/api/window/move?dx=" + x + "&dy=" + y, { method: "POST" }).catch(() => {}).finally(() => { wBusy = false; flushWinMove(); });
     };
-    const isInteractive = (el) => el && el.closest("button, input, a, .tab-chip, .omnibox, .win-controls");
+    const isInteractive = (el) => el && el.closest("button, input, a, .tab-chip, .omnibox, .win-controls, #dock-pill-drag");
     document.body.addEventListener("pointerdown", (e) => {
-      if (e.button !== 0 || isInteractive(e.target)) return;
+      if (e.button !== 0 || isInteractive(e.target) || document.body.classList.contains("dock-collapsed")) return;
       wDrag = { x: e.screenX, y: e.screenY };
       document.body.setPointerCapture(e.pointerId);
     });
@@ -812,8 +905,10 @@ const settingsHtml = `<!doctype html>
         </div>
         <div class="b-card">
           <div class="b-head"><strong>Preferences</strong><span>Fine-tune browser behavior.</span></div>
-          <div class="pref-row"><div><strong>Match Webpage Theme</strong><span>Apply Dark/Light mode to sites</span></div><input id="chk-web-theme" class="on-switch" type="checkbox" /></div>
-          <div class="pref-row"><div><strong>Show Ephemeral Pill</strong><span>Badge inside address bar</span></div><input id="chk-pill" class="on-switch" type="checkbox" /></div>
+          <div class="pref-row" style="gap:10px"><div style="min-width:0;flex:1"><strong>Match Webpage Theme</strong><span>Apply Dark/Light mode to sites</span></div><input id="chk-web-theme" class="on-switch" type="checkbox" /></div>
+          <div class="pref-row" style="gap:10px"><div style="min-width:0;flex:1"><strong>Force Font</strong><span>Google Fonts or system</span></div><select id="sel-force-font" class="on-select" style="width:118px;height:30px;font-size:12px;padding:0 24px 0 9px;flex-shrink:0"><option value="none">Site Default</option><option value="dm-sans">DM Sans</option><option value="inter">Inter</option><option value="jakarta">Plus Jakarta</option><option value="space-grotesk">Space Grotesk</option><option value="jetbrains-mono">JetBrains Mono</option><option value="playfair">Playfair Display</option><option value="system">System UI</option><option value="serif">Serif</option><option value="mono">Monospace</option><option value="custom">Google Font...</option></select></div>
+          <div id="row-custom-font" hidden style="padding:2px 0 4px"><input id="inp-custom-font" class="on-input" type="text" style="height:30px;font-size:12px" placeholder="Google Font name (e.g. Poppins, Lora)" /></div>
+          <div class="pref-row" style="gap:10px"><div style="min-width:0;flex:1"><strong>Show Ephemeral Pill</strong><span>Badge inside address bar</span></div><input id="chk-pill" class="on-switch" type="checkbox" /></div>
         </div>
       </div>
 
@@ -904,6 +999,11 @@ const settingsHtml = `<!doctype html>
       document.getElementById("chk-dock-float").checked = !!prefs.dockFloat;
       document.getElementById("card-dock-float").hidden = prefs.layout !== "dock";
       document.getElementById("card-position").hidden = prefs.layout === "dock" && !!prefs.dockFloat;
+      const ff = prefs.forceFont || "none";
+      const isCustomFf = ff.startsWith("custom:");
+      document.getElementById("sel-force-font").value = isCustomFf ? "custom" : ff;
+      document.getElementById("row-custom-font").hidden = !isCustomFf;
+      document.getElementById("inp-custom-font").value = isCustomFf ? ff.slice(7) : "";
       document.getElementById("sel-search").value = prefs.searchEngine || "duckduckgo_lite";
       document.getElementById("inp-newtab").value = prefs.newTabUrl || "https://lite.duckduckgo.com/lite/";
     };
@@ -928,6 +1028,22 @@ const settingsHtml = `<!doctype html>
     document.getElementById("chk-web-theme").addEventListener("change", (e) => save({ webTheme: e.target.checked }));
     document.getElementById("chk-webgpu").addEventListener("change", (e) => save({ webgpu: e.target.checked }));
     document.getElementById("chk-dock-float").addEventListener("change", (e) => save(e.target.checked ? { dockFloat: true, position: "top" } : { dockFloat: false }));
+    document.getElementById("sel-force-font").addEventListener("change", (e) => {
+      const v = e.target.value || "none";
+      if (v === "custom") {
+        document.getElementById("row-custom-font").hidden = false;
+        const inp = document.getElementById("inp-custom-font");
+        inp.focus();
+        if (inp.value.trim()) save({ forceFont: "custom:" + inp.value.trim() });
+      } else {
+        document.getElementById("row-custom-font").hidden = true;
+        save({ forceFont: v });
+      }
+    });
+    document.getElementById("inp-custom-font").addEventListener("change", (e) => {
+      const name = e.target.value.trim();
+      if (name) save({ forceFont: "custom:" + name });
+    });
     document.getElementById("sel-search").addEventListener("change", (e) => { if (e.target.value) save({ searchEngine: e.target.value }); });
     document.getElementById("inp-newtab").addEventListener("change", (e) => save({ newTabUrl: e.target.value.trim() || "https://lite.duckduckgo.com/lite/" }));
     document.getElementById("s-close").addEventListener("click", () => fetch("/api/action?cmd=close_settings", { method: "POST" }).catch(() => {}));
@@ -994,7 +1110,7 @@ ${cmdMd.html}
     listEl.classList.add("on-cmd-list");
     listEl.setAttribute("role", "listbox");
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-    let tabs = [], prefs = { searchEngine: "duckduckgo", newTabUrl: "https://duckduckgo.com", layout: "single", dark: true }, items = [], activeIdx = 0;
+    let tabs = [], prefs = { searchEngine: "duckduckgo", newTabUrl: "https://duckduckgo.com", layout: "single", dark: true }, items = [], activeIdx = 0, tabsFirst = false;
     const closeCmd = () => fetch("/api/action?cmd=close_cmd", { method: "POST" }).catch(() => {});
     const searchURL = (q) => {
       const e = prefs.searchEngine || "duckduckgo";
@@ -1016,8 +1132,8 @@ ${cmdMd.html}
       const actions = [
         { icon: "on-icon-plus", label: "New Ephemeral Tab", kbd: "Tab", run: async () => { await fetch("/api/tabs/new", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url: prefs.newTabUrl || "https://duckduckgo.com" }) }); closeCmd(); } },
         { icon: "on-icon-shield-check", label: "Outgoing Requests", kbd: "Net", run: () => fetch("/api/action?cmd=open_inspector", { method: "POST" }) },
-        { icon: "on-icon-settings", label: "Browser Settings", kbd: "Prefs", run: () => fetch("/api/action?cmd=open_settings", { method: "POST" }) },
-        { icon: "on-icon-sun", label: prefs.dark ? "Switch to Light Theme" : "Switch to Dark Theme", kbd: "Theme", run: async () => { await fetch("/api/action?cmd=toggle_theme", { method: "POST" }); closeCmd(); } },
+        { icon: "on-icon-sliders", label: "Browser Settings", kbd: "Prefs", run: () => fetch("/api/action?cmd=open_settings", { method: "POST" }) },
+        { icon: prefs.dark ? "on-icon-sun" : "on-icon-moon", label: prefs.dark ? "Switch to Light Theme" : "Switch to Dark Theme", kbd: "Theme", run: async () => { await fetch("/api/action?cmd=toggle_theme", { method: "POST" }); closeCmd(); } },
         { icon: "on-icon-layout", label: "Layout: 2-Row Toolbar", kbd: "UI", run: async () => { await fetch("/api/prefs", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...prefs, layout: "standard", position: "top" }) }); closeCmd(); } },
         { icon: "on-icon-layout", label: "Layout: Single Bar", kbd: "UI", run: async () => { await fetch("/api/prefs", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...prefs, layout: "single", position: "top" }) }); closeCmd(); } },
         { icon: "on-icon-layout", label: "Layout: Vertical Tabs", kbd: "UI", run: async () => { await fetch("/api/prefs", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...prefs, layout: "vertical", position: "left" }) }); closeCmd(); } },
@@ -1026,13 +1142,17 @@ ${cmdMd.html}
         { icon: "on-icon-arrow-left", label: "Go Back", kbd: "Page", run: async () => { await fetch("/api/action?cmd=back", { method: "POST" }); closeCmd(); } },
         { icon: "on-icon-arrow-right", label: "Go Forward", kbd: "Page", run: async () => { await fetch("/api/action?cmd=forward", { method: "POST" }); closeCmd(); } },
       ];
+      const pushTabs = () => {
+        tabs.forEach((t) => {
+          let host = ""; try { host = new URL(t.url).hostname; } catch {}
+          if (!ql || (t.title || "").toLowerCase().includes(ql) || (t.url || "").toLowerCase().includes(ql)) {
+            out.push({ group: "Open Tabs", icon: "on-icon-globe", label: t.title || host || "New Tab", sub: t.active ? "Active" : host, run: async () => { await fetch("/api/tabs/switch", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: t.id }) }); closeCmd(); } });
+          }
+        });
+      };
+      if (tabsFirst) pushTabs();
       actions.forEach((a) => { if (!ql || a.label.toLowerCase().includes(ql) || (a.kbd || "").toLowerCase().includes(ql)) out.push({ group: "Commands", ...a }); });
-      tabs.forEach((t) => {
-        let host = ""; try { host = new URL(t.url).hostname; } catch {}
-        if (!ql || (t.title || "").toLowerCase().includes(ql) || (t.url || "").toLowerCase().includes(ql)) {
-          out.push({ group: "Open Tabs", icon: "on-icon-globe", label: t.title || host || "New Tab", sub: t.active ? "Active" : host, run: async () => { await fetch("/api/tabs/switch", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: t.id }) }); closeCmd(); } });
-        }
-      });
+      if (!tabsFirst) pushTabs();
       return out;
     }
     function render() {
@@ -1055,17 +1175,19 @@ ${cmdMd.html}
         const [t, p, pre] = await Promise.all(reqs);
         tabs = t || []; prefs = p || prefs;
         if (checkPrefill && pre && pre.url && !input.value) {
-          input.value = pre.url;
-          setTimeout(() => { input.focus(); const n = input.value.length; input.setSelectionRange(n, n); }, 10);
+          if (pre.url === "__TABS__") tabsFirst = true;
+          else input.value = pre.url;
         }
       } catch {}
       render();
+      setTimeout(() => { input.focus(); if (input.value) input.select(); }, 20);
     }
     window.__openCmd = (initialUrl) => {
-      input.value = initialUrl || "";
+      tabsFirst = initialUrl === "__TABS__";
+      input.value = tabsFirst ? "" : (initialUrl || "");
       activeIdx = 0;
       refresh(false);
-      setTimeout(() => { input.focus(); const n = input.value.length; input.setSelectionRange(n, n); }, 10);
+      setTimeout(() => { input.focus(); if (input.value) input.select(); }, 20);
     };
     input.addEventListener("input", () => { activeIdx = 0; render(); });
     listEl.addEventListener("mousemove", (e) => {
@@ -1087,7 +1209,90 @@ ${cmdMd.html}
 </html>
 `;
 
+const certHtml = `<!doctype html>
+<html lang="en" data-on-theme="light">
+<head>
+  ${headCommon}
+  <title>Connection Security</title>
+  <style>
+    body { display: flex; flex-direction: column; width: 100%; height: 100vh; border: 1px solid var(--br-border-strong); background: var(--br-bar); box-sizing: border-box; overflow: hidden; }
+    #c-head { flex: 0 0 62px; padding: 10px 14px 10px 18px; background: var(--br-strip); border-bottom: 1px solid var(--br-border); display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: move; user-select: none; box-sizing: border-box; }
+    .c-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .c-title-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .c-title-text strong { font-size: 15px; font-weight: 600; line-height: 1.2; }
+    .c-title-text span { font-size: 11.5px; color: var(--br-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #c-body { flex: 1; padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; }
+    .c-card { background: var(--br-strip); border: 1px solid var(--br-border); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+    .c-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 12px; }
+    .c-k { color: var(--br-muted); flex-shrink: 0; }
+    .c-v { color: var(--br-fg); font-weight: 500; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .c-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 600; align-self: flex-start; background: color-mix(in oklch, #10b981 16%, transparent); color: #059669; }
+    .c-badge.warn { background: color-mix(in oklch, #f59e0b 16%, transparent); color: #d97706; }
+    html[data-on-theme="dark"] .c-badge { color: #34d399; }
+    html[data-on-theme="dark"] .c-badge.warn { color: #fbbf24; }
+  </style>
+</head>
+<body>
+  <div id="c-head">
+    <div class="c-title">
+      <i id="c-icon" class="on-icon on-icon-shield-check" style="--on-icon-size:22px;color:#059669;flex-shrink:0" aria-hidden="true"></i>
+      <div class="c-title-text"><strong id="c-status">Connection is secure</strong><span id="c-host">duckduckgo.com</span></div>
+    </div>
+    <button id="c-close" class="br-icon-btn close" style="width:32px;height:32px;border-radius:8px" type="button" title="Close (Esc)" aria-label="Close">${icon("x", 18)}</button>
+  </div>
+  <div id="c-body">
+    <span id="c-badge" class="c-badge">TLS Verified</span>
+    <div class="c-card">
+      <div class="c-row"><span class="c-k">Issued To</span><span class="c-v" id="c-sub">—</span></div>
+      <div class="c-row"><span class="c-k">Issued By</span><span class="c-v" id="c-iss">—</span></div>
+      <div class="c-row"><span class="c-k">Protocol</span><span class="c-v" id="c-proto">—</span></div>
+      <div class="c-row"><span class="c-k">Valid From</span><span class="c-v" id="c-from">—</span></div>
+      <div class="c-row"><span class="c-k">Valid Until</span><span class="c-v" id="c-until">—</span></div>
+    </div>
+    <div class="c-card">
+      <div class="c-row"><span class="c-k">Session Privacy</span><span class="c-v">Ephemeral (zero cookies &amp; history)</span></div>
+    </div>
+  </div>
+  <script type="module">
+    const esc = (s) => String(s || "—");
+    window.__refreshCert = async () => {
+      window.__syncThemeFromPrefs && window.__syncThemeFromPrefs();
+      const d = await fetch("/api/cert").then((r) => r.json()).catch(() => ({}));
+      const sec = !!d.secure;
+      document.getElementById("c-host").textContent = esc(d.host || d.url);
+      document.getElementById("c-status").textContent = sec ? "Connection is secure" : "Connection is not secure";
+      const badge = document.getElementById("c-badge");
+      badge.textContent = sec ? (d.status || "Valid Certificate") : (d.status || "Unverified / HTTP");
+      badge.classList.toggle("warn", !sec);
+      const ic = document.getElementById("c-icon");
+      ic.className = "on-icon " + (sec ? "on-icon-shield-check" : "on-icon-lock");
+      ic.style.color = sec ? "#059669" : "#d97706";
+      document.getElementById("c-sub").textContent = esc(d.subject);
+      document.getElementById("c-iss").textContent = esc(d.issuer);
+      document.getElementById("c-proto").textContent = esc(d.protocol);
+      document.getElementById("c-from").textContent = esc(d.valid_from);
+      document.getElementById("c-until").textContent = esc(d.valid_until);
+    };
+    window.__refreshCert();
+    document.getElementById("c-close").addEventListener("click", () => fetch("/api/action?cmd=close_cert", { method: "POST" }).catch(() => {}));
+    window.addEventListener("keydown", (e) => { if (e.key === "Escape") fetch("/api/action?cmd=close_cert", { method: "POST" }).catch(() => {}); });
+    const cHead = document.getElementById("c-head");
+    let cDrag = null, cPend = { x: 0, y: 0 }, cBusy = false;
+    const cFlush = () => {
+      if (cBusy || (!cPend.x && !cPend.y)) return;
+      const { x, y } = cPend; cPend = { x: 0, y: 0 }; cBusy = true;
+      fetch("/api/modal/move?dx=" + x + "&dy=" + y, { method: "POST" }).catch(() => {}).finally(() => { cBusy = false; cFlush(); });
+    };
+    cHead.addEventListener("pointerdown", (e) => { if (e.target.closest("button")) return; cDrag = { x: e.screenX, y: e.screenY }; cHead.setPointerCapture(e.pointerId); });
+    cHead.addEventListener("pointermove", (e) => { if (!cDrag) return; cPend.x += e.screenX - cDrag.x; cPend.y += e.screenY - cDrag.y; cDrag = { x: e.screenX, y: e.screenY }; cFlush(); });
+    cHead.addEventListener("pointerup", () => { cDrag = null; });
+  </script>
+</body>
+</html>
+`;
+
 fs.writeFileSync(path.join(uiDir, "index.html"), toolbarHtml);
+fs.writeFileSync(path.join(uiDir, "cert.html"), certHtml);
 fs.writeFileSync(path.join(uiDir, "menu.html"), menuHtml);
 fs.writeFileSync(path.join(uiDir, "inspector.html"), inspectorHtml);
 fs.writeFileSync(path.join(uiDir, "settings.html"), settingsHtml);
