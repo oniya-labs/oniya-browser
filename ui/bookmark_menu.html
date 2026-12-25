@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en" data-on-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="stylesheet" href="./assets/oniya-themes.css" />
+  <style>
+    :root {
+      --br-bar: #181b22;
+      --br-border: rgba(255, 255, 255, 0.12);
+      --br-fg: #f1f5f9;
+      --br-muted: #94a3b8;
+      --br-hover: rgba(255, 255, 255, 0.08);
+    }
+    html[data-on-theme="light"] {
+      --br-bar: #ffffff;
+      --br-border: rgba(15, 23, 42, 0.14);
+      --br-fg: #0f172a;
+      --br-muted: #64748b;
+      --br-hover: rgba(15, 23, 42, 0.06);
+    }
+    html[data-on-preset] {
+      --br-bar: var(--on-surface);
+      --br-border: var(--on-border);
+      --br-fg: var(--on-fg);
+      --br-muted: var(--on-fg-muted);
+      --br-hover: color-mix(in oklch, var(--on-fg) 8%, transparent);
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100vh;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--br-bar);
+      color: var(--br-fg);
+      overflow: hidden;
+      user-select: none;
+    }
+    body {
+      border: 1px solid var(--br-border);
+      padding: 4px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .mi {
+      width: 100%;
+      height: 29px;
+      padding: 0 10px;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--br-fg);
+      font: inherit;
+      font-size: 12px;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+    }
+    .mi:hover { background: var(--br-hover); }
+    .mi.danger:hover { color: #ef4444; background: color-mix(in oklch, #ef4444 12%, transparent); }
+    .sep { height: 1px; background: var(--br-border); margin: 2px 6px; }
+  </style>
+  <script>
+    fetch("/api/prefs").then(r => r.json()).then(p => {
+      const d = document.documentElement;
+      d.setAttribute("data-on-theme", p.dark === false ? "light" : "dark");
+      if (p.preset && p.preset !== "none") d.setAttribute("data-on-preset", p.preset);
+    }).catch(() => {});
+  </script>
+</head>
+<body>
+  <button id="m-open" class="mi" type="button">Open in New Tab</button>
+  <button id="m-copy" class="mi" type="button">Copy URL</button>
+  <button id="m-del" class="mi danger" type="button">Remove Bookmark</button>
+  <div class="sep"></div>
+  <button id="m-mgr" class="mi" type="button">Manage Bookmarks</button>
+  <button id="m-hide" class="mi" type="button">Hide Bookmark Bar</button>
+  <script type="module">
+    let target = null;
+    const close = () => fetch("/api/action?cmd=close_modal", { method: "POST" }).catch(() => {});
+    window.__refreshBmMenu = async () => {
+      target = await fetch("/api/bookmarks/menu").then(r => r.json()).catch(() => null);
+    };
+    document.getElementById("m-open").addEventListener("click", async () => {
+      if (target && target.url) await fetch("/api/tabs/new", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url: target.url }) }).catch(() => {});
+      close();
+    });
+    document.getElementById("m-copy").addEventListener("click", async () => {
+      if (target && target.url) await navigator.clipboard.writeText(target.url).catch(() => {});
+      close();
+    });
+    document.getElementById("m-del").addEventListener("click", async () => {
+      if (target && target.id) await fetch("/api/bookmarks/remove", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: target.id }) }).catch(() => {});
+      close();
+    });
+    document.getElementById("m-mgr").addEventListener("click", async () => {
+      await fetch("/api/plugins/run", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: "bookmarks" }) }).catch(() => {});
+    });
+    document.getElementById("m-hide").addEventListener("click", async () => {
+      await fetch("/api/prefs", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ bookmarkBar: false }) }).catch(() => {});
+      close();
+    });
+    window.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
+    window.addEventListener("blur", close);
+    window.__refreshBmMenu();
+  </script>
+</body>
+</html>

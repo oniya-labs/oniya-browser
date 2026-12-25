@@ -66,6 +66,21 @@ pub struct TabInfo {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct BookmarkEntry {
+    pub id: String,
+    pub title: String,
+    pub url: String,
+    #[serde(default = "default_bm_folder")]
+    pub folder: String,
+    pub created_at: i64,
+}
+
+fn default_bm_folder() -> String {
+    "Bar".into()
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct UiPrefs {
     #[serde(default = "default_layout")]
     pub layout: String,
@@ -99,6 +114,8 @@ pub struct UiPrefs {
     pub corner_radius: i32,
     #[serde(default = "default_app_dock")]
     pub app_dock: String,
+    #[serde(default = "default_true")]
+    pub bookmark_bar: bool,
 }
 
 fn default_layout() -> String {
@@ -157,6 +174,7 @@ impl Default for UiPrefs {
             scrollbar: default_scrollbar(),
             corner_radius: default_corner_radius(),
             app_dock: default_app_dock(),
+            bookmark_bar: true,
         }
     }
 }
@@ -177,8 +195,9 @@ pub fn load_prefs() -> UiPrefs {
             p = parsed;
         }
     }
-    if p.layout.is_empty() {
+    if p.layout.is_empty() || p.layout == "dock" {
         p.layout = "single".into();
+        p.dock_float = false;
     }
     if p.position.is_empty() {
         p.position = "top".into();
@@ -335,7 +354,50 @@ pub fn default_plugins() -> Vec<PluginInfo> {
             enabled: false,
             value: "socks5://127.0.0.1:1080".into(),
         },
+        PluginInfo {
+            id: "bookmarks".into(),
+            name: "Bookmarks".into(),
+            description: "Save & organize bookmarks with a URL bar icon and bookmark toolbar.".into(),
+            category: "Productivity".into(),
+            icon: "on-icon-bookmark".into(),
+            version: ver.into(),
+            installed: false,
+            enabled: false,
+            value: String::new(),
+        },
     ]
+}
+
+pub fn bookmarks_path() -> PathBuf {
+    if let Ok(appdata) = std::env::var("APPDATA") {
+        return PathBuf::from(appdata)
+            .join("oniya-browser")
+            .join("bookmarks.json");
+    }
+    PathBuf::from("bookmarks.json")
+}
+
+pub fn load_bookmarks() -> Vec<BookmarkEntry> {
+    if let Ok(data) = std::fs::read_to_string(bookmarks_path()) {
+        if let Ok(parsed) = serde_json::from_str::<Vec<BookmarkEntry>>(&data) {
+            return parsed;
+        }
+    }
+    Vec::new()
+}
+
+pub fn save_bookmarks(list: &[BookmarkEntry]) {
+    let path = bookmarks_path();
+    if let Some(dir) = path.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    if let Ok(json) = serde_json::to_string_pretty(list) {
+        let _ = std::fs::write(path, json);
+    }
+}
+
+pub fn bookmarks_enabled(list: &[PluginInfo]) -> bool {
+    list.iter().any(|p| p.id == "bookmarks" && p.installed && p.enabled)
 }
 
 fn apps_dir() -> PathBuf {
@@ -449,6 +511,7 @@ pub fn sync_plugins_from_registry(list: &mut Vec<PluginInfo>) -> bool {
 }
 
 fn install_app_bundle(id: &str) -> bool {
+    invalidate_manifest_cache(id);
     let base = format!("https://raw.githubusercontent.com/oniya-labs/oniya-apps/main/apps/{id}");
     let dir = apps_dir().join(id);
     if std::fs::create_dir_all(&dir).is_err() {
@@ -495,24 +558,42 @@ pub fn profile_dir() -> PathBuf {
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
         .map(|p| p.join("profile"))
-        .unwrap_or_else(|| PathBuf::from("profile"))
+        .unwrap_or_else(|| std::env::current_dir().unwrap_or_default().join("profile"))
 }
 
+static MANIFEST_CACHE: std::sync::OnceLock<Mutex<std::collections::HashMap<String, Option<serde_json::Value>>>> =
+    std::sync::OnceLock::new();
+
+fn manifest_cache() -> &'static Mutex<std::collections::HashMap<String, Option<serde_json::Value>>> {
+    MANIFEST_CACHE.get_or_init(|| Mutex::new(std::collections::HashMap::new()))
+}
+
+fn invalidate_manifest_cache(id: &str) {
+    lock_or_recover(manifest_cache()).remove(id);
+}
+
+/// Cached: this is called on every network request (cookie policy), so it must never hit the
+/// disk or network more than once per app per process. Both hits and misses are remembered.
 pub fn read_app_manifest(id: &str) -> Option<serde_json::Value> {
+    if let Some(hit) = lock_or_recover(manifest_cache()).get(id) {
+        return hit.clone();
+    }
     let fp = apps_dir().join(id).join("manifest.json");
+    let mut found: Option<serde_json::Value> = None;
     if let Ok(bytes) = std::fs::read(&fp) {
         if let Ok(v) = serde_json::from_slice::<serde_json::Value>(&bytes) {
             if v.get("runtime").and_then(|r| r.as_str()) == Some("oniya-host") {
-                return Some(v);
+                found = Some(v);
             }
         }
     }
-    if install_app_bundle(id) {
+    if found.is_none() && install_app_bundle(id) {
         if let Ok(bytes) = std::fs::read(&fp) {
-            return serde_json::from_slice::<serde_json::Value>(&bytes).ok();
+            found = serde_json::from_slice::<serde_json::Value>(&bytes).ok();
         }
     }
-    None
+    lock_or_recover(manifest_cache()).insert(id.to_string(), found.clone());
+    found
 }
 
 pub fn read_app_file(id: &str, file: &str) -> Option<String> {
@@ -560,6 +641,7 @@ fn read_installed_app_asset(state: &Arc<AppState>, asset_path: &str) -> Option<V
 }
 
 fn uninstall_app_bundle(id: &str) {
+    invalidate_manifest_cache(id);
     let dir = apps_dir().join(id);
     let _ = std::fs::remove_dir_all(dir);
 }
@@ -631,6 +713,9 @@ pub enum BrowserCmd {
     DockMove { dx: f64, dy: f64 },
     PrefsUpdated(UiPrefs),
     PluginsUpdated,
+    BookmarksUpdated,
+    SetTabLoading { bid: i32, loading: bool },
+    BookmarkMenu { id: String, url: String, title: String, x: i32, y: i32 },
     PluginRun { id: String },
     DeleteCookie { domain: String, name: String },
     ClearDomainCookies { domain: String },
@@ -645,6 +730,7 @@ pub struct AppState {
     pub tabs: Mutex<Vec<TabInfo>>,
     pub prefs: Mutex<UiPrefs>,
     pub plugins: Mutex<Vec<PluginInfo>>,
+    pub bookmarks: Mutex<Vec<BookmarkEntry>>,
     pub history: Mutex<Vec<HistoryEntry>>,
     pub cookies: Mutex<Vec<CookieEntry>>,
     pub last_screenshot: Mutex<Option<String>>,
@@ -653,7 +739,8 @@ pub struct AppState {
     pub last_screenshot_error: Mutex<Option<String>>,
     pub cert: Mutex<CertInfo>,
     pub cmd_prefill: Mutex<Option<String>>,
-    clients: Mutex<Vec<mpsc::Sender<String>>>,
+    pub bm_menu_target: Mutex<Option<BookmarkEntry>>,
+    clients: Mutex<Vec<(mpsc::Sender<String>, bool)>>,
     cmd_tx: mpsc::Sender<BrowserCmd>,
 }
 
@@ -692,6 +779,7 @@ impl AppState {
             tabs: Mutex::new(Vec::new()),
             prefs: Mutex::new(prefs),
             plugins: Mutex::new(load_plugins()),
+            bookmarks: Mutex::new(load_bookmarks()),
             history: Mutex::new(Vec::new()),
             cookies: Mutex::new(Vec::new()),
             last_screenshot: Mutex::new(None),
@@ -700,6 +788,7 @@ impl AppState {
             last_screenshot_error: Mutex::new(None),
             cert: Mutex::new(CertInfo::default()),
             cmd_prefill: Mutex::new(None),
+            bm_menu_target: Mutex::new(None),
             clients: Mutex::new(Vec::new()),
             cmd_tx,
         })
@@ -711,8 +800,15 @@ impl AppState {
 
     fn broadcast(&self, event: &str, data: &str) {
         let msg = format!("event: {event}\ndata: {data}\n\n");
+        let is_req = event == "request";
         let mut clients = lock_or_recover(&self.clients);
-        clients.retain(|tx| tx.send(msg.clone()).is_ok());
+        clients.retain(|(tx, wants_req)| {
+            if is_req && !*wants_req {
+                true
+            } else {
+                tx.send(msg.clone()).is_ok()
+            }
+        });
     }
 
     pub fn set_tabs(&self, tabs: Vec<TabInfo>) {
@@ -738,7 +834,12 @@ impl AppState {
     }
 
     pub fn record_request(&self, req: OutgoingRequest) {
-        let json = serde_json::to_string(&req).unwrap_or_default();
+        let has_clients = lock_or_recover(&self.clients).iter().any(|(_, w)| *w);
+        let json = if has_clients {
+            serde_json::to_string(&req).unwrap_or_default()
+        } else {
+            String::new()
+        };
         {
             let mut list = lock_or_recover(&self.requests);
             list.insert(0, req);
@@ -755,13 +856,16 @@ impl AppState {
         if status <= 0 {
             return;
         }
+        let has_clients = lock_or_recover(&self.clients).iter().any(|(_, w)| *w);
         let updated = {
             let mut list = lock_or_recover(&self.requests);
             let mut found = None;
             for item in list.iter_mut() {
                 if item.url == raw_url && item.status == 0 {
                     item.status = status;
-                    found = serde_json::to_string(item).ok();
+                    if has_clients {
+                        found = serde_json::to_string(item).ok();
+                    }
                     break;
                 }
             }
@@ -926,8 +1030,9 @@ fn handle_conn(mut stream: TcpStream, state: Arc<AppState>) -> std::io::Result<(
         let header = "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-cache\r\nConnection: keep-alive\r\n\r\n";
         stream.write_all(header.as_bytes())?;
         stream.flush()?;
+        let wants_req = query_param(&query, "tabs").is_none();
         let (tx, rx) = mpsc::channel::<String>();
-        lock_or_recover(&state.clients).push(tx);
+        lock_or_recover(&state.clients).push((tx, wants_req));
         for msg in rx {
             if stream.write_all(msg.as_bytes()).is_err() || stream.flush().is_err() {
                 break;
@@ -952,6 +1057,154 @@ fn handle_conn(mut stream: TcpStream, state: Arc<AppState>) -> std::io::Result<(
         ("GET", "/api/update/check") => {
             let body = check_browser_update().to_string();
             write_json(&mut stream, 200, &body)
+        }
+        ("GET", "/api/bookmarks") => {
+            let enabled = bookmarks_enabled(&lock_or_recover(&state.plugins));
+            let show_bar = lock_or_recover(&state.prefs).bookmark_bar;
+            let items = lock_or_recover(&state.bookmarks).clone();
+            let body = serde_json::json!({
+                "enabled": enabled,
+                "showBar": show_bar,
+                "items": items,
+            })
+            .to_string();
+            write_json(&mut stream, 200, &body)
+        }
+        ("POST", "/api/bookmarks/toggle") => {
+            #[derive(Deserialize)]
+            struct Req {
+                url: String,
+                title: Option<String>,
+                folder: Option<String>,
+            }
+            let mut bookmarked = false;
+            let items = if let Ok(req) = serde_json::from_slice::<Req>(&body) {
+                let u = req.url.trim().to_string();
+                let mut list = lock_or_recover(&state.bookmarks);
+                if let Some(idx) = list.iter().position(|b| b.url == u) {
+                    list.remove(idx);
+                    bookmarked = false;
+                } else if !u.is_empty() {
+                    let title = req
+                        .title
+                        .filter(|t| !t.trim().is_empty())
+                        .unwrap_or_else(|| u.clone());
+                    let folder = req
+                        .folder
+                        .filter(|f| !f.trim().is_empty())
+                        .unwrap_or_else(|| "Bar".into());
+                    list.push(BookmarkEntry {
+                        id: format!("bm-{}", now_nanos()),
+                        title,
+                        url: u,
+                        folder,
+                        created_at: now_millis(),
+                    });
+                    bookmarked = true;
+                }
+                save_bookmarks(&list);
+                list.clone()
+            } else {
+                lock_or_recover(&state.bookmarks).clone()
+            };
+            state.send_cmd(BrowserCmd::BookmarksUpdated);
+            let body = serde_json::json!({ "bookmarked": bookmarked, "items": items }).to_string();
+            write_json(&mut stream, 200, &body)
+        }
+        ("POST", "/api/bookmarks/add") => {
+            #[derive(Deserialize)]
+            struct Req {
+                url: String,
+                title: Option<String>,
+                folder: Option<String>,
+            }
+            let items = if let Ok(req) = serde_json::from_slice::<Req>(&body) {
+                let u = req.url.trim().to_string();
+                let mut list = lock_or_recover(&state.bookmarks);
+                if !u.is_empty() {
+                    let title = req
+                        .title
+                        .filter(|t| !t.trim().is_empty())
+                        .unwrap_or_else(|| u.clone());
+                    let folder = req
+                        .folder
+                        .filter(|f| !f.trim().is_empty())
+                        .unwrap_or_else(|| "Bar".into());
+                    if let Some(existing) = list.iter_mut().find(|b| b.url == u) {
+                        existing.title = title;
+                        existing.folder = folder;
+                    } else {
+                        list.push(BookmarkEntry {
+                            id: format!("bm-{}", now_nanos()),
+                            title,
+                            url: u,
+                            folder,
+                            created_at: now_millis(),
+                        });
+                    }
+                    save_bookmarks(&list);
+                }
+                list.clone()
+            } else {
+                lock_or_recover(&state.bookmarks).clone()
+            };
+            state.send_cmd(BrowserCmd::BookmarksUpdated);
+            let body = serde_json::json!({ "items": items }).to_string();
+            write_json(&mut stream, 200, &body)
+        }
+        ("POST", "/api/bookmarks/remove") => {
+            #[derive(Deserialize)]
+            struct Req {
+                id: Option<String>,
+                url: Option<String>,
+            }
+            let items = if let Ok(req) = serde_json::from_slice::<Req>(&body) {
+                let mut list = lock_or_recover(&state.bookmarks);
+                list.retain(|b| {
+                    let match_id = req.id.as_deref().is_some_and(|id| b.id == id);
+                    let match_url = req.url.as_deref().is_some_and(|u| b.url == u);
+                    !match_id && !match_url
+                });
+                save_bookmarks(&list);
+                list.clone()
+            } else {
+                lock_or_recover(&state.bookmarks).clone()
+            };
+            state.send_cmd(BrowserCmd::BookmarksUpdated);
+            let body = serde_json::json!({ "items": items }).to_string();
+            write_json(&mut stream, 200, &body)
+        }
+        ("POST", "/api/bookmarks/clear") => {
+            let mut list = lock_or_recover(&state.bookmarks);
+            list.clear();
+            save_bookmarks(&list);
+            state.send_cmd(BrowserCmd::BookmarksUpdated);
+            write_json(&mut stream, 200, r#"{"items":[]}"#)
+        }
+        ("GET", "/api/bookmarks/menu") => {
+            let t = lock_or_recover(&state.bm_menu_target).clone();
+            let body = to_json_string(&t, "null");
+            write_json(&mut stream, 200, &body)
+        }
+        ("POST", "/api/bookmarks/menu") => {
+            #[derive(Deserialize)]
+            struct Req {
+                id: String,
+                url: String,
+                title: String,
+                x: i32,
+                y: i32,
+            }
+            if let Ok(req) = serde_json::from_slice::<Req>(&body) {
+                state.send_cmd(BrowserCmd::BookmarkMenu {
+                    id: req.id,
+                    url: req.url,
+                    title: req.title,
+                    x: req.x,
+                    y: req.y,
+                });
+            }
+            write_json(&mut stream, 200, r#"{"ok":true}"#)
         }
         ("GET", "/api/requests") => {
             let tab_filter = query_param(&query, "tabId").unwrap_or_default();

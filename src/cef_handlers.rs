@@ -322,7 +322,11 @@ wrap_resource_request_handler! {
         ) -> Option<CookieAccessFilter> {
             let list = lock_or_recover(&self.state.plugins);
             let (allow, _) = server::cookies_policy(&list);
-            Some(AppCookieFilter::new(allow))
+            if allow {
+                None
+            } else {
+                Some(AppCookieFilter::new(false))
+            }
         }
 
         fn on_before_resource_load(
@@ -425,15 +429,55 @@ wrap_load_handler! {
             let Some(b) = browser else { return; };
             let bid = b.identifier();
             let loading = is_loading != 0;
-            let Ok(mut c) = self.ctrl.try_borrow_mut() else { return; };
-            if let Some(entry) = c
-                .tabs
-                .iter_mut()
-                .find(|t| t.view.browser().map(|tb| tb.identifier()) == Some(bid))
-            {
-                if entry.loading != loading {
-                    entry.loading = loading;
-                    c.sync_tabs();
+            if let Ok(mut c) = self.ctrl.try_borrow_mut() {
+                if let Some(entry) = c
+                    .tabs
+                    .iter_mut()
+                    .find(|t| t.view.browser().map(|tb| tb.identifier()) == Some(bid))
+                {
+                    if entry.loading != loading {
+                        entry.loading = loading;
+                        c.sync_tabs();
+                    }
+                }
+            } else if let Ok(c) = self.ctrl.try_borrow() {
+                c.state.send_cmd(BrowserCmd::SetTabLoading { bid, loading });
+            }
+        }
+
+        fn on_load_error(
+            &self,
+            browser: Option<&mut Browser>,
+            frame: Option<&mut Frame>,
+            error_code: Errorcode,
+            _error_text: Option<&CefString>,
+            failed_url: Option<&CefString>,
+        ) {
+            if error_code == Errorcode::ABORTED {
+                return;
+            }
+            let Some(f) = frame else { return; };
+            if f.is_main() == 0 {
+                return;
+            }
+            let url = cef_opt_to_string(failed_url);
+            if url.is_empty() {
+                return;
+            }
+            if let Some(b) = browser.as_ref() {
+                let bid = b.identifier();
+                if let Ok(mut c) = self.ctrl.try_borrow_mut() {
+                    if let Some(entry) = c
+                        .tabs
+                        .iter_mut()
+                        .find(|t| t.view.browser().map(|tb| tb.identifier()) == Some(bid))
+                    {
+                        if entry.url != url || entry.loading {
+                            entry.url = url;
+                            entry.loading = false;
+                            c.sync_tabs();
+                        }
+                    }
                 }
             }
         }
@@ -461,18 +505,15 @@ wrap_load_handler! {
                             c.sync_tabs();
                         }
                     }
+                } else if let Ok(c) = self.ctrl.try_borrow() {
+                    c.state.send_cmd(BrowserCmd::SetTabLoading { bid, loading: false });
                 }
             }
             let (dark, web_theme, scale, dock_pad, force_font, corners_js, rec_history, state) = {
                 let Ok(c) = self.ctrl.try_borrow() else { return; };
                 let rec = lock_or_recover(&c.state.plugins)
                     .iter()
-                    .filter(|p| p.installed && p.enabled)
-                    .any(|p| {
-                        server::read_app_manifest(&p.id)
-                            .and_then(|m| m.get("recordLoad").and_then(|v| v.as_bool()))
-                            .unwrap_or(false)
-                    });
+                    .any(|p| p.id == "history" && p.installed && p.enabled);
                 (
                     c.prefs.dark,
                     c.prefs.web_theme,

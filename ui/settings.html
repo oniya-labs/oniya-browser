@@ -257,7 +257,6 @@
             <button class="on-btn" data-variant="ghost" data-size="sm" type="button" data-val="standard">2-Row</button>
             <button class="on-btn" data-variant="ghost" data-size="sm" type="button" data-val="single">Single Bar</button>
             <button class="on-btn" data-variant="ghost" data-size="sm" type="button" data-val="vertical">Vertical Tabs</button>
-            <button class="on-btn" data-variant="ghost" data-size="sm" type="button" data-val="dock">Dock</button>
           </div>
         </div>
         <div class="b-card span-2" id="card-position">
@@ -268,9 +267,6 @@
             <button class="on-btn" data-variant="ghost" data-size="sm" type="button" data-val="left">Left</button>
             <button class="on-btn" data-variant="ghost" data-size="sm" type="button" data-val="right">Right</button>
           </div>
-        </div>
-        <div class="b-card span-2" id="card-dock-float" hidden>
-          <div class="pref-row"><div><strong>Floating Dock</strong><span>Float the dock at the top over the webpage</span></div><input id="chk-dock-float" class="on-switch" type="checkbox" /></div>
         </div>
         <div class="b-card span-2">
           <div class="b-head"><strong>Scrollbar Position</strong><span>Choose which edge shows the page scrollbar.</span></div>
@@ -532,9 +528,7 @@
       document.getElementById("chk-pill").checked = !!prefs.showPill;
       document.getElementById("chk-web-theme").checked = !!prefs.webTheme;
       document.getElementById("chk-webgpu").checked = prefs.webgpu !== false;
-      document.getElementById("chk-dock-float").checked = !!prefs.dockFloat;
-      document.getElementById("card-dock-float").hidden = prefs.layout !== "dock";
-      document.getElementById("card-position").hidden = prefs.layout === "dock" && !!prefs.dockFloat;
+      document.getElementById("card-position").hidden = prefs.layout !== "single" && prefs.layout !== "vertical";
       const setSel = (id, v) => {
         const el = document.getElementById(id);
         if (!el) return;
@@ -555,13 +549,14 @@
       if (!b) return;
       const wasVertRight = prefs.layout === "vertical" && prefs.position === "right";
       const layout = b.dataset.val;
-      const patch = { layout };
-      if (layout === "vertical" && prefs.position !== "left" && prefs.position !== "right") patch.position = "left";
-      if (layout === "dock") {
-        if (prefs.dockFloat) patch.position = "top";
-        else if (prefs.position !== "top" && prefs.position !== "bottom") patch.position = "bottom";
+      const patch = { layout, dockFloat: false };
+      if (layout === "standard") {
+        patch.position = "top";
+      } else if (layout === "vertical" && prefs.position !== "left" && prefs.position !== "right") {
+        patch.position = "left";
+      } else if (layout === "single" && (prefs.position === "left" || prefs.position === "right")) {
+        patch.position = "top";
       }
-      if (layout !== "vertical" && layout !== "dock" && (prefs.position === "left" || prefs.position === "right")) patch.position = "top";
       const nextPos = patch.position || prefs.position;
       const isVertRight = layout === "vertical" && nextPos === "right";
       if (prefs.scrollbar !== "none") {
@@ -592,7 +587,6 @@
     document.getElementById("chk-pill").addEventListener("change", (e) => save({ showPill: e.target.checked }));
     document.getElementById("chk-web-theme").addEventListener("change", (e) => save({ webTheme: e.target.checked }));
     document.getElementById("chk-webgpu").addEventListener("change", (e) => save({ webgpu: e.target.checked }));
-    document.getElementById("chk-dock-float").addEventListener("change", (e) => save(e.target.checked ? { dockFloat: true, position: "top" } : { dockFloat: false }));
     document.getElementById("sel-preset").addEventListener("change", (e) => save({ preset: e.target.value || "none" }));
     document.getElementById("sel-force-font").addEventListener("change", (e) => {
       const v = e.target.value || "none";
@@ -661,7 +655,6 @@
       await fetch("/api/tabs/new", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url: updateUrl }) }).catch(() => {});
       fetch("/api/action?cmd=close_settings", { method: "POST" }).catch(() => {});
     });
-    checkBrowserUpdate(false);
     document.getElementById("s-close").addEventListener("click", () => fetch("/api/action?cmd=close_settings", { method: "POST" }).catch(() => {}));
     document.getElementById("act-cmd").addEventListener("click", () => fetch("/api/action?cmd=open_cmd", { method: "POST" }).catch(() => {}));
     document.getElementById("act-req").addEventListener("click", () => fetch("/api/action?cmd=open_inspector", { method: "POST" }).catch(() => {}));

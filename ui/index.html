@@ -92,7 +92,9 @@
     .tab-fav { width: 13px; height: 13px; border-radius: 3px; flex-shrink: 0; object-fit: contain; pointer-events: none; -webkit-user-drag: none; }
     .tab-fav-fb { width: 13px; height: 13px; display: inline-flex; align-items: center; justify-content: center; color: var(--br-muted); flex-shrink: 0; pointer-events: none; }
     .tab-spin { width: 13px; height: 13px; border-radius: 999px; border: 1.8px solid color-mix(in oklch, var(--br-accent) 24%, transparent); border-top-color: var(--br-accent); animation: onTabSpin 650ms linear infinite; flex-shrink: 0; box-sizing: border-box; pointer-events: none; }
-    #btn-reload.loading .on-icon { animation: onTabSpin 650ms linear infinite; color: var(--br-accent); }
+    #btn-reload.spin-once .on-icon { animation: onTabSpin 480ms cubic-bezier(0.22, 1, 0.36, 1) 1; }
+    #btn-bookmark.is-bookmarked { color: var(--br-accent) !important; }
+    #btn-bookmark[hidden] { display: none !important; }
     @keyframes onTabSpin { to { transform: rotate(360deg); } }
     .omni-display { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; cursor: text; }
     .omni-host { color: var(--br-fg); font-weight: 500; }
@@ -102,6 +104,23 @@
     .drag-spacer { flex: 1; height: 100%; min-width: 24px; -webkit-app-region: drag; }
     .win-controls { -webkit-app-region: no-drag; display: flex; align-items: center; gap: 2px; padding-bottom: 3px; flex-shrink: 0; }
     .nav-row { flex: 1 1 auto; min-height: 0; display: flex; align-items: center; gap: 6px; padding: 0 10px; background: var(--br-bar); border-top: 1px solid var(--br-border); border-bottom: 1px solid var(--br-border); -webkit-app-region: no-drag; box-sizing: border-box; }
+    #bm-bar { -webkit-app-region: no-drag; flex: 0 0 26px; height: 26px; display: flex; align-items: center; gap: 4px; padding: 0 10px; background: var(--br-strip); border-bottom: 1px solid var(--br-border); box-sizing: border-box; overflow: hidden; }
+    #bm-bar[hidden] { display: none !important; }
+    #bm-items { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+    #bm-items::-webkit-scrollbar { display: none; }
+    .bm-chip { height: 20px; max-width: 150px; padding: 0 7px; border: 0; border-radius: 5px; background: transparent; color: var(--br-fg); font: inherit; font-size: 11.5px; font-weight: 500; display: inline-flex; align-items: center; gap: 5px; cursor: pointer; flex-shrink: 0; transition: background 120ms ease; }
+    .bm-chip:hover { background: var(--br-hover); }
+    .bm-chip img { width: 12px; height: 12px; border-radius: 2px; flex-shrink: 0; object-fit: contain; }
+    .bm-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .bm-empty { font-size: 11px; color: var(--br-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .bm-manage { height: 20px; padding: 0 7px; border: 0; border-radius: 5px; background: transparent; color: var(--br-muted); font: inherit; font-size: 11px; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; flex-shrink: 0; }
+    .bm-manage:hover { background: var(--br-hover); color: var(--br-fg); }
+    body.raycast:has(#bm-bar:not([hidden])) { flex-wrap: wrap; align-content: space-between; padding-top: 6px; padding-bottom: 0; }
+    body.raycast #bm-bar { order: 20; flex: 1 0 100%; width: calc(100% + 20px); margin: 0 -10px; border-top: 1px solid var(--br-border); border-bottom: 0; }
+    body.vertical #bm-bar { order: 4; flex: 0 0 auto; height: auto; max-height: 58px; padding: 6px 0 0; border-bottom: 0; border-top: 1px solid var(--br-border); background: transparent; flex-wrap: wrap; }
+    body.vertical #bm-items { flex-wrap: wrap; max-height: 52px; overflow-y: auto; }
+    body.vertical .bm-manage { display: none; }
+    body.vertical.v-collapsed #bm-bar { display: none !important; }
     /* Single-bar Zen-inspired compact layout */
     body.raycast { flex-direction: row; align-items: center; height: 100vh; padding: 0 10px; gap: 6px; background: var(--br-strip); border-bottom: 1px solid var(--br-border); box-sizing: border-box; }
     html[data-on-theme="light"] body.raycast { background: var(--br-strip); border-bottom-color: var(--br-border); }
@@ -251,6 +270,7 @@
       <button id="btn-cert" class="br-icon-btn" style="width:22px;height:22px;border-radius:6px;color:var(--br-muted)" type="button" title="Connection &amp; Certificate Info" aria-label="Certificate Details"><i class="on-icon on-icon-lock" style="--on-icon-size:14px" aria-hidden="true"></i></button>
       <span id="omni-display" class="omni-display"><span class="omni-host">lite.duckduckgo.com</span></span>
       <input id="url-input" class="omnibox-input" type="text" placeholder="Search or enter website (e.g. google.com)" value="https://lite.duckduckgo.com/lite/" autocomplete="off" />
+      <button id="btn-bookmark" class="br-icon-btn" style="width:22px;height:22px;border-radius:6px;color:var(--br-muted)" type="button" title="Bookmark this page" aria-label="Bookmark this page" hidden><i class="on-icon on-icon-bookmark" style="--on-icon-size:14px" aria-hidden="true"></i></button>
       <span class="omnibox-pill" title="Zero history, no persisted cookies, localStorage wiped on exit">Ephemeral</span>
     </div>
     <span id="v-spacer" style="display:none"></span>
@@ -258,9 +278,15 @@
     <button id="menu-btn" class="br-icon-btn" type="button" title="Menu" aria-label="Menu"><i class="on-icon on-icon-more-v" style="--on-icon-size:14px" aria-hidden="true"></i></button>
   </form>
   <div id="v-tabs-host" style="display:none" role="tablist"></div>
+  <div id="bm-bar" hidden>
+    <div id="bm-items"></div>
+    <button id="bm-manage" class="bm-manage" type="button" title="Manage Bookmarks">
+      <i class="on-icon on-icon-bookmark" style="--on-icon-size:12px" aria-hidden="true"></i>
+      <span>Bookmarks</span>
+    </button>
+  </div>
 
   <script src="./assets/oniya.js" defer></script>
-  <script src="./assets/oniya-select.js" defer></script>
   <script src="./assets/oniya-select.js" defer></script>
   <script type="module">
     const urlInput = document.getElementById("url-input");
@@ -271,6 +297,10 @@
     window.__applyPrefs = (p) => {
       if (!p) return;
       currentPrefs = p;
+      if (typeof bmState !== "undefined") {
+        bmState.showBar = p.bookmarkBar !== false;
+        renderBookmarkBar();
+      }
       const isVert = p.layout === "vertical" || p.position === "left" || p.position === "right";
       const isDock = p.layout === "dock" && !isVert;
       const isSingle = p.layout === "single" && !isVert;
@@ -309,6 +339,114 @@
       e.stopPropagation();
       fetch("/api/action?cmd=open_cert", { method: "POST" }).catch(() => {});
     });
+    const bmBtn = document.getElementById("btn-bookmark");
+    const bmBar = document.getElementById("bm-bar");
+    const bmItems = document.getElementById("bm-items");
+    let bmState = { enabled: false, showBar: false, urls: new Set(), items: [] };
+    const syncBookmarkBtnUI = () => {
+      if (!bmBtn) return;
+      bmBtn.hidden = !bmState.enabled;
+      if (!bmState.enabled) return;
+      const active = (window.__latestTabs || []).find((t) => t.active);
+      const curUrl = (active && active.url) || urlInput.value || "";
+      const saved = bmState.urls.has(curUrl);
+      bmBtn.classList.toggle("is-bookmarked", saved);
+      bmBtn.title = saved ? "Remove bookmark" : "Bookmark this page";
+      const nextIco = "on-icon " + (saved ? "on-icon-bookmark-check" : "on-icon-bookmark");
+      const ico = bmBtn.querySelector(".on-icon");
+      if (ico && ico.className !== nextIco) ico.className = nextIco;
+    };
+    const renderBookmarkBar = () => {
+      if (!bmBar || !bmItems) return;
+      const vis = bmState.enabled && bmState.showBar;
+      bmBar.hidden = !vis;
+      if (!vis) return;
+      const list = (bmState.items || []).filter((i) => !i.folder || i.folder === "Bar");
+      if (!list.length) {
+        bmItems.innerHTML = '<span class="bm-empty">No bookmarks yet — click the bookmark icon in the URL bar.</span>';
+        return;
+      }
+      bmItems.innerHTML = list.map((b) => {
+        let fav = `<i class="on-icon on-icon-globe" style="--on-icon-size:12px;color:var(--br-muted);flex-shrink:0" aria-hidden="true"></i>`;
+        try {
+          const u = new URL(b.url);
+          if (u.protocol.startsWith("http")) {
+            fav = `<img src="${esc(u.origin)}/favicon.ico" alt="" onerror="this.style.display='none'" />`;
+          }
+        } catch {}
+        return `<button class="bm-chip" type="button" data-id="${esc(b.id)}" data-url="${esc(b.url)}" data-title="${esc(b.title || b.url)}" title="${esc(b.title)} — ${esc(b.url)}">${fav}<span>${esc(b.title || b.url)}</span></button>`;
+      }).join("");
+    };
+    const refreshBookmarkBtn = async () => {
+      const data = await fetch("/api/bookmarks").then((r) => r.json()).catch(() => ({ enabled: false, showBar: false, items: [] }));
+      const items = data.items || [];
+      bmState = {
+        enabled: !!data.enabled,
+        showBar: data.showBar !== false,
+        urls: new Set(items.map((b) => b.url)),
+        items,
+      };
+      syncBookmarkBtnUI();
+      renderBookmarkBar();
+    };
+    window.__refreshBookmarkBtn = refreshBookmarkBtn;
+    if (bmItems) {
+      bmItems.addEventListener("mousedown", (e) => {
+        if (e.button === 1 && e.target.closest("[data-url]")) e.preventDefault();
+      });
+      bmItems.addEventListener("auxclick", (e) => {
+        if (e.button !== 1) return;
+        const btn = e.target.closest("[data-url]");
+        if (!btn) return;
+        e.preventDefault();
+        fetch("/api/tabs/new", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url: btn.dataset.url }) }).catch(() => {});
+      });
+      bmItems.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-url]");
+        if (!btn) return;
+        const url = btn.dataset.url;
+        if (e.ctrlKey || e.metaKey) {
+          fetch("/api/tabs/new", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url }) }).catch(() => {});
+        } else {
+          fetch("/api/navigate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url }) }).catch(() => {});
+        }
+      });
+      bmItems.addEventListener("contextmenu", (e) => {
+        const btn = e.target.closest("[data-url]");
+        if (!btn) return;
+        e.preventDefault();
+        fetch("/api/bookmarks/menu", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ id: btn.dataset.id, url: btn.dataset.url, title: btn.dataset.title, x: Math.round(e.screenX), y: Math.round(e.screenY) }),
+        }).catch(() => {});
+      });
+    }
+    const bmManageBtn = document.getElementById("bm-manage");
+    if (bmManageBtn) bmManageBtn.addEventListener("click", () => {
+      fetch("/api/plugins/run", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: "bookmarks" }) }).catch(() => {});
+    });
+    if (bmBtn) bmBtn.addEventListener("click", async (e) => {
+      e.stopPropagation();
+      const active = (window.__latestTabs || []).find((t) => t.active);
+      const url = (active && active.url) || urlInput.value || "";
+      const title = (active && active.title) || url;
+      if (!url) return;
+      const res = await fetch("/api/bookmarks/toggle", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ url, title }),
+      }).then((r) => r.json()).catch(() => null);
+      if (res && res.items) {
+        bmState.items = res.items;
+        bmState.urls = new Set(res.items.map((b) => b.url));
+        syncBookmarkBtnUI();
+        renderBookmarkBar();
+      } else {
+        refreshBookmarkBtn();
+      }
+    });
+    refreshBookmarkBtn();
     omniboxEl.addEventListener("click", (e) => {
       if (document.body.classList.contains("vertical") || document.body.classList.contains("dock")) {
         e.preventDefault();
@@ -326,8 +464,12 @@
     window.addEventListener("resize", reportDPI);
     document.addEventListener("pointerdown", (e) => { if (!e.target.closest("#menu-btn")) fetch("/api/action?cmd=close_menu", { method: "POST" }).catch(() => {}); });
 
+    let lastTabsKey = "";
     function renderTabs(tabs) {
       if (!Array.isArray(tabs) || !tabs.length) return;
+      const key = tabs.map((t) => `${t.id}\0${t.active ? 1 : 0}\0${t.loading ? 1 : 0}\0${t.title}\0${t.url}`).join("\n");
+      if (key === lastTabsKey) return;
+      lastTabsKey = key;
       const html = tabs.map((t) => {
         let fav = `<span class="tab-fav-fb"><i class="on-icon on-icon-globe" style="--on-icon-size:14px" aria-hidden="true"></i></span>`;
         if (t.loading) {
@@ -352,13 +494,12 @@
       if (vHost) vHost.innerHTML = html + `<button class="v-new-tab-btn" type="button" data-new-tab="1" title="New Tab" aria-label="New Tab"><i class="on-icon on-icon-plus" style="--on-icon-size:16px;flex-shrink:0" aria-hidden="true"></i><span>New Tab</span></button>`;
       const active = tabs.find((t) => t.active);
       window.__latestTabs = tabs;
-      const reloadBtn = document.getElementById("btn-reload");
-      if (reloadBtn) reloadBtn.classList.toggle("loading", !!(active && active.loading));
       const pc = document.getElementById("dock-pill-count");
       if (pc) pc.textContent = String(tabs.length);
       if (active && document.activeElement !== urlInput && active.url) {
         urlInput.value = active.url;
         updateOmniDisplay(active.url);
+        syncBookmarkBtnUI();
         const pl = document.getElementById("dock-pill-label");
         if (pl) { try { pl.textContent = new URL(active.url).hostname || "Oniya"; } catch { pl.textContent = active.title || "Oniya"; } }
         const pf = document.getElementById("dock-pill-fav");
@@ -380,6 +521,13 @@
       }
     }
 
+    const onTabPointerDown = (e) => {
+      if (e.button !== 0 || e.target.closest("[data-close-tab]") || e.target.closest("[data-new-tab]")) return;
+      const tab = e.target.closest("[data-tab-id]");
+      if (tab) {
+        fetch("/api/tabs/switch", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: tab.dataset.tabId }) }).catch(() => {});
+      }
+    };
     const onTabClick = (e) => {
       const closeBtn = e.target.closest("[data-close-tab]");
       if (closeBtn) {
@@ -391,11 +539,9 @@
         fetch("/api/tabs/new", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url: currentPrefs.newTabUrl || "about:blank" }) }).catch(() => {});
         return;
       }
-      const tab = e.target.closest("[data-tab-id]");
-      if (tab) {
-        fetch("/api/tabs/switch", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: tab.dataset.tabId }) }).catch(() => {});
-      }
     };
+    tabsEl.addEventListener("pointerdown", onTabPointerDown);
+    document.getElementById("v-tabs-host").addEventListener("pointerdown", onTabPointerDown);
     tabsEl.addEventListener("click", onTabClick);
     document.getElementById("v-tabs-host").addEventListener("click", onTabClick);
     const onTabDblClick = (e) => {
@@ -457,7 +603,11 @@
 
     document.getElementById("btn-back").addEventListener("click", () => fetch("/api/action?cmd=back", { method: "POST" }).catch(() => {}));
     document.getElementById("btn-fwd").addEventListener("click", () => fetch("/api/action?cmd=forward", { method: "POST" }).catch(() => {}));
-    document.getElementById("btn-reload").addEventListener("click", () => {
+    document.getElementById("btn-reload").addEventListener("click", (e) => {
+      const btn = e.currentTarget;
+      btn.classList.remove("spin-once");
+      void btn.offsetWidth;
+      btn.classList.add("spin-once");
       if (Array.isArray(window.__latestTabs)) {
         renderTabs(window.__latestTabs.map((t) => t.active ? { ...t, loading: true } : t));
       }
@@ -499,7 +649,7 @@
     });
 
     if ("EventSource" in window) {
-      const es = new EventSource("/api/stream");
+      const es = new EventSource("/api/stream?tabs=1");
       es.addEventListener("tabs", (e) => { try { renderTabs(JSON.parse(e.data)); } catch {} });
     }
     fetch("/api/tabs").then((r) => r.json()).then(renderTabs).catch(() => {});

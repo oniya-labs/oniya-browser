@@ -168,6 +168,11 @@ impl Controller {
         }
     }
 
+    pub fn show_bookmark_bar(&self) -> bool {
+        self.prefs.bookmark_bar
+            && server::bookmarks_enabled(&lock_or_recover(&self.state.plugins))
+    }
+
     pub fn toolbar_size(&self) -> Size {
         let s = self.prefs.scale.clamp(0.75, 2.5);
         if self.prefs.layout == "vertical" {
@@ -177,10 +182,11 @@ impl Controller {
                 height: 100,
             }
         } else {
+            let bm = if self.show_bookmark_bar() { 26.0 } else { 0.0 };
             let h = match self.prefs.layout.as_str() {
-                "single" => 38.0,
-                "dock" => 54.0,
-                _ => 78.0,
+                "single" => 38.0 + bm,
+                "dock" => 54.0 + bm,
+                _ => 78.0 + bm,
             };
             Size {
                 width: 100,
@@ -625,9 +631,12 @@ pub fn create_tab(ctrl: &SharedCtrl, target_url: String) {
             view: bview,
         });
         c.active_id = id;
+        for t in &c.tabs {
+            t.view.set_visible(if t.id == c.active_id { 1 } else { 0 });
+        }
         c.sync_tabs();
     }
-    rebuild_layout(ctrl);
+    panel.layout();
 }
 
 pub fn switch_tab(ctrl: &SharedCtrl, id: &str) {
@@ -967,6 +976,7 @@ pub fn handle_cmd(ctrl: &SharedCtrl, cmd: BrowserCmd) {
                     || c.prefs.position != p.position
                     || c.prefs.dock_float != p.dock_float
                     || c.prefs.app_dock != p.app_dock
+                    || c.prefs.bookmark_bar != p.bookmark_bar
                     || sc;
                 c.prefs = p;
                 (lc, sc)
@@ -1245,12 +1255,71 @@ pub fn handle_cmd(ctrl: &SharedCtrl, cmd: BrowserCmd) {
             _ => {}
         },
         BrowserCmd::PluginsUpdated => {
-            if let Some(v) = ctrl.borrow().app_dock_view.as_ref() {
+            {
+                let c = ctrl.borrow();
+                if let Some(v) = c.app_dock_view.as_ref() {
+                    Controller::exec_js(
+                        v.browser(),
+                        "window.__refreshAppDock && window.__refreshAppDock();",
+                    );
+                }
                 Controller::exec_js(
-                    v.browser(),
-                    "window.__refreshAppDock && window.__refreshAppDock();",
+                    c.toolbar_browser(),
+                    "window.__refreshBookmarkBtn && window.__refreshBookmarkBtn();",
                 );
             }
+            rebuild_layout(ctrl);
+        }
+        BrowserCmd::BookmarksUpdated => {
+            let c = ctrl.borrow();
+            Controller::exec_js(
+                c.toolbar_browser(),
+                "window.__refreshBookmarkBtn && window.__refreshBookmarkBtn();",
+            );
+        }
+        BrowserCmd::SetTabLoading { bid, loading } => {
+            let mut c = ctrl.borrow_mut();
+            if let Some(entry) = c
+                .tabs
+                .iter_mut()
+                .find(|t| t.view.browser().map(|tb| tb.identifier()) == Some(bid))
+            {
+                if entry.loading != loading {
+                    entry.loading = loading;
+                    c.sync_tabs();
+                }
+            }
+        }
+        BrowserCmd::BookmarkMenu { id, url, title, x, y } => {
+            let (wb, s, state) = {
+                let c = ctrl.borrow();
+                (
+                    c.main_window.as_ref().map(|w| w.bounds()).unwrap_or_default(),
+                    c.prefs.scale.clamp(0.75, 2.5),
+                    c.state.clone(),
+                )
+            };
+            *lock_or_recover(&state.bm_menu_target) = Some(server::BookmarkEntry {
+                id,
+                title,
+                url,
+                folder: "Bar".into(),
+                created_at: 0,
+            });
+            let w = (196.0 * s).round() as i32;
+            let h = (176.0 * s).round() as i32;
+            let px = x.clamp(wb.x + 8, (wb.x + wb.width - w - 8).max(wb.x + 8));
+            let py = y.clamp(wb.y + 8, (wb.y + wb.height - h - 8).max(wb.y + 8));
+            open_modal(
+                ctrl,
+                "bm_menu",
+                "bookmark_menu.html",
+                px,
+                py,
+                w,
+                h,
+                Some("window.__refreshBmMenu && window.__refreshBmMenu();"),
+            );
         }
         BrowserCmd::PluginRun { id } => match id.as_str() {
             "cookies_refresh" => {
