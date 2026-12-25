@@ -1,5 +1,6 @@
 mod browser;
 mod cef_handlers;
+mod doh_proxy;
 mod inject;
 mod server;
 
@@ -26,7 +27,7 @@ fn main() {
     let prefs = load_prefs();
 
     // Early subprocess dispatch for renderer/GPU/utility helper processes
-    let mut sub_app = OniyaApp::new(prefs.webgpu, None, None);
+    let mut sub_app = OniyaApp::new(prefs.webgpu, 0, None, None);
     let code = execute_process(Some(args.as_main_args()), Some(&mut sub_app), std::ptr::null_mut());
     if code >= 0 {
         std::process::exit(code);
@@ -47,8 +48,16 @@ fn main() {
         }
     };
 
+    let (_, doh_url) = server::dns_doh_config(&server::load_plugins());
+    let doh_init_url = if doh_url.is_empty() {
+        "https://cloudflare-dns.com/dns-query".to_string()
+    } else {
+        doh_url
+    };
+    let doh_port = state.ensure_doh_proxy(&doh_init_url).unwrap_or(0);
+
     let ctrl = StdRc::new(RefCell::new(Controller::new(state.clone(), base_url, prefs.clone())));
-    let mut app = OniyaApp::new(prefs.webgpu, Some(ctrl), Some(StdRc::new(cmd_rx)));
+    let mut app = OniyaApp::new(prefs.webgpu, doh_port, Some(ctrl), Some(StdRc::new(cmd_rx)));
 
     let (_allow_cookies, persist_cookies) = server::cookies_policy(&server::load_plugins());
     state

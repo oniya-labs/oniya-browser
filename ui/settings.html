@@ -14,6 +14,7 @@
     :root {
       --br-strip: #111318;
       --br-bar: #181b22;
+      --br-card: #14171d;
       --br-omni: #232730;
       --br-omni-hover: #292e39;
       --br-border: var(--on-border, rgba(255, 255, 255, 0.08));
@@ -26,11 +27,12 @@
     }
     html[data-accent="none"] { --br-accent: #64748b; --br-accent-fg: #ffffff; }
     html[data-accent="zinc"] { --br-accent: #52525b; --br-accent-fg: #ffffff; }
-    html[data-accent]:not([data-accent="none"]) body { --br-strip: color-mix(in oklch, #111318 96%, var(--br-accent) 4%); --br-bar: color-mix(in oklch, #181b22 97.5%, var(--br-accent) 2.5%); }
-    html[data-on-theme="light"][data-accent]:not([data-accent="none"]) body { --br-strip: color-mix(in oklch, #f4f6f8 96%, var(--br-accent) 4%); --br-bar: color-mix(in oklch, #ffffff 98.5%, var(--br-accent) 1.5%); }
+    html[data-accent]:not([data-accent="none"]) body { --br-strip: color-mix(in oklch, #111318 96%, var(--br-accent) 4%); --br-bar: color-mix(in oklch, #181b22 97.5%, var(--br-accent) 2.5%); --br-card: color-mix(in srgb, var(--br-bar) 72%, var(--br-strip) 28%); }
+    html[data-on-theme="light"][data-accent]:not([data-accent="none"]) body { --br-strip: color-mix(in oklch, #f4f6f8 96%, var(--br-accent) 4%); --br-bar: color-mix(in oklch, #ffffff 98.5%, var(--br-accent) 1.5%); --br-card: color-mix(in srgb, var(--br-bar) 72%, var(--br-strip) 28%); }
     html[data-on-theme="light"] {
       --br-strip: #eef0f3;
       --br-bar: #ffffff;
+      --br-card: #f8fafc;
       --br-omni: #f1f3f5;
       --br-omni-hover: #e9ecef;
       --br-border: var(--on-border, rgba(15, 23, 42, 0.09));
@@ -44,6 +46,7 @@
     html[data-on-preset] {
       --br-strip: var(--on-bg);
       --br-bar: var(--on-surface);
+      --br-card: color-mix(in srgb, var(--on-surface) 74%, var(--on-bg) 26%);
       --br-omni: var(--on-surface-muted);
       --br-omni-hover: color-mix(in oklch, var(--on-surface-muted) 88%, var(--on-fg) 12%);
       --br-border: var(--on-border);
@@ -88,8 +91,7 @@
     .s-head-title span { font-size: 12px; color: var(--br-muted); line-height: 1.3; }
     #s-body { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; padding: 14px 18px 18px; }
     .bento { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-    .b-card { padding: 14px 16px; border-radius: 12px; background: color-mix(in oklch, var(--br-bar) 68%, var(--br-omni) 32%); border: 1px solid var(--br-border); display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; }
-    html[data-on-theme="light"] .b-card, html[data-on-theme="light"] .mp-card { background: color-mix(in oklch, var(--br-bar) 72%, var(--br-strip) 28%); }
+    .b-card { padding: 14px 16px; border-radius: 12px; background: var(--br-card); border: 1px solid var(--br-border); display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; }
     .b-card.span-2 { grid-column: 1 / -1; }
     .b-head strong { font-size: 13px; font-weight: 600; display: block; color: var(--br-fg); }
     .b-head span { font-size: 11.5px; color: var(--br-muted); display: block; margin-top: 1px; }
@@ -139,7 +141,7 @@
     .mp-pill[data-active="true"] { background: var(--br-accent); color: var(--br-accent-fg); border-color: transparent; font-weight: 600; }
     .mp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
     .mp-grid.list { grid-template-columns: minmax(0, 1fr); gap: 10px; }
-    .mp-card { min-width: 0; box-sizing: border-box; background: color-mix(in oklch, var(--br-bar) 68%, var(--br-omni) 32%); border: 1px solid var(--br-border); border-radius: 12px; padding: 15px 16px; display: flex; flex-direction: column; gap: 11px; box-shadow: 0 1px 2px rgba(0,0,0,0.03); transition: border-color 120ms ease, box-shadow 120ms ease; }
+    .mp-card { min-width: 0; box-sizing: border-box; background: var(--br-card); border: 1px solid var(--br-border); border-radius: 12px; padding: 15px 16px; display: flex; flex-direction: column; gap: 11px; box-shadow: 0 1px 2px rgba(0,0,0,0.03); transition: border-color 120ms ease, box-shadow 120ms ease; }
     .mp-card:hover { border-color: var(--br-border-strong); box-shadow: 0 3px 10px rgba(0,0,0,0.06); }
     .mp-grid.list .mp-card { flex-direction: row; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 15px; }
     .mp-grid.list .mp-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; }
@@ -373,9 +375,11 @@
       </div>
       <div id="mp-cfg-presets" class="mp-presets"></div>
       <input id="mp-cfg-input" class="on-input" type="text" />
+      <div id="mp-cfg-status" style="font-size:11.5px;min-height:16px;color:var(--br-muted)" hidden></div>
       <div class="mp-modal-foot">
-        <span style="font-size:11px;color:var(--br-muted)">Applies on browser restart</span>
+        <span id="mp-cfg-hint" style="font-size:11px;color:var(--br-muted)">Applies on browser restart</span>
         <div style="display:flex;gap:6px">
+          <button id="mp-cfg-test" class="on-btn" data-variant="ghost" data-size="sm" type="button" hidden>Test DoH</button>
           <button id="mp-cfg-cancel" class="on-btn" data-variant="ghost" data-size="sm" type="button">Cancel</button>
           <button id="mp-cfg-save" class="on-btn" data-variant="primary" data-size="sm" type="button">Save</button>
         </div>
@@ -710,7 +714,7 @@
         return;
       }
       grid.innerHTML = list.map((p) => {
-        const hasCfg = p.id === "dns_doh" || p.id === "vpn_proxy";
+        const hasCfg = p.id === "vpn_proxy";
         const canRun = p.installed && p.enabled && !hasCfg;
         const runLabel = p.id === "screenshot" ? "Capture" : p.id === "player_mini" ? "Pop Video" : "Open";
         const isBusy = installingId === p.id;
@@ -846,8 +850,16 @@
       }
     });
     const togglePlugin = async (payload) => {
-      plugins = await fetch("/api/plugins/toggle", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) }).then((r) => r.json()).catch(() => plugins);
-      renderPlugins();
+      try {
+        const r = await fetch("/api/plugins/toggle", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
+        const data = await r.json();
+        if (!r.ok) return { ok: false, error: (data && data.error) || "Failed to update plugin." };
+        if (Array.isArray(data)) plugins = data;
+        renderPlugins();
+        return { ok: true };
+      } catch {
+        return { ok: false, error: "Network error updating plugin." };
+      }
     };
     let cfgPluginId = null;
     const CFG_PRESETS = {
@@ -872,9 +884,14 @@
       document.getElementById("mp-cfg-ico").className = "on-icon " + p.icon;
       document.getElementById("mp-cfg-name").textContent = p.name;
       document.getElementById("mp-cfg-sub").textContent = p.description;
+      const isDoh = p.id === "dns_doh";
+      document.getElementById("mp-cfg-hint").textContent = isDoh ? "Applies live (no restart needed)" : "Applies on browser restart";
+      document.getElementById("mp-cfg-test").hidden = !isDoh;
+      const st = document.getElementById("mp-cfg-status");
+      st.hidden = true; st.textContent = ""; st.style.color = "var(--br-muted)";
       const inp = document.getElementById("mp-cfg-input");
       inp.value = p.value || "";
-      inp.placeholder = p.id === "dns_doh" ? "https://cloudflare-dns.com/dns-query" : "socks5://127.0.0.1:1080";
+      inp.placeholder = isDoh ? "https://cloudflare-dns.com/dns-query" : "socks5://127.0.0.1:1080";
       const presets = CFG_PRESETS[p.id] || [];
       document.getElementById("mp-cfg-presets").innerHTML = presets.map(([lbl, val]) => `<button class="mp-preset-btn" type="button" data-pval="${escMp(val)}">${escMp(lbl)}</button>`).join("");
       syncPresetActive();
@@ -890,12 +907,41 @@
     document.getElementById("mp-cfg-x").addEventListener("click", closeCfgModal);
     document.getElementById("mp-cfg-cancel").addEventListener("click", closeCfgModal);
     document.getElementById("mp-cfg-modal").addEventListener("click", (e) => { if (e.target.id === "mp-cfg-modal") closeCfgModal(); });
+    document.getElementById("mp-cfg-test").addEventListener("click", async () => {
+      const st = document.getElementById("mp-cfg-status");
+      const btn = document.getElementById("mp-cfg-test");
+      const url = document.getElementById("mp-cfg-input").value.trim();
+      st.hidden = false; st.style.color = "var(--br-muted)"; st.textContent = "Testing DoH query (example.com)...";
+      btn.disabled = true;
+      try {
+        const res = await fetch("/api/dns/test", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url }) }).then((r) => r.json());
+        if (res && res.ok) {
+          st.style.color = "#10b981";
+          st.textContent = `Verified · ${res.ms} ms` + (res.ip ? ` · ${res.ip}` : "");
+        } else {
+          st.style.color = "#ef4444";
+          st.textContent = (res && res.error) || "DoH test failed.";
+        }
+      } catch {
+        st.style.color = "#ef4444";
+        st.textContent = "Failed to reach DoH test endpoint.";
+      } finally {
+        btn.disabled = false;
+      }
+    });
     document.getElementById("mp-cfg-save").addEventListener("click", async () => {
       if (!cfgPluginId) return;
       const p = plugins.find((x) => x.id === cfgPluginId);
       const val = document.getElementById("mp-cfg-input").value.trim();
-      await togglePlugin({ id: cfgPluginId, value: val });
-      document.getElementById("mp-toast").textContent = (p ? p.name : "App") + " configuration saved (applies on restart).";
+      const res = await togglePlugin({ id: cfgPluginId, value: val });
+      if (!res.ok) {
+        const st = document.getElementById("mp-cfg-status");
+        st.hidden = false; st.style.color = "#ef4444"; st.textContent = res.error;
+        return;
+      }
+      document.getElementById("mp-toast").textContent = cfgPluginId === "dns_doh"
+        ? "DNS over HTTPS updated and applied live."
+        : (p ? p.name : "App") + " configuration saved (applies on restart).";
       closeCfgModal();
     });
     let uninstPluginId = null;
@@ -952,8 +998,10 @@
         document.getElementById("mp-toast").textContent = "Downloading " + p.name + " from oniya-labs/oniya-apps...";
         try {
           await togglePlugin({ id, installed: true, enabled: true });
-          document.getElementById("mp-toast").textContent = "Installed " + p.name + " from oniya-labs/oniya-apps.";
-          if (["storage", "dns_doh", "vpn_proxy"].includes(id)) openRestartModal(p);
+          document.getElementById("mp-toast").textContent = id === "dns_doh"
+            ? "DNS over HTTPS installed and active (live)."
+            : "Installed " + p.name + " from oniya-labs/oniya-apps.";
+          if (["storage", "vpn_proxy"].includes(id)) openRestartModal(p);
         } finally {
           installingId = null;
           renderPlugins();
@@ -976,18 +1024,27 @@
       const id = e.target.closest("[data-pid]")?.dataset.pid;
       if (id) {
         await togglePlugin({ id, enabled: e.target.checked });
-        if (["storage", "dns_doh", "vpn_proxy"].includes(id)) {
+        if (["storage", "vpn_proxy"].includes(id)) {
           openRestartModal(plugins.find((x) => x.id === id));
+        } else if (id === "dns_doh") {
+          document.getElementById("mp-toast").textContent = e.target.checked ? "DNS over HTTPS enabled (live)." : "DNS over HTTPS disabled (live).";
         }
       }
     });
-    window.__refreshSettings = (tab) => {
+    window.__refreshSettings = (tab, cfg) => {
       window.__syncThemeFromPrefs && window.__syncThemeFromPrefs();
-      const targetTab = tab || new URLSearchParams(location.search).get("tab");
+      const qs = new URLSearchParams(location.search);
+      const targetTab = tab || qs.get("tab");
+      const targetCfg = cfg || qs.get("cfg");
       if (targetTab) switchTab(targetTab);
       fetch("/api/requests").then((r) => r.json()).then((arr) => { document.getElementById("req-count").textContent = String(arr.length); }).catch(() => {});
       fetch("/api/prefs").then((r) => r.json()).then((p) => { prefs = p; syncUI(); }).catch(() => {});
-      loadPlugins(!registrySynced);
+      Promise.resolve(loadPlugins(!registrySynced)).then(() => {
+        if (targetCfg) {
+          const p = plugins.find((x) => x.id === targetCfg);
+          if (p) openCfgModal(p);
+        }
+      });
       registrySynced = true;
     };
     window.__refreshSettings();

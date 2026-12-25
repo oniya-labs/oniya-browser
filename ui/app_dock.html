@@ -110,6 +110,8 @@
       background: color-mix(in oklch, var(--br-accent) 14%, var(--br-bar));
       color: var(--br-accent);
     }
+    .dock-btn { position: relative; }
+    .dock-dot { position: absolute; top: 5px; right: 5px; width: 6px; height: 6px; border-radius: 999px; background: #10b981; box-shadow: 0 0 0 1.5px var(--br-strip); pointer-events: none; }
     .dock-sep {
       width: 20px;
       height: 1px;
@@ -146,11 +148,17 @@
     const host = document.getElementById("dock-apps");
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     const renderApps = async () => {
-      const list = await fetch("/api/plugins").then((r) => r.json()).catch(() => []);
-      const apps = list.filter((p) => p.installed && p.enabled && !["dns_doh", "vpn_proxy"].includes(p.id));
-      host.innerHTML = apps.map((p) =>
-        `<button class="dock-btn is-app" type="button" data-id="${esc(p.id)}" title="${esc(p.name)}" aria-label="${esc(p.name)}"><i class="on-icon ${esc(p.icon)}" style="--on-icon-size:16px" aria-hidden="true"></i></button>`
-      ).join("");
+      const [list, dnsSt] = await Promise.all([
+        fetch("/api/plugins").then((r) => r.json()).catch(() => []),
+        fetch("/api/dns/status").then((r) => r.json()).catch(() => ({ connected: false })),
+      ]);
+      const apps = list.filter((p) => p.installed && p.enabled && p.id !== "vpn_proxy");
+      host.innerHTML = apps.map((p) => {
+        const isDnsConn = p.id === "dns_doh" && !!(dnsSt && dnsSt.connected);
+        const title = isDnsConn ? `${p.name} (Connected)` : p.name;
+        const dot = isDnsConn ? '<span class="dock-dot" aria-hidden="true"></span>' : "";
+        return `<button class="dock-btn is-app" type="button" data-id="${esc(p.id)}" title="${esc(title)}" aria-label="${esc(title)}"><i class="on-icon ${esc(p.icon)}" style="--on-icon-size:16px" aria-hidden="true"></i>${dot}</button>`;
+      }).join("");
     };
     host.addEventListener("click", (e) => {
       const btn = e.target.closest("[data-id]");

@@ -13,6 +13,18 @@ use crate::server::{
 
 pub const ONIYA_ICON_PNG: &[u8] = include_bytes!("../ui/assets/oniya-logo.png");
 
+/// Applies the active `dns_doh` state directly to the embedded local DoH tunnel.
+pub fn apply_dns_doh_prefs(state: &server::AppState) {
+    let (enabled, template) = server::dns_doh_config(&lock_or_recover(&state.plugins));
+    let connected = enabled && state.doh_connected.load(std::sync::atomic::Ordering::Relaxed);
+    if let Some(dp) = state.doh_proxy.get() {
+        if !template.is_empty() {
+            dp.set_url(template);
+        }
+        dp.set_enabled(connected);
+    }
+}
+
 pub fn cef_str(s: &str) -> CefString {
     CefString::from(s)
 }
@@ -176,7 +188,7 @@ impl Controller {
         let s = self.prefs.scale.clamp(0.75, 2.5);
         Size {
             width: 100,
-            height: (26.0 * s).round() as i32,
+            height: (30.0 * s).round() as i32,
         }
     }
 
@@ -203,7 +215,7 @@ impl Controller {
             }
         } else {
             let bm = if self.show_bookmark_bar() && !self.uses_top_bookmark_view() {
-                26.0
+                30.0
             } else {
                 0.0
             };
@@ -1342,6 +1354,7 @@ pub fn handle_cmd(ctrl: &SharedCtrl, cmd: BrowserCmd) {
         BrowserCmd::PluginsUpdated => {
             {
                 let c = ctrl.borrow();
+                apply_dns_doh_prefs(&c.state);
                 if let Some(v) = c.app_dock_view.as_ref() {
                     Controller::exec_js(
                         v.browser(),
@@ -1350,7 +1363,7 @@ pub fn handle_cmd(ctrl: &SharedCtrl, cmd: BrowserCmd) {
                 }
                 Controller::exec_js(
                     c.toolbar_browser(),
-                    "window.__refreshBookmarkBtn && window.__refreshBookmarkBtn();",
+                    "window.__refreshBookmarkBtn && window.__refreshBookmarkBtn(); window.__refreshDnsBadge && window.__refreshDnsBadge();",
                 );
             }
             rebuild_layout(ctrl);

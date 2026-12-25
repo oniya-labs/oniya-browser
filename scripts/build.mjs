@@ -41,6 +41,7 @@ const headCommon = `
     :root {
       --br-strip: #111318;
       --br-bar: #181b22;
+      --br-card: #14171d;
       --br-omni: #232730;
       --br-omni-hover: #292e39;
       --br-border: var(--on-border, rgba(255, 255, 255, 0.08));
@@ -53,11 +54,12 @@ const headCommon = `
     }
     html[data-accent="none"] { --br-accent: #64748b; --br-accent-fg: #ffffff; }
     html[data-accent="zinc"] { --br-accent: #52525b; --br-accent-fg: #ffffff; }
-    html[data-accent]:not([data-accent="none"]) body { --br-strip: color-mix(in oklch, #111318 96%, var(--br-accent) 4%); --br-bar: color-mix(in oklch, #181b22 97.5%, var(--br-accent) 2.5%); }
-    html[data-on-theme="light"][data-accent]:not([data-accent="none"]) body { --br-strip: color-mix(in oklch, #f4f6f8 96%, var(--br-accent) 4%); --br-bar: color-mix(in oklch, #ffffff 98.5%, var(--br-accent) 1.5%); }
+    html[data-accent]:not([data-accent="none"]) body { --br-strip: color-mix(in oklch, #111318 96%, var(--br-accent) 4%); --br-bar: color-mix(in oklch, #181b22 97.5%, var(--br-accent) 2.5%); --br-card: color-mix(in srgb, var(--br-bar) 72%, var(--br-strip) 28%); }
+    html[data-on-theme="light"][data-accent]:not([data-accent="none"]) body { --br-strip: color-mix(in oklch, #f4f6f8 96%, var(--br-accent) 4%); --br-bar: color-mix(in oklch, #ffffff 98.5%, var(--br-accent) 1.5%); --br-card: color-mix(in srgb, var(--br-bar) 72%, var(--br-strip) 28%); }
     html[data-on-theme="light"] {
       --br-strip: #eef0f3;
       --br-bar: #ffffff;
+      --br-card: #f8fafc;
       --br-omni: #f1f3f5;
       --br-omni-hover: #e9ecef;
       --br-border: var(--on-border, rgba(15, 23, 42, 0.09));
@@ -71,6 +73,7 @@ const headCommon = `
     html[data-on-preset] {
       --br-strip: var(--on-bg);
       --br-bar: var(--on-surface);
+      --br-card: color-mix(in srgb, var(--on-surface) 74%, var(--on-bg) 26%);
       --br-omni: var(--on-surface-muted);
       --br-omni-hover: color-mix(in oklch, var(--on-surface-muted) 88%, var(--on-fg) 12%);
       --br-border: var(--on-border);
@@ -864,7 +867,7 @@ const settingsHtml = `<!doctype html>
     .s-head-title span { font-size: 12px; color: var(--br-muted); line-height: 1.3; }
     #s-body { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; padding: 14px 18px 18px; }
     .bento { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-    .b-card { padding: 14px 16px; border-radius: 12px; background: color-mix(in oklch, var(--br-bar) 72%, var(--br-strip) 28%); border: 1px solid var(--br-border); display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; }
+    .b-card { padding: 14px 16px; border-radius: 12px; background: var(--br-card); border: 1px solid var(--br-border); display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; }
     .b-card.span-2 { grid-column: 1 / -1; }
     .b-head strong { font-size: 13px; font-weight: 600; display: block; color: var(--br-fg); }
     .b-head span { font-size: 11.5px; color: var(--br-muted); display: block; margin-top: 1px; }
@@ -914,7 +917,7 @@ const settingsHtml = `<!doctype html>
     .mp-pill[data-active="true"] { background: var(--br-accent); color: var(--br-accent-fg); border-color: transparent; font-weight: 600; }
     .mp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
     .mp-grid.list { grid-template-columns: 1fr; gap: 10px; }
-    .mp-card { background: color-mix(in oklch, var(--br-bar) 72%, var(--br-strip) 28%); border: 1px solid var(--br-border); border-radius: 12px; padding: 15px 16px; display: flex; flex-direction: column; gap: 11px; box-shadow: 0 1px 2px rgba(0,0,0,0.03); transition: border-color 120ms ease, box-shadow 120ms ease; }
+    .mp-card { background: var(--br-card); border: 1px solid var(--br-border); border-radius: 12px; padding: 15px 16px; display: flex; flex-direction: column; gap: 11px; box-shadow: 0 1px 2px rgba(0,0,0,0.03); transition: border-color 120ms ease, box-shadow 120ms ease; }
     .mp-card:hover { border-color: var(--br-border-strong); box-shadow: 0 3px 10px rgba(0,0,0,0.06); }
     .mp-grid.list .mp-card { flex-direction: row; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 15px; }
     .mp-grid.list .mp-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 11px; }

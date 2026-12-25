@@ -1000,6 +1000,7 @@ wrap_browser_process_handler! {
     }
     impl BrowserProcessHandler {
         fn on_context_initialized(&self) {
+            crate::browser::apply_dns_doh_prefs(&self.ctrl.borrow().state);
             let mut delegate = MainWindowDelegate::new(self.ctrl.clone());
             let _ = window_create_top_level(Some(&mut delegate));
             let mut pump = PumpTask::new(self.ctrl.clone(), self.rx.clone());
@@ -1011,6 +1012,7 @@ wrap_browser_process_handler! {
 wrap_app! {
     pub struct OniyaApp {
         webgpu: bool,
+        doh_port: u16,
         ctrl: Option<SharedCtrl>,
         rx: Option<StdRc<mpsc::Receiver<BrowserCmd>>>,
     }
@@ -1061,6 +1063,14 @@ wrap_app! {
             let ov_k = cef_str("overscroll-history-navigation");
             let ov_v = cef_str("1");
             cl.append_switch_with_value(Some(&ov_k), Some(&ov_v));
+            if self.doh_port > 0 {
+                let pk = cef_str("proxy-server");
+                let pv = cef_str(&format!("http://127.0.0.1:{}", self.doh_port));
+                let bk = cef_str("proxy-bypass-list");
+                let bv = cef_str("127.0.0.1;localhost;<local>");
+                cl.append_switch_with_value(Some(&pk), Some(&pv));
+                cl.append_switch_with_value(Some(&bk), Some(&bv));
+            }
             for sw in [
                 "disable-background-networking",
                 "disable-background-mode",

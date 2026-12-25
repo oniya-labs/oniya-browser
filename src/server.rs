@@ -662,10 +662,17 @@ fn read_installed_app_asset(state: &Arc<AppState>, asset_path: &str) -> Option<V
     if let Ok(bytes) = std::fs::read(&target) {
         return Some(bytes);
     }
+    if file.starts_with("assets/") {
+        if let Some(asset) = UiAssets::get(file) {
+            return Some(asset.data.into_owned());
+        }
+        return None;
+    }
+    let manifest_exists = apps_dir().join(id).join("manifest.json").exists();
     let is_installed = lock_or_recover(&state.plugins)
         .iter()
         .any(|p| p.id == id && p.installed);
-    if is_installed && install_app_bundle(id) {
+    if is_installed && !manifest_exists && install_app_bundle(id) {
         return std::fs::read(&target).ok();
     }
     None
@@ -717,6 +724,152 @@ pub fn save_plugins(list: &[PluginInfo]) {
     let fp = plugins_path();
     if let Ok(json) = serde_json::to_string_pretty(list) {
         let _ = std::fs::write(fp, json);
+    }
+}
+
+/// Validates and normalizes a DNS-over-HTTPS URI template (must be `https://` with a valid host).
+pub fn validate_doh_template(raw: &str) -> Result<String, &'static str> {
+    let s = raw.trim();
+    if s.is_empty() {
+        return Err("DoH URL is required.");
+    }
+    if s.len() > 512 {
+        return Err("DoH URL is too long (max 512 characters).");
+    }
+    if s.chars().any(|c| c.is_whitespace() || c.is_control()) {
+        return Err("DoH URL must not contain whitespace or control characters.");
+    }
+    let Some(rest) = s.strip_prefix("https://") else {
+        return Err("DoH URL must start with https://");
+    };
+    let host_port = rest.split(['/', '?', '#', '{']).next().unwrap_or("");
+    let host = host_port
+        .rsplit_once(':')
+        .map(|(h, _)| h)
+        .unwrap_or(host_port);
+    if host.is_empty() || host.contains('@') || host == "." {
+        return Err("DoH URL must include a valid hostname.");
+    }
+    Ok(s.to_string())
+}
+
+/// Returns `(enabled, validated_template)` for the `dns_doh` plugin.
+pub fn dns_doh_config(list: &[PluginInfo]) -> (bool, String) {
+    if let Some(p) = list.iter().find(|p| p.id == "dns_doh") {
+        if p.installed && p.enabled {
+            let candidate = if p.value.trim().is_empty() {
+                "https://cloudflare-dns.com/dns-query"
+            } else {
+                p.value.as_str()
+            };
+            if let Ok(valid) = validate_doh_template(candidate) {
+                return (true, valid);
+            }
+        }
+    }
+    (false, String::new())
+}
+
+/// Parses an RFC 8484 DNS wire-format response for RCODE=0 and extracts the first IPv4 A record if present.
+fn parse_dns_a_response(bytes: &[u8]) -> Result<Option<String>, String> {
+    if bytes.len() < 12 {
+        return Err("Truncated DNS response".into());
+    }
+    let flags = u16::from_be_bytes([bytes[2], bytes[3]]);
+    let rcode = flags & 0x0F;
+    if rcode != 0 {
+        return Err(format!("DNS error RCODE {rcode}"));
+    }
+    let qdcount = u16::from_be_bytes([bytes[4], bytes[5]]) as usize;
+    let ancount = u16::from_be_bytes([bytes[6], bytes[7]]) as usize;
+    let mut off = 12usize;
+    let skip_name = |buf: &[u8], mut p: usize| -> Option<usize> {
+        let mut jumps = 0usize;
+        while p < buf.len() {
+            let len = buf[p];
+            if len & 0xC0 == 0xC0 {
+                return if p + 1 < buf.len() { Some(p + 2) } else { None };
+            }
+            if len == 0 {
+                return Some(p + 1);
+            }
+            p = p.checked_add(1 + len as usize)?;
+            jumps += 1;
+            if jumps > 64 {
+                return None;
+            }
+        }
+        None
+    };
+    for _ in 0..qdcount {
+        off = skip_name(bytes, off).ok_or_else(|| "Malformed DNS question".to_string())?;
+        off = off.checked_add(4).ok_or_else(|| "Truncated DNS question".to_string())?;
+        if off > bytes.len() {
+            return Err("Truncated DNS question".into());
+        }
+    }
+    for _ in 0..ancount {
+        off = skip_name(bytes, off).ok_or_else(|| "Malformed DNS answer".to_string())?;
+        if off + 10 > bytes.len() {
+            break;
+        }
+        let rtype = u16::from_be_bytes([bytes[off], bytes[off + 1]]);
+        let rdlen = u16::from_be_bytes([bytes[off + 8], bytes[off + 9]]) as usize;
+        off += 10;
+        if off + rdlen > bytes.len() {
+            break;
+        }
+        if rtype == 1 && rdlen == 4 {
+            let ip = format!("{}.{}.{}.{}", bytes[off], bytes[off + 1], bytes[off + 2], bytes[off + 3]);
+            return Ok(Some(ip));
+        }
+        off += rdlen;
+    }
+    if ancount == 0 {
+        return Err("No DNS answers returned".into());
+    }
+    Ok(None)
+}
+
+/// Probes a DoH endpoint with a live RFC 8484 DNS query (`example.com` A record) and measures latency.
+fn test_doh_endpoint(template: &str) -> serde_json::Value {
+    let valid = match validate_doh_template(template) {
+        Ok(u) => u,
+        Err(e) => return serde_json::json!({ "ok": false, "error": e }),
+    };
+    let base = valid.replace("{?dns}", "");
+    let sep = if base.contains('?') { '&' } else { '?' };
+    // RFC 8484 DNS wire query for `example.com` IN A (id=0x1234, RD=1)
+    let query_url = format!("{base}{sep}dns=EjQBAAABAAAAAAAAB2V4YW1wbGUDY29tAAABAAE");
+    let bin = if cfg!(target_os = "windows") { "curl.exe" } else { "curl" };
+    let started = std::time::Instant::now();
+    let out = std::process::Command::new(bin)
+        .args(["-fsS", "--max-time", "5", "-H", "Accept: application/dns-message", &query_url])
+        .output();
+    let ms = started.elapsed().as_millis() as u64;
+    match out {
+        Ok(o) if o.status.success() => match parse_dns_a_response(&o.stdout) {
+            Ok(ip) => serde_json::json!({ "ok": true, "url": valid, "ms": ms, "ip": ip }),
+            Err(e) => serde_json::json!({ "ok": false, "url": valid, "ms": ms, "error": e }),
+        },
+        Ok(o) => {
+            let msg = String::from_utf8_lossy(&o.stderr).trim().to_string();
+            if msg.contains("505") {
+                return serde_json::json!({
+                    "ok": true,
+                    "url": valid,
+                    "ms": ms,
+                    "note": "HTTP/2 required (supported by browser)"
+                });
+            }
+            serde_json::json!({
+                "ok": false,
+                "url": valid,
+                "ms": ms,
+                "error": if msg.is_empty() { "DoH server request failed".to_string() } else { msg }
+            })
+        }
+        Err(e) => serde_json::json!({ "ok": false, "url": valid, "ms": ms, "error": e.to_string() }),
     }
 }
 
@@ -778,6 +931,8 @@ pub struct AppState {
     pub cmd_prefill: Mutex<Option<String>>,
     pub bm_menu_target: Mutex<Option<BookmarkEntry>>,
     pub active_persistent: std::sync::atomic::AtomicBool,
+    pub doh_connected: std::sync::atomic::AtomicBool,
+    pub doh_proxy: std::sync::OnceLock<crate::doh_proxy::DohProxy>,
     clients: Mutex<Vec<(mpsc::Sender<String>, bool)>>,
     cmd_tx: mpsc::Sender<BrowserCmd>,
 }
@@ -831,9 +986,24 @@ impl AppState {
             cmd_prefill: Mutex::new(None),
             bm_menu_target: Mutex::new(None),
             active_persistent: std::sync::atomic::AtomicBool::new(false),
+            doh_connected: std::sync::atomic::AtomicBool::new(false),
+            doh_proxy: std::sync::OnceLock::new(),
             clients: Mutex::new(Vec::new()),
             cmd_tx,
         })
+    }
+
+    pub fn ensure_doh_proxy(&self, url: &str) -> Option<u16> {
+        if let Some(p) = self.doh_proxy.get() {
+            p.set_url(url.to_string());
+            return Some(p.port);
+        }
+        if let Ok(p) = crate::doh_proxy::DohProxy::start(url.to_string()) {
+            let port = p.port;
+            let _ = self.doh_proxy.set(p);
+            return self.doh_proxy.get().map(|x| x.port).or(Some(port));
+        }
+        None
     }
 
     pub fn send_cmd(&self, cmd: BrowserCmd) {
@@ -1504,7 +1674,18 @@ fn handle_conn(mut stream: TcpStream, state: Arc<AppState>) -> std::io::Result<(
                 enabled: Option<bool>,
                 value: Option<String>,
             }
-            if let Ok(req) = serde_json::from_slice::<Req>(&body) {
+            if let Ok(mut req) = serde_json::from_slice::<Req>(&body) {
+                if req.id == "dns_doh" {
+                    if let Some(ref raw) = req.value {
+                        match validate_doh_template(raw) {
+                            Ok(norm) => req.value = Some(norm),
+                            Err(msg) => {
+                                let err_json = serde_json::json!({ "error": msg }).to_string();
+                                return write_json(&mut stream, 400, &err_json);
+                            }
+                        }
+                    }
+                }
                 if req.installed == Some(true) {
                     let _ = install_app_bundle(&req.id);
                 } else if req.installed == Some(false) {
@@ -1525,7 +1706,15 @@ fn handle_conn(mut stream: TcpStream, state: Arc<AppState>) -> std::io::Result<(
                         }
                     }
                     if let Some(v) = req.value {
-                        p.value = v;
+                        p.value = v.clone();
+                        if req.id == "dns_doh" {
+                            if let Some(dp) = state.doh_proxy.get() {
+                                dp.set_url(v);
+                            }
+                        }
+                    }
+                    if req.id == "dns_doh" && (!p.installed || !p.enabled) {
+                        state.doh_connected.store(false, std::sync::atomic::Ordering::Relaxed);
                     }
                     save_plugins(&list);
                     let (allow_cookies, _) = cookies_policy(&list);
@@ -1538,6 +1727,88 @@ fn handle_conn(mut stream: TcpStream, state: Arc<AppState>) -> std::io::Result<(
             let list = lock_or_recover(&state.plugins);
             let json = to_json_string(&*list, "[]");
             write_json(&mut stream, 200, &json)
+        }
+        ("GET", "/api/dns/status") => {
+            let list = lock_or_recover(&state.plugins);
+            let p = list.iter().find(|x| x.id == "dns_doh");
+            let installed = p.map(|x| x.installed).unwrap_or(false);
+            let enabled = p.map(|x| x.installed && x.enabled).unwrap_or(false);
+            let url = p
+                .map(|x| x.value.clone())
+                .filter(|s| !s.trim().is_empty())
+                .unwrap_or_else(|| "https://cloudflare-dns.com/dns-query".into());
+            let connected = enabled && state.doh_connected.load(std::sync::atomic::Ordering::Relaxed);
+            let (queries, cache_hits) = state
+                .doh_proxy
+                .get()
+                .map(|dp| (
+                    dp.queries.load(std::sync::atomic::Ordering::Relaxed),
+                    dp.cache_hits.load(std::sync::atomic::Ordering::Relaxed),
+                ))
+                .unwrap_or((0, 0));
+            let json = serde_json::json!({
+                "installed": installed,
+                "enabled": enabled,
+                "connected": connected,
+                "url": url,
+                "queries": queries,
+                "cacheHits": cache_hits,
+            })
+            .to_string();
+            write_json(&mut stream, 200, &json)
+        }
+        ("POST", "/api/dns/connect") => {
+            #[derive(Deserialize)]
+            struct Req {
+                connected: bool,
+                url: Option<String>,
+            }
+            if let Ok(req) = serde_json::from_slice::<Req>(&body) {
+                let mut list = lock_or_recover(&state.plugins);
+                if let Some(ref raw) = req.url {
+                    match validate_doh_template(raw) {
+                        Ok(norm) => {
+                            if let Some(p) = list.iter_mut().find(|x| x.id == "dns_doh") {
+                                p.value = norm.clone();
+                                save_plugins(&list);
+                            }
+                            if let Some(dp) = state.doh_proxy.get() {
+                                dp.set_url(norm);
+                            }
+                        }
+                        Err(msg) => {
+                            let err_json = serde_json::json!({ "error": msg }).to_string();
+                            return write_json(&mut stream, 400, &err_json);
+                        }
+                    }
+                }
+                let can_connect = list.iter().any(|x| x.id == "dns_doh" && x.installed && x.enabled);
+                let final_conn = req.connected && can_connect;
+                state.doh_connected.store(final_conn, std::sync::atomic::Ordering::Relaxed);
+                drop(list);
+                state.send_cmd(BrowserCmd::PluginsUpdated);
+            }
+            let connected = state.doh_connected.load(std::sync::atomic::Ordering::Relaxed);
+            write_json(&mut stream, 200, &serde_json::json!({ "ok": true, "connected": connected }).to_string())
+        }
+        ("POST", "/api/dns/test") => {
+            #[derive(Deserialize)]
+            struct Req {
+                url: Option<String>,
+            }
+            let raw_url = serde_json::from_slice::<Req>(&body)
+                .ok()
+                .and_then(|r| r.url)
+                .filter(|s| !s.trim().is_empty())
+                .unwrap_or_else(|| {
+                    let list = lock_or_recover(&state.plugins);
+                    list.iter()
+                        .find(|p| p.id == "dns_doh")
+                        .map(|p| p.value.clone())
+                        .unwrap_or_else(|| "https://cloudflare-dns.com/dns-query".into())
+                });
+            let res = test_doh_endpoint(&raw_url);
+            write_json(&mut stream, 200, &res.to_string())
         }
         ("POST", "/api/plugins/run") => {
             #[derive(Deserialize)]
@@ -1741,7 +2012,9 @@ fn handle_conn(mut stream: TcpStream, state: Arc<AppState>) -> std::io::Result<(
                 .find("assets/")
                 .map(|idx| &asset_path[idx..])
                 .unwrap_or(asset_path);
-            let raw_bytes: Option<Vec<u8>> = read_installed_app_asset(&state, asset_path)
+            let app_bytes = read_installed_app_asset(&state, asset_path);
+            let is_installed_app = app_bytes.is_some();
+            let raw_bytes: Option<Vec<u8>> = app_bytes
                 .or_else(|| UiAssets::get(embedded_path).map(|c| c.data.into_owned()));
             if let Some(mut bytes) = raw_bytes {
                 let mime = mime_guess::from_path(asset_path).first_or_octet_stream();
@@ -1751,14 +2024,23 @@ fn handle_conn(mut stream: TcpStream, state: Arc<AppState>) -> std::io::Result<(
                         let shim = format!(
                             "<script>(function(){{var T={tok_json};window.__ONIYA_TOKEN=T;var f=window.fetch;window.fetch=function(u,o){{var s=typeof u===\"string\"?u:(u&&u.url)||\"\";if(s.indexOf(\"/api/\")===0||s.indexOf(location.origin+\"/api/\")===0){{o=o?Object.assign({{}},o):{{}};var h=new Headers(o.headers||{{}});h.set(\"X-Oniya-Token\",T);o.headers=h;}}return f.call(this,u,o);}};var E=window.EventSource;if(E){{window.EventSource=function(u,c){{if(typeof u===\"string\"&&u.indexOf(\"/api/\")===0&&u.indexOf(\"token=\")===-1){{u+=(u.indexOf(\"?\")===-1?\"?\":\"&\")+\"token=\"+encodeURIComponent(T);}}return new E(u,c);}};}}}})();</script>"
                         );
-                        if let Some(pos) = html.find("<head>") {
+                        const APP_CARD_CSS: &str = "<style>:root{--br-card:#14171d}html[data-on-theme=\"light\"]{--br-card:#f8fafc}html[data-accent]:not([data-accent=\"none\"]) body{--br-card:color-mix(in srgb,var(--br-bar) 72%,var(--br-strip) 28%)}html[data-on-preset]{--br-card:color-mix(in srgb,var(--on-surface) 74%,var(--on-bg) 26%)}</style>";
+                        let mut patched = if let Some(pos) = html.find("<head>") {
                             let idx = pos + "<head>".len();
-                            let mut patched = String::with_capacity(html.len() + shim.len());
-                            patched.push_str(&html[..idx]);
-                            patched.push_str(&shim);
-                            patched.push_str(&html[idx..]);
-                            bytes = patched.into_bytes();
+                            let mut out = String::with_capacity(html.len() + shim.len() + APP_CARD_CSS.len());
+                            out.push_str(&html[..idx]);
+                            out.push_str(&shim);
+                            out.push_str(&html[idx..]);
+                            out
+                        } else {
+                            html.to_string()
+                        };
+                        if is_installed_app {
+                            if let Some(end_head) = patched.find("</head>") {
+                                patched.insert_str(end_head, APP_CARD_CSS);
+                            }
                         }
+                        bytes = patched.into_bytes();
                     }
                 }
                 let header = format!(
@@ -2002,5 +2284,38 @@ mod tests {
         assert!(html.starts_with("HTTP/1.1 200 OK"));
         assert!(html.contains("__ONIYA_TOKEN"));
         assert!(html.contains(&state.api_token));
+    }
+
+    #[test]
+    fn doh_template_validation_and_dns_wire_parser() {
+        assert_eq!(
+            validate_doh_template("  https://cloudflare-dns.com/dns-query  ").as_deref(),
+            Ok("https://cloudflare-dns.com/dns-query")
+        );
+        assert!(validate_doh_template("https://dns.google/dns-query{?dns}").is_ok());
+        assert!(validate_doh_template("http://cloudflare-dns.com/dns-query").is_err());
+        assert!(validate_doh_template("").is_err());
+        assert!(validate_doh_template("https://evil.com/dns query").is_err());
+        assert!(validate_doh_template("https:///dns-query").is_err());
+
+        let mut list = default_plugins();
+        assert_eq!(dns_doh_config(&list), (false, String::new()));
+        if let Some(p) = list.iter_mut().find(|x| x.id == "dns_doh") {
+            p.installed = true;
+            p.enabled = true;
+            p.value = "https://dns.quad9.net/dns-query".into();
+        }
+        assert_eq!(
+            dns_doh_config(&list),
+            (true, "https://dns.quad9.net/dns-query".to_string())
+        );
+
+        // Minimal DNS wire response: id=0x1234, QR=1, RCODE=0, QD=0, AN=1, Name=0x00, Type=A(1), Class=IN(1), TTL=60, RDLEN=4, 93.184.215.14
+        let wire = [
+            0x12, 0x34, 0x81, 0x80, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00,
+            0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0x00, 0x3c, 0x00, 0x04,
+            93, 184, 215, 14,
+        ];
+        assert_eq!(parse_dns_a_response(&wire), Ok(Some("93.184.215.14".to_string())));
     }
 }

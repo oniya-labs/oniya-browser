@@ -107,7 +107,7 @@
     };
     function buildItems() {
       const ql = input.value.trim().toLowerCase(), out = [];
-      const active = allPlugins.filter((p) => p.installed && p.enabled && !["dns_doh", "vpn_proxy"].includes(p.id));
+      const active = allPlugins.filter((p) => p.installed && p.enabled && p.id !== "vpn_proxy");
       active.forEach((p) => {
         if (!ql || p.name.toLowerCase().includes(ql) || p.category.toLowerCase().includes(ql)) {
           out.push({

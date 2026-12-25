@@ -95,6 +95,9 @@
     #btn-reload.spin-once .on-icon { animation: onTabSpin 480ms cubic-bezier(0.22, 1, 0.36, 1) 1; }
     #btn-bookmark.is-bookmarked { color: var(--br-accent) !important; }
     #btn-bookmark[hidden] { display: none !important; }
+    #dns-badge { border: 0; font-family: inherit; cursor: pointer; background: color-mix(in srgb, #10b981 18%, transparent); color: #10b981; display: inline-flex; align-items: center; gap: 4px; }
+    #dns-badge::before { content: ""; width: 5px; height: 5px; border-radius: 999px; background: #10b981; }
+    #dns-badge[hidden] { display: none !important; }
     @keyframes onTabSpin { to { transform: rotate(360deg); } }
     .omni-display { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; cursor: text; }
     .omni-host { color: var(--br-fg); font-weight: 500; }
@@ -104,18 +107,19 @@
     .drag-spacer { flex: 1; height: 100%; min-width: 24px; -webkit-app-region: drag; }
     .win-controls { -webkit-app-region: no-drag; display: flex; align-items: center; gap: 2px; padding-bottom: 3px; flex-shrink: 0; }
     .nav-row { flex: 1 1 auto; min-height: 0; display: flex; align-items: center; gap: 6px; padding: 0 10px; background: var(--br-bar); border-top: 1px solid var(--br-border); border-bottom: 1px solid var(--br-border); -webkit-app-region: no-drag; box-sizing: border-box; }
-    #bm-bar { -webkit-app-region: no-drag; flex: 0 0 26px; height: 26px; display: flex; align-items: center; gap: 4px; padding: 0 10px; background: var(--br-strip); border-bottom: 1px solid var(--br-border); box-sizing: border-box; overflow: hidden; }
+    #bm-bar { -webkit-app-region: no-drag; flex: 0 0 30px; height: 30px; display: flex; align-items: center; gap: 6px; padding: 0 12px; background: var(--br-strip); border-bottom: 1px solid var(--br-border); box-sizing: border-box; overflow: hidden; }
     #bm-bar[hidden] { display: none !important; }
-    #bm-items { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+    #bm-items { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
     #bm-items::-webkit-scrollbar { display: none; }
-    .bm-chip { height: 20px; max-width: 150px; padding: 0 7px; border: 0; border-radius: 5px; background: transparent; color: var(--br-fg); font: inherit; font-size: 11.5px; font-weight: 500; display: inline-flex; align-items: center; gap: 5px; cursor: pointer; flex-shrink: 0; transition: background 120ms ease; }
+    .bm-chip { height: 22px; max-width: 160px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: var(--br-fg); font: inherit; font-size: 11.5px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; flex-shrink: 0; transition: background 120ms ease; }
     .bm-chip:hover { background: var(--br-hover); }
     .bm-chip img { width: 12px; height: 12px; border-radius: 2px; flex-shrink: 0; object-fit: contain; }
     .bm-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .bm-empty { font-size: 11px; color: var(--br-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .bm-manage { height: 20px; padding: 0 7px; border: 0; border-radius: 5px; background: transparent; color: var(--br-muted); font: inherit; font-size: 11px; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; flex-shrink: 0; }
+    .bm-manage { height: 22px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: var(--br-muted); font: inherit; font-size: 11px; display: inline-flex; align-items: center; gap: 5px; cursor: pointer; flex-shrink: 0; }
     .bm-manage:hover { background: var(--br-hover); color: var(--br-fg); }
-    body.raycast:has(#bm-bar:not([hidden])) { flex-wrap: wrap; align-content: space-between; padding-top: 6px; padding-bottom: 0; }
+    body.raycast:has(#bm-bar:not([hidden])) { flex-wrap: wrap; align-content: flex-start; padding-top: 6px; padding-bottom: 0; row-gap: 6px; }
+    body.raycast:has(#bm-bar:not([hidden])) .win-controls { padding-bottom: 0; }
     body.raycast #bm-bar { order: 20; flex: 1 0 100%; width: calc(100% + 20px); margin: 0 -10px; border-top: 1px solid var(--br-border); border-bottom: 0; }
     body.vertical #bm-bar { order: 4; flex: 0 0 auto; height: auto; max-height: 58px; padding: 6px 0 0; border-bottom: 0; border-top: 1px solid var(--br-border); background: transparent; flex-wrap: wrap; }
     body.vertical #bm-items { flex-wrap: wrap; max-height: 52px; overflow-y: auto; }
@@ -201,7 +205,7 @@
     /* Vertical Sidebar Tabs (Arc / Zen style) — proper horizontal button row! */
     body.vertical { flex-direction: column; height: 100vh; padding: 8px 10px 10px; gap: 8px; background: var(--br-strip); border-right: 1px solid var(--br-border); box-sizing: border-box; }
     body.vertical .tab-row, body.vertical .nav-row { display: flex; flex-wrap: nowrap; padding: 0; border: 0; background: transparent; height: auto; flex: none; }
-    body.vertical .tab-row { order: 1; align-items: center; justify-content: flex-end; height: 34px; padding-bottom: 6px; border-bottom: 1px solid var(--br-border); }
+    body.vertical .tab-row { order: 1; align-items: center; justify-content: flex-start; gap: 5px; height: 34px; padding-bottom: 6px; border-bottom: 1px solid var(--br-border); }
     body.vertical .tab-row .tabs-scroll { display: none; }
     body.vertical .tab-row #btn-new-tab { display: none; }
     body.vertical .tab-row .drag-spacer { flex: 1; height: 100%; }
@@ -233,7 +237,7 @@
     /* Collapsed Vertical Rail (54px favicon-only) */
     body.vertical.v-collapsed { padding: 8px 6px 10px; align-items: center; }
     body.vertical.v-collapsed .tab-row { justify-content: center; }
-    body.vertical.v-collapsed .win-controls, body.vertical.v-collapsed .drag-spacer, body.vertical.v-collapsed .omnibox, body.vertical.v-collapsed #btn-back, body.vertical.v-collapsed #btn-fwd, body.vertical.v-collapsed #btn-reload, body.vertical.v-collapsed #v-spacer { display: none !important; }
+    body.vertical.v-collapsed .win-controls, body.vertical.v-collapsed .drag-spacer, body.vertical.v-collapsed .omnibox, body.vertical.v-collapsed #btn-back, body.vertical.v-collapsed #btn-fwd, body.vertical.v-collapsed #btn-reload, body.vertical.v-collapsed #v-spacer, body.vertical.v-collapsed #dns-badge, body.vertical.v-collapsed #ephemeral-pill { display: none !important; }
     body.vertical.v-collapsed .nav-row { flex-direction: column; align-items: center; gap: 4px; width: 100%; }
     body.vertical.v-collapsed .tab-chip { padding: 0; justify-content: center; min-width: 0; width: 34px; height: 34px; margin: 0 auto; }
     body.vertical.v-collapsed .tab-label, body.vertical.v-collapsed .tab-x { display: none !important; }
@@ -271,7 +275,8 @@
       <span id="omni-display" class="omni-display"><span class="omni-host">lite.duckduckgo.com</span></span>
       <input id="url-input" class="omnibox-input" type="text" placeholder="Search or enter website (e.g. google.com)" value="https://lite.duckduckgo.com/lite/" autocomplete="off" />
       <button id="btn-bookmark" class="br-icon-btn" style="width:22px;height:22px;border-radius:6px;color:var(--br-muted)" type="button" title="Bookmark this page" aria-label="Bookmark this page" hidden><i class="on-icon on-icon-bookmark" style="--on-icon-size:14px" aria-hidden="true"></i></button>
-      <span class="omnibox-pill" title="Zero history, no persisted cookies, localStorage wiped on exit">Ephemeral</span>
+      <button id="dns-badge" class="omnibox-pill" type="button" title="DNS over HTTPS Connected (click to manage)" hidden>DoH</button>
+      <span id="ephemeral-pill" class="omnibox-pill" title="Zero history, no persisted cookies, localStorage wiped on exit">Ephemeral</span>
     </div>
     <span id="v-spacer" style="display:none"></span>
     <button id="btn-plugins" class="br-icon-btn" type="button" title="Apps" aria-label="Apps"><i class="on-icon on-icon-grid" style="--on-icon-size:16px" aria-hidden="true"></i></button>
@@ -313,6 +318,15 @@
       document.body.classList.toggle("dock-float", isDock && !!p.dockFloat);
       document.body.classList.toggle("vertical", isVert);
       document.body.classList.toggle("hide-pill", !p.showPill);
+      const tabRow = document.querySelector(".tab-row"), dragSp = document.querySelector(".tab-row .drag-spacer"), omni = document.getElementById("omnibox");
+      const dnsB = document.getElementById("dns-badge"), ephP = document.getElementById("ephemeral-pill");
+      if (isVert && tabRow && dragSp) {
+        if (dnsB) tabRow.insertBefore(dnsB, dragSp);
+        if (ephP) tabRow.insertBefore(ephP, dragSp);
+      } else if (omni) {
+        if (dnsB) omni.appendChild(dnsB);
+        if (ephP) omni.appendChild(ephP);
+      }
       syncDockCollapseIcon();
     };
     fetch("/api/prefs").then((r) => r.json()).then((p) => { window.__applyPrefs(p); }).catch(() => {});
@@ -392,6 +406,20 @@
       renderBookmarkBar();
     };
     window.__refreshBookmarkBtn = refreshBookmarkBtn;
+    const dnsBadge = document.getElementById("dns-badge");
+    const refreshDnsBadge = async () => {
+      if (!dnsBadge) return;
+      const st = await fetch("/api/dns/status").then((r) => r.json()).catch(() => ({ connected: false }));
+      dnsBadge.hidden = !(st && st.connected);
+    };
+    window.__refreshDnsBadge = refreshDnsBadge;
+    if (dnsBadge) {
+      dnsBadge.addEventListener("click", (e) => {
+        e.stopPropagation();
+        fetch("/api/plugins/run", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: "dns_doh" }) }).catch(() => {});
+      });
+    }
+    refreshDnsBadge();
     if (bmItems) {
       bmItems.addEventListener("mousedown", (e) => {
         if (e.button === 1 && e.target.closest("[data-url]")) e.preventDefault();
