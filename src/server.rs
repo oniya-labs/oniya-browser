@@ -365,6 +365,17 @@ pub fn default_plugins() -> Vec<PluginInfo> {
             enabled: false,
             value: String::new(),
         },
+        PluginInfo {
+            id: "storage".into(),
+            name: "Persistent Storage".into(),
+            description: "Persist localStorage, IndexedDB, cache, and site data across restarts.".into(),
+            category: "Privacy".into(),
+            icon: "on-icon-database".into(),
+            version: ver.into(),
+            installed: false,
+            enabled: false,
+            value: String::new(),
+        },
     ]
 }
 
@@ -545,12 +556,32 @@ pub fn cookies_policy(plugins: &[PluginInfo]) -> (bool, bool) {
             if m.get("allowCookies").and_then(|v| v.as_bool()).unwrap_or(false) {
                 allow = true;
             }
-            if m.get("persistCookies").and_then(|v| v.as_bool()).unwrap_or(false) {
+            if m.get("persistStorage").and_then(|v| v.as_bool()).unwrap_or(false)
+                || m.get("persistCookies").and_then(|v| v.as_bool()).unwrap_or(false)
+            {
                 persist = true;
             }
         }
     }
     (allow, persist)
+}
+
+fn dir_size(path: &std::path::Path) -> u64 {
+    let Ok(rd) = std::fs::read_dir(path) else {
+        return 0;
+    };
+    let mut total = 0u64;
+    for entry in rd.flatten() {
+        let p = entry.path();
+        if let Ok(meta) = entry.metadata() {
+            if meta.is_dir() {
+                total = total.saturating_add(dir_size(&p));
+            } else {
+                total = total.saturating_add(meta.len());
+            }
+        }
+    }
+    total
 }
 
 pub fn profile_dir() -> PathBuf {
@@ -740,6 +771,7 @@ pub struct AppState {
     pub cert: Mutex<CertInfo>,
     pub cmd_prefill: Mutex<Option<String>>,
     pub bm_menu_target: Mutex<Option<BookmarkEntry>>,
+    pub active_persistent: std::sync::atomic::AtomicBool,
     clients: Mutex<Vec<(mpsc::Sender<String>, bool)>>,
     cmd_tx: mpsc::Sender<BrowserCmd>,
 }
@@ -789,6 +821,7 @@ impl AppState {
             cert: Mutex::new(CertInfo::default()),
             cmd_prefill: Mutex::new(None),
             bm_menu_target: Mutex::new(None),
+            active_persistent: std::sync::atomic::AtomicBool::new(false),
             clients: Mutex::new(Vec::new()),
             cmd_tx,
         })
@@ -1057,6 +1090,37 @@ fn handle_conn(mut stream: TcpStream, state: Arc<AppState>) -> std::io::Result<(
         ("GET", "/api/update/check") => {
             let body = check_browser_update().to_string();
             write_json(&mut stream, 200, &body)
+        }
+        ("GET", "/api/storage") => {
+            let active = state.active_persistent.load(std::sync::atomic::Ordering::Relaxed);
+            let (_, desired) = cookies_policy(&lock_or_recover(&state.plugins));
+            let pd = profile_dir();
+            let total = dir_size(&pd);
+            let ls = dir_size(&pd.join("Local Storage")) + dir_size(&pd.join("IndexedDB"));
+            let cache = dir_size(&pd.join("cache")) + dir_size(&pd.join("Code Cache"));
+            let other = total.saturating_sub(ls + cache);
+            let body = serde_json::json!({
+                "activePersistent": active,
+                "desiredPersistent": desired,
+                "pendingRestart": active != desired,
+                "path": pd.to_string_lossy(),
+                "totalBytes": total,
+                "breakdown": {
+                    "localStorage": ls,
+                    "cache": cache,
+                    "other": other,
+                }
+            })
+            .to_string();
+            write_json(&mut stream, 200, &body)
+        }
+        ("POST", "/api/storage/wipe") => {
+            let pd = profile_dir();
+            if pd.exists() {
+                let _ = std::fs::remove_dir_all(&pd);
+            }
+            state.send_cmd(BrowserCmd::PluginRun { id: "cookies_clear".into() });
+            write_json(&mut stream, 200, r#"{"ok":true}"#)
         }
         ("GET", "/api/bookmarks") => {
             let enabled = bookmarks_enabled(&lock_or_recover(&state.plugins));

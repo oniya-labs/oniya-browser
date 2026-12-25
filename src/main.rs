@@ -47,10 +47,13 @@ fn main() {
         }
     };
 
-    let ctrl = StdRc::new(RefCell::new(Controller::new(state, base_url, prefs.clone())));
+    let ctrl = StdRc::new(RefCell::new(Controller::new(state.clone(), base_url, prefs.clone())));
     let mut app = OniyaApp::new(prefs.webgpu, Some(ctrl), Some(StdRc::new(cmd_rx)));
 
     let (_allow_cookies, persist_cookies) = server::cookies_policy(&server::load_plugins());
+    state
+        .active_persistent
+        .store(persist_cookies, std::sync::atomic::Ordering::Relaxed);
     let (profile_root, persist_flag) = if persist_cookies {
         let pd = server::profile_dir();
         let _ = std::fs::create_dir_all(pd.join("cache"));

@@ -1138,6 +1138,13 @@ pub fn handle_cmd(ctrl: &SharedCtrl, cmd: BrowserCmd) {
                 open_cmd_with_url(ctrl, Some(&u));
             }
             "close_menu" => hide_popup(ctrl, "menu", None),
+            "restart_browser" => {
+                if let Ok(exe) = std::env::current_exe() {
+                    let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
+                    let _ = std::process::Command::new(exe).args(args).spawn();
+                }
+                quit_message_loop();
+            }
             "open_settings" | "open_marketplace" => {
                 let (wb, s) = {
                     let c = ctrl.borrow();
