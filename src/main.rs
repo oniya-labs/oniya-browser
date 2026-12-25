@@ -85,4 +85,11 @@ fn main() {
 
     run_message_loop();
     shutdown();
+    drop(_ephemeral_guard);
+    if server::RESTART_REQUESTED.load(std::sync::atomic::Ordering::Relaxed) {
+        if let Ok(exe) = std::env::current_exe() {
+            let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
+            let _ = std::process::Command::new(exe).args(args).spawn();
+        }
+    }
 }

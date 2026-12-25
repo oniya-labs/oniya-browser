@@ -3,7 +3,7 @@ use std::cell::RefCell;
 use std::rc::Rc as StdRc;
 use std::sync::Arc;
 
-use crate::cef_handlers::{AlloyViewDelegate, AppDockViewDelegate, CaptureObserver, ChromeClient, CookieCollector, PopupWindowDelegate, TabClient};
+use crate::cef_handlers::{AlloyViewDelegate, AppDockViewDelegate, BookmarkBarViewDelegate, CaptureObserver, ChromeClient, CookieCollector, PopupWindowDelegate, TabClient};
 use crate::inject::{
     dock_pad_js, force_font_js, webpage_corners_js, webpage_theme_js,
 };
@@ -70,6 +70,8 @@ pub struct Controller {
     pub main_window: Option<Window>,
     pub toolbar_view: Option<BrowserView>,
     pub app_dock_view: Option<BrowserView>,
+    pub bookmark_bar_view: Option<BrowserView>,
+    pub center_panel: Option<Panel>,
     pub body_panel: Option<Panel>,
     pub content_panel: Option<Panel>,
     pub content_layout: Option<BoxLayout>,
@@ -100,6 +102,8 @@ impl Controller {
             main_window: None,
             toolbar_view: None,
             app_dock_view: None,
+            bookmark_bar_view: None,
+            center_panel: None,
             body_panel: None,
             content_panel: None,
             content_layout: None,
@@ -168,9 +172,25 @@ impl Controller {
         }
     }
 
+    pub fn bookmark_bar_size(&self) -> Size {
+        let s = self.prefs.scale.clamp(0.75, 2.5);
+        Size {
+            width: 100,
+            height: (26.0 * s).round() as i32,
+        }
+    }
+
     pub fn show_bookmark_bar(&self) -> bool {
         self.prefs.bookmark_bar
             && server::bookmarks_enabled(&lock_or_recover(&self.state.plugins))
+    }
+
+    pub fn uses_top_bookmark_view(&self) -> bool {
+        let is_vert = self.prefs.layout == "vertical"
+            || self.prefs.position == "left"
+            || self.prefs.position == "right";
+        self.show_bookmark_bar()
+            && (is_vert || (self.prefs.layout == "single" && self.prefs.position == "bottom"))
     }
 
     pub fn toolbar_size(&self) -> Size {
@@ -182,7 +202,11 @@ impl Controller {
                 height: 100,
             }
         } else {
-            let bm = if self.show_bookmark_bar() { 26.0 } else { 0.0 };
+            let bm = if self.show_bookmark_bar() && !self.uses_top_bookmark_view() {
+                26.0
+            } else {
+                0.0
+            };
             let h = match self.prefs.layout.as_str() {
                 "single" => 38.0 + bm,
                 "dock" => 54.0 + bm,
@@ -280,6 +304,14 @@ impl Controller {
             );
             Self::exec_js(dock.browser(), &dock_js);
             apply_zoom(dock.browser(), zoom);
+        }
+        if let Some(bm) = &self.bookmark_bar_view {
+            let bm_js = format!(
+                "window.__syncBookmarkBarPrefs && window.__syncBookmarkBarPrefs({});",
+                prefs_json
+            );
+            Self::exec_js(bm.browser(), &bm_js);
+            apply_zoom(bm.browser(), zoom);
         }
 
         let wt_js = webpage_theme_js(self.prefs.dark, self.prefs.web_theme);
@@ -434,9 +466,11 @@ pub fn rebuild_layout(ctrl: &SharedCtrl) {
         win,
         toolbar,
         content,
+        center_panel,
         body_panel,
         app_dock,
         app_dock_view,
+        bookmark_bar_view,
         tabs,
         active_id,
         is_vert,
@@ -455,10 +489,13 @@ pub fn rebuild_layout(ctrl: &SharedCtrl) {
         ) else {
             return;
         };
+        if c.center_panel.is_none() {
+            c.center_panel = panel_create(None);
+        }
         if c.body_panel.is_none() {
             c.body_panel = panel_create(None);
         }
-        let Some(body_panel) = c.body_panel.clone() else {
+        let (Some(center_panel), Some(body_panel)) = (c.center_panel.clone(), c.body_panel.clone()) else {
             return;
         };
         let ad = c.prefs.app_dock.clone();
@@ -480,6 +517,24 @@ pub fn rebuild_layout(ctrl: &SharedCtrl) {
         } else {
             c.app_dock_view = None;
         }
+        if c.uses_top_bookmark_view() {
+            if c.bookmark_bar_view.is_none() {
+                let mut client = ChromeClient::new(ctrl.clone());
+                let mut del = BookmarkBarViewDelegate::new(ctrl.clone());
+                let url = cef_str(&format!("{}/bookmark_bar.html", c.base_url));
+                let settings = BrowserSettings::default();
+                c.bookmark_bar_view = browser_view_create(
+                    Some(&mut client),
+                    Some(&url),
+                    Some(&settings),
+                    None,
+                    None,
+                    Some(&mut del),
+                );
+            }
+        } else {
+            c.bookmark_bar_view = None;
+        }
         let tabs: Vec<(String, BrowserView)> =
             c.tabs.iter().map(|t| (t.id.clone(), t.view.clone())).collect();
         let df = c.prefs.layout == "dock" && c.prefs.dock_float;
@@ -491,9 +546,11 @@ pub fn rebuild_layout(ctrl: &SharedCtrl) {
             win,
             toolbar,
             content,
+            center_panel,
             body_panel,
             ad,
             c.app_dock_view.clone(),
+            c.bookmark_bar_view.clone(),
             tabs,
             c.active_id.clone(),
             c.prefs.layout == "vertical",
@@ -542,6 +599,29 @@ pub fn rebuild_layout(ctrl: &SharedCtrl) {
         }
     }
 
+    let center_settings = BoxLayoutSettings {
+        horizontal: 0,
+        cross_axis_alignment: AxisAlignment::STRETCH,
+        ..Default::default()
+    };
+    center_panel.remove_all_child_views();
+    let center_layout = center_panel.set_to_box_layout(Some(&center_settings));
+    let mut body_v: View = (&body_panel).into();
+    if let Some(ref bv) = bookmark_bar_view {
+        let mut bm_v: View = bv.into();
+        center_panel.add_child_view(Some(&mut bm_v));
+        center_panel.add_child_view(Some(&mut body_v));
+        if let Some(cl) = center_layout {
+            cl.set_flex_for_view(Some(&mut bm_v), 0);
+            cl.set_flex_for_view(Some(&mut body_v), 1);
+        }
+    } else {
+        center_panel.add_child_view(Some(&mut body_v));
+        if let Some(cl) = center_layout {
+            cl.set_flex_for_view(Some(&mut body_v), 1);
+        }
+    }
+
     let settings = BoxLayoutSettings {
         horizontal: if is_vert { 1 } else { 0 },
         cross_axis_alignment: AxisAlignment::STRETCH,
@@ -552,33 +632,34 @@ pub fn rebuild_layout(ctrl: &SharedCtrl) {
     let layout = win.set_to_box_layout(Some(&settings));
 
     let mut toolbar_v: View = (&toolbar).into();
-    let mut body_v: View = (&body_panel).into();
+    let mut center_v: View = (&center_panel).into();
     let first_content = (is_vert && pos == "right") || (!is_vert && pos == "bottom");
 
     if is_dock_float {
-        win.add_child_view(Some(&mut body_v));
+        win.add_child_view(Some(&mut center_v));
         if let Some(layout) = layout {
-            layout.set_flex_for_view(Some(&mut body_v), 1);
+            layout.set_flex_for_view(Some(&mut center_v), 1);
         }
     } else if first_content {
-        win.add_child_view(Some(&mut body_v));
+        win.add_child_view(Some(&mut center_v));
         win.add_child_view(Some(&mut toolbar_v));
         if let Some(layout) = layout {
             layout.set_flex_for_view(Some(&mut toolbar_v), 0);
-            layout.set_flex_for_view(Some(&mut body_v), 1);
+            layout.set_flex_for_view(Some(&mut center_v), 1);
         }
     } else {
         win.add_child_view(Some(&mut toolbar_v));
-        win.add_child_view(Some(&mut body_v));
+        win.add_child_view(Some(&mut center_v));
         if let Some(layout) = layout {
             layout.set_flex_for_view(Some(&mut toolbar_v), 0);
-            layout.set_flex_for_view(Some(&mut body_v), 1);
+            layout.set_flex_for_view(Some(&mut center_v), 1);
         }
     }
 
     content.set_to_fill_layout();
     content.layout();
     body_panel.layout();
+    center_panel.layout();
     win.layout();
 
     if is_dock_float {
@@ -1139,10 +1220,7 @@ pub fn handle_cmd(ctrl: &SharedCtrl, cmd: BrowserCmd) {
             }
             "close_menu" => hide_popup(ctrl, "menu", None),
             "restart_browser" => {
-                if let Ok(exe) = std::env::current_exe() {
-                    let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
-                    let _ = std::process::Command::new(exe).args(args).spawn();
-                }
+                server::RESTART_REQUESTED.store(true, std::sync::atomic::Ordering::Relaxed);
                 quit_message_loop();
             }
             "open_settings" | "open_marketplace" => {
@@ -1279,6 +1357,12 @@ pub fn handle_cmd(ctrl: &SharedCtrl, cmd: BrowserCmd) {
         }
         BrowserCmd::BookmarksUpdated => {
             let c = ctrl.borrow();
+            if let Some(v) = c.bookmark_bar_view.as_ref() {
+                Controller::exec_js(
+                    v.browser(),
+                    "window.__refreshBookmarkBar && window.__refreshBookmarkBar();",
+                );
+            }
             Controller::exec_js(
                 c.toolbar_browser(),
                 "window.__refreshBookmarkBtn && window.__refreshBookmarkBtn();",

@@ -358,7 +358,9 @@
     };
     const renderBookmarkBar = () => {
       if (!bmBar || !bmItems) return;
-      const vis = bmState.enabled && bmState.showBar;
+      const isVert = currentPrefs.layout === "vertical" || currentPrefs.position === "left" || currentPrefs.position === "right";
+      const isSingleBottom = currentPrefs.layout === "single" && currentPrefs.position === "bottom";
+      const vis = bmState.enabled && bmState.showBar && !isVert && !isSingleBottom;
       bmBar.hidden = !vis;
       if (!vis) return;
       const list = (bmState.items || []).filter((i) => !i.folder || i.folder === "Bar");

@@ -348,7 +348,9 @@ wrap_resource_request_handler! {
                 return ReturnValue::CONTINUE;
             }
             let domain = extract_host(&raw_url);
-            let blocked = self.state.is_blocked(&raw_url);
+            let is_crx = raw_url.contains("clients2.google.com/service/update2/crx")
+                || raw_url.split('?').next().unwrap_or("").ends_with(".crx");
+            let blocked = is_crx || self.state.is_blocked(&raw_url);
             self.state.record_request(OutgoingRequest {
                 id: format!("{}", now_nanos()),
                 tab_id: self.tab_id.clone(),
@@ -727,6 +729,39 @@ wrap_browser_view_delegate! {
                 .map(|c| c.app_dock_size())
                 .unwrap_or(Size { width: 46, height: 100 });
             Size { width: s.width, height: 10000 }
+        }
+    }
+    impl BrowserViewDelegate {
+        fn browser_runtime_style(&self) -> RuntimeStyle {
+            RuntimeStyle::ALLOY
+        }
+    }
+}
+
+wrap_browser_view_delegate! {
+    pub struct BookmarkBarViewDelegate {
+        ctrl: SharedCtrl,
+    }
+    impl ViewDelegate {
+        fn preferred_size(&self, _view: Option<&mut View>) -> Size {
+            self.ctrl
+                .try_borrow()
+                .map(|c| c.bookmark_bar_size())
+                .unwrap_or(Size { width: 100, height: 26 })
+        }
+        fn minimum_size(&self, _view: Option<&mut View>) -> Size {
+            self.ctrl
+                .try_borrow()
+                .map(|c| c.bookmark_bar_size())
+                .unwrap_or(Size { width: 100, height: 26 })
+        }
+        fn maximum_size(&self, _view: Option<&mut View>) -> Size {
+            let s = self
+                .ctrl
+                .try_borrow()
+                .map(|c| c.bookmark_bar_size())
+                .unwrap_or(Size { width: 100, height: 26 });
+            Size { width: 10000, height: s.height }
         }
     }
     impl BrowserViewDelegate {

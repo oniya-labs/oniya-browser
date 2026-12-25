@@ -400,6 +400,24 @@
       </div>
     </div>
   </div>
+  <div id="mp-restart-modal" class="mp-modal-bg" hidden>
+    <div class="mp-modal" style="max-width:380px" role="dialog" aria-modal="true" aria-labelledby="mp-restart-title">
+      <div class="mp-modal-head">
+        <div class="mp-modal-title">
+          <span class="mp-ico"><i class="on-icon on-icon-refresh" style="--on-icon-size:17px" aria-hidden="true"></i></span>
+          <div><strong id="mp-restart-title">Restart browser to apply?</strong><span id="mp-restart-sub">Restart Oniya Browser now to activate this app, or restart later.</span></div>
+        </div>
+        <button id="mp-restart-x" class="br-icon-btn close" style="width:30px;height:30px;border-radius:8px;flex-shrink:0" type="button" aria-label="Close"><i class="on-icon on-icon-x" style="--on-icon-size:18px" aria-hidden="true"></i></button>
+      </div>
+      <div class="mp-modal-foot">
+        <span></span>
+        <div style="display:flex;gap:6px">
+          <button id="mp-restart-later" class="on-btn" data-variant="ghost" data-size="sm" type="button">Later</button>
+          <button id="mp-restart-now" class="on-btn" data-variant="primary" data-size="sm" type="button">Restart Now</button>
+        </div>
+      </div>
+    </div>
+  </div>
   <div id="s-reset-modal" class="mp-modal-bg" hidden>
     <div class="mp-modal" style="max-width:380px" role="dialog" aria-modal="true" aria-labelledby="s-reset-title">
       <div class="mp-modal-head">
@@ -885,6 +903,10 @@
       uninstPluginId = p.id;
       document.getElementById("mp-uninst-ico").className = "on-icon " + p.icon;
       document.getElementById("mp-uninst-name").textContent = "Uninstall " + p.name + "?";
+      document.querySelector("#mp-uninst-modal .mp-modal-title span:last-child, #mp-uninst-modal .mp-modal-title div > span").textContent =
+        p.id === "storage"
+          ? "This removes Persistent Storage and deletes saved site data (profile/)."
+          : "This removes the downloaded app files from your browser.";
       document.getElementById("mp-uninst-modal").hidden = false;
     };
     const closeUninstModal = () => { uninstPluginId = null; document.getElementById("mp-uninst-modal").hidden = true; };
@@ -899,6 +921,19 @@
       document.getElementById("mp-toast").textContent = "Uninstalling " + (p ? p.name : id) + "...";
       await togglePlugin({ id, installed: false, enabled: false });
       document.getElementById("mp-toast").textContent = "Uninstalled " + (p ? p.name : id) + ".";
+    });
+    const openRestartModal = (p) => {
+      document.getElementById("mp-restart-title").textContent = "Restart to apply " + (p ? p.name : "changes") + "?";
+      document.getElementById("mp-restart-sub").textContent = "Restart Oniya Browser now to apply " + (p ? p.name : "this app") + ", or continue browsing and restart later.";
+      document.getElementById("mp-restart-modal").hidden = false;
+    };
+    const closeRestartModal = () => { document.getElementById("mp-restart-modal").hidden = true; };
+    document.getElementById("mp-restart-x").addEventListener("click", closeRestartModal);
+    document.getElementById("mp-restart-later").addEventListener("click", closeRestartModal);
+    document.getElementById("mp-restart-modal").addEventListener("click", (e) => { if (e.target.id === "mp-restart-modal") closeRestartModal(); });
+    document.getElementById("mp-restart-now").addEventListener("click", () => {
+      closeRestartModal();
+      fetch("/api/action?cmd=restart_browser", { method: "POST" }).catch(() => {});
     });
     document.getElementById("mp-grid").addEventListener("click", async (e) => {
       const card = e.target.closest("[data-pid]");
@@ -918,6 +953,7 @@
         try {
           await togglePlugin({ id, installed: true, enabled: true });
           document.getElementById("mp-toast").textContent = "Installed " + p.name + " from oniya-labs/oniya-apps.";
+          if (["storage", "dns_doh", "vpn_proxy"].includes(id)) openRestartModal(p);
         } finally {
           installingId = null;
           renderPlugins();
@@ -938,7 +974,12 @@
     document.getElementById("mp-grid").addEventListener("change", async (e) => {
       if (!e.target.classList.contains("mp-enable")) return;
       const id = e.target.closest("[data-pid]")?.dataset.pid;
-      if (id) await togglePlugin({ id, enabled: e.target.checked });
+      if (id) {
+        await togglePlugin({ id, enabled: e.target.checked });
+        if (["storage", "dns_doh", "vpn_proxy"].includes(id)) {
+          openRestartModal(plugins.find((x) => x.id === id));
+        }
+      }
     });
     window.__refreshSettings = (tab) => {
       window.__syncThemeFromPrefs && window.__syncThemeFromPrefs();
@@ -954,6 +995,7 @@
       if (e.key !== "Escape") return;
       if (!document.getElementById("mp-uninst-modal").hidden) { closeUninstModal(); return; }
       if (!document.getElementById("mp-cfg-modal").hidden) { closeCfgModal(); return; }
+      if (!document.getElementById("mp-restart-modal").hidden) { closeRestartModal(); return; }
       if (!document.getElementById("s-reset-modal").hidden) { closeResetModal(); return; }
       fetch("/api/action?cmd=close_settings", { method: "POST" }).catch(() => {});
     });

@@ -675,6 +675,12 @@ fn uninstall_app_bundle(id: &str) {
     invalidate_manifest_cache(id);
     let dir = apps_dir().join(id);
     let _ = std::fs::remove_dir_all(dir);
+    if id == "storage" {
+        let pd = profile_dir();
+        if pd.exists() {
+            let _ = std::fs::remove_dir_all(pd);
+        }
+    }
 }
 
 fn plugins_path() -> std::path::PathBuf {
@@ -775,6 +781,9 @@ pub struct AppState {
     clients: Mutex<Vec<(mpsc::Sender<String>, bool)>>,
     cmd_tx: mpsc::Sender<BrowserCmd>,
 }
+
+pub static RESTART_REQUESTED: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
 
 fn generate_token() -> String {
     let mut a = now_nanos() as u64 ^ (std::process::id() as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15);

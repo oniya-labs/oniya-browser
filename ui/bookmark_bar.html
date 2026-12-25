@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en" data-on-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="stylesheet" href="./assets/oniya-themes.css" />
+  <style>
+    :root {
+      --br-strip: #111318;
+      --br-bar: #181b22;
+      --br-border: rgba(255, 255, 255, 0.08);
+      --br-fg: #f1f5f9;
+      --br-muted: #94a3b8;
+      --br-accent: #3b82f6;
+      --br-hover: rgba(255, 255, 255, 0.07);
+    }
+    html[data-accent="none"] { --br-accent: #64748b; }
+    html[data-accent="zinc"] { --br-accent: #52525b; }
+    html[data-accent]:not([data-accent="none"]) body { --br-strip: color-mix(in oklch, #111318 96%, var(--br-accent) 4%); }
+    html[data-on-theme="light"][data-accent]:not([data-accent="none"]) body { --br-strip: color-mix(in oklch, #f4f6f8 96%, var(--br-accent) 4%); }
+    html[data-on-theme="light"] {
+      --br-strip: #eef0f3;
+      --br-bar: #ffffff;
+      --br-border: rgba(15, 23, 42, 0.09);
+      --br-fg: #0f172a;
+      --br-muted: #64748b;
+      --br-accent: #2563eb;
+      --br-hover: rgba(15, 23, 42, 0.06);
+    }
+    html[data-on-preset] {
+      --br-strip: var(--on-bg);
+      --br-bar: var(--on-surface);
+      --br-border: var(--on-border);
+      --br-fg: var(--on-fg);
+      --br-muted: var(--on-fg-muted);
+      --br-accent: var(--on-accent);
+      --br-hover: color-mix(in oklch, var(--on-fg) 8%, transparent);
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100vh;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--br-strip);
+      color: var(--br-fg);
+      overflow: hidden;
+      user-select: none;
+    }
+    body {
+      display: flex;
+      align-items: center;
+      padding: 0 10px;
+      gap: 6px;
+      box-sizing: border-box;
+      border-bottom: 1px solid var(--br-border);
+    }
+    #bm-items {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: none;
+    }
+    #bm-items::-webkit-scrollbar { display: none; }
+    .bm-chip {
+      height: 20px;
+      max-width: 150px;
+      padding: 0 7px;
+      border: 0;
+      border-radius: 5px;
+      background: transparent;
+      color: var(--br-fg);
+      font: inherit;
+      font-size: 11.5px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 120ms ease;
+    }
+    .bm-chip:hover { background: var(--br-hover); }
+    .bm-chip img { width: 12px; height: 12px; border-radius: 2px; flex-shrink: 0; object-fit: contain; }
+    .bm-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .bm-empty { font-size: 11px; color: var(--br-muted); white-space: nowrap; }
+    .bm-manage {
+      height: 20px;
+      padding: 0 7px;
+      border: 0;
+      border-radius: 5px;
+      background: transparent;
+      color: var(--br-muted);
+      font: inherit;
+      font-size: 11px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .bm-manage:hover { background: var(--br-hover); color: var(--br-fg); }
+    .bm-svg { width: 12px; height: 12px; flex-shrink: 0; }
+  </style>
+  <script>
+    try {
+      var t = localStorage.getItem("on-theme");
+      if (t === "light" || t === "dark") document.documentElement.setAttribute("data-on-theme", t);
+    } catch (e) {}
+    window.__syncBookmarkBarPrefs = function (p) {
+      if (!p) return;
+      var d = document.documentElement;
+      d.setAttribute("data-on-theme", p.dark === false ? "light" : "dark");
+      d.setAttribute("data-accent", p.accent || "none");
+      if (["blue", "emerald", "violet", "rose", "amber"].indexOf(p.accent) >= 0) d.setAttribute("data-on-palette", p.accent);
+      else d.removeAttribute("data-on-palette");
+      if (p.preset && p.preset !== "none") d.setAttribute("data-on-preset", p.preset);
+      else d.removeAttribute("data-on-preset");
+    };
+  </script>
+</head>
+<body>
+  <div id="bm-items"></div>
+  <button id="bm-manage" class="bm-manage" type="button" title="Manage Bookmarks">
+    <svg class="bm-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4.5A1.5 1.5 0 0 1 7.5 3h9A1.5 1.5 0 0 1 18 4.5V21l-6-4-6 4z"/></svg>
+    <span>Bookmarks</span>
+  </button>
+  <script type="module">
+    const host = document.getElementById("bm-items");
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const globeSvg = '<svg class="bm-svg" style="color:var(--br-muted)" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 0 0 0 18M12 3a14 14 0 0 1 0 18"/></svg>';
+    const render = async () => {
+      const data = await fetch("/api/bookmarks").then((r) => r.json()).catch(() => ({ items: [] }));
+      const items = (data.items || []).filter((i) => !i.folder || i.folder === "Bar");
+      if (!items.length) {
+        host.innerHTML = '<span class="bm-empty">No bookmarks yet — click the bookmark icon in the URL bar.</span>';
+        return;
+      }
+      host.innerHTML = items.map((b) => {
+        let fav = globeSvg;
+        try {
+          const u = new URL(b.url);
+          if (u.protocol.startsWith("http")) {
+            fav = `<img src="${esc(u.origin)}/favicon.ico" alt="" onerror="this.style.display='none'" />`;
+          }
+        } catch {}
+        return `<button class="bm-chip" type="button" data-id="${esc(b.id)}" data-url="${esc(b.url)}" data-title="${esc(b.title || b.url)}" title="${esc(b.title)} — ${esc(b.url)}">${fav}<span>${esc(b.title || b.url)}</span></button>`;
+      }).join("");
+    };
+    host.addEventListener("mousedown", (e) => {
+      if (e.button === 1 && e.target.closest("[data-url]")) e.preventDefault();
+    });
+    host.addEventListener("auxclick", (e) => {
+      if (e.button !== 1) return;
+      const btn = e.target.closest("[data-url]");
+      if (!btn) return;
+      e.preventDefault();
+      fetch("/api/tabs/new", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url: btn.dataset.url }) }).catch(() => {});
+    });
+    host.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-url]");
+      if (!btn) return;
+      const url = btn.dataset.url;
+      if (e.ctrlKey || e.metaKey) {
+        fetch("/api/tabs/new", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url }) }).catch(() => {});
+      } else {
+        fetch("/api/navigate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url }) }).catch(() => {});
+      }
+    });
+    host.addEventListener("contextmenu", (e) => {
+      const btn = e.target.closest("[data-url]");
+      if (!btn) return;
+      e.preventDefault();
+      fetch("/api/bookmarks/menu", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          id: btn.dataset.id,
+          url: btn.dataset.url,
+          title: btn.dataset.title,
+          x: Math.round(e.screenX),
+          y: Math.round(e.screenY),
+        }),
+      }).catch(() => {});
+    });
+    document.getElementById("bm-manage").addEventListener("click", () => {
+      fetch("/api/plugins/run", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: "bookmarks" }) }).catch(() => {});
+    });
+    window.__refreshBookmarkBar = render;
+    fetch("/api/prefs").then((r) => r.json()).then((p) => window.__syncBookmarkBarPrefs(p)).catch(() => {});
+    render();
+  </script>
+</body>
+</html>
