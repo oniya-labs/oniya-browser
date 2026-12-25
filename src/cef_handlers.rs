@@ -4,8 +4,9 @@ use std::rc::Rc as StdRc;
 use std::sync::{mpsc, Arc};
 
 use crate::browser::{
-    apply_zoom, cef_opt_to_string, cef_str, create_tab, decode_b64, dock_float_bounds, handle_cmd,
-    rebuild_layout, resource_type_label, toggle_cmd, SharedCtrl, ONIYA_ICON_PNG,
+    apply_zoom, cef_opt_to_string, cef_str, close_tab, create_tab, decode_b64, dock_float_bounds,
+    handle_cmd, rebuild_layout, resource_type_label, switch_tab, toggle_cmd, SharedCtrl,
+    ONIYA_ICON_PNG,
 };
 use crate::inject::{
     dock_pad_js, force_font_js, webpage_corners_js, webpage_theme_js, SWIPE_NAV_JS,
@@ -167,15 +168,99 @@ wrap_keyboard_handler! {
         ) -> ::std::os::raw::c_int {
             if let Some(ev) = event {
                 let mod_down = (ev.modifiers & (4 | 128)) != 0; // CONTROL_DOWN | COMMAND_DOWN
-                if ev.type_ == KeyEventType::RAWKEYDOWN
-                    && mod_down
-                    && (ev.windows_key_code == b'K' as i32 || ev.windows_key_code == b'k' as i32)
-                {
-                    if let Some(sc) = is_keyboard_shortcut {
-                        *sc = 1;
+                let shift_down = (ev.modifiers & 2) != 0; // SHIFT_DOWN
+                let alt_down = (ev.modifiers & 8) != 0; // ALT_DOWN
+                if ev.type_ == KeyEventType::RAWKEYDOWN {
+                    let vk = ev.windows_key_code;
+                    let mark = |sc: Option<&mut ::std::os::raw::c_int>| {
+                        if let Some(s) = sc {
+                            *s = 1;
+                        }
+                    };
+                    if mod_down && !alt_down {
+                        match vk {
+                            x if x == b'K' as i32 || x == b'k' as i32 => {
+                                mark(is_keyboard_shortcut);
+                                toggle_cmd(&self.ctrl);
+                                return 1;
+                            }
+                            x if x == b'L' as i32 || x == b'l' as i32 => {
+                                mark(is_keyboard_shortcut);
+                                handle_cmd(&self.ctrl, BrowserCmd::Action("open_cmd_url".into()));
+                                return 1;
+                            }
+                            x if x == b'R' as i32 || x == b'r' as i32 => {
+                                mark(is_keyboard_shortcut);
+                                if shift_down {
+                                    if let Some(b) = self.ctrl.borrow().active_browser() {
+                                        b.reload_ignore_cache();
+                                    }
+                                } else {
+                                    handle_cmd(&self.ctrl, BrowserCmd::Action("reload".into()));
+                                }
+                                return 1;
+                            }
+                            x if x == b'T' as i32 || x == b't' as i32 => {
+                                mark(is_keyboard_shortcut);
+                                let url = self.ctrl.borrow().prefs.new_tab_url.clone();
+                                create_tab(&self.ctrl, url);
+                                return 1;
+                            }
+                            x if x == b'W' as i32 || x == b'w' as i32 => {
+                                mark(is_keyboard_shortcut);
+                                let aid = self.ctrl.borrow().active_id.clone();
+                                if !aid.is_empty() {
+                                    close_tab(&self.ctrl, &aid);
+                                }
+                                return 1;
+                            }
+                            0x09 => {
+                                // Ctrl+Tab / Ctrl+Shift+Tab
+                                mark(is_keyboard_shortcut);
+                                let next_id = {
+                                    let c = self.ctrl.borrow();
+                                    if c.tabs.len() > 1 {
+                                        let idx = c.tabs.iter().position(|t| t.id == c.active_id).unwrap_or(0);
+                                        let n = c.tabs.len();
+                                        let target = if shift_down { (idx + n - 1) % n } else { (idx + 1) % n };
+                                        Some(c.tabs[target].id.clone())
+                                    } else {
+                                        None
+                                    }
+                                };
+                                if let Some(id) = next_id {
+                                    switch_tab(&self.ctrl, &id);
+                                }
+                                return 1;
+                            }
+                            0xBC => {
+                                // Ctrl+,
+                                mark(is_keyboard_shortcut);
+                                handle_cmd(&self.ctrl, BrowserCmd::Action("open_settings".into()));
+                                return 1;
+                            }
+                            0x74 => {
+                                // Ctrl+F5 hard reload
+                                mark(is_keyboard_shortcut);
+                                if let Some(b) = self.ctrl.borrow().active_browser() {
+                                    b.reload_ignore_cache();
+                                }
+                                return 1;
+                            }
+                            _ => {}
+                        }
+                    } else if !mod_down && !alt_down && vk == 0x74 {
+                        // F5 reload
+                        mark(is_keyboard_shortcut);
+                        handle_cmd(&self.ctrl, BrowserCmd::Action("reload".into()));
+                        return 1;
+                    } else if alt_down && !mod_down && (vk == 0x25 || vk == 0x27) {
+                        // Alt+Left / Alt+Right back/forward
+                        mark(is_keyboard_shortcut);
+                        let cmd = if vk == 0x25 { "back" } else { "forward" };
+                        handle_cmd(&self.ctrl, BrowserCmd::Action(cmd.into()));
+                        return 1;
                     }
-                    toggle_cmd(&self.ctrl);
-                    return 1;
                 }
             }
             0

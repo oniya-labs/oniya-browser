@@ -770,6 +770,80 @@ pub fn dns_doh_config(list: &[PluginInfo]) -> (bool, String) {
     (false, String::new())
 }
 
+/// Returns `(enabled, validated_proxy_url)` for the `vpn_proxy` plugin.
+pub fn vpn_proxy_config(list: &[PluginInfo]) -> (bool, String) {
+    if let Some(p) = list.iter().find(|p| p.id == "vpn_proxy") {
+        if p.installed && p.enabled {
+            let candidate = if p.value.trim().is_empty() {
+                "socks5://127.0.0.1:1080"
+            } else {
+                p.value.as_str()
+            };
+            if crate::doh_proxy::parse_upstream_proxy(candidate).is_ok() {
+                return (true, candidate.trim().to_string());
+            }
+        }
+    }
+    (false, String::new())
+}
+
+fn find_in_path(names: &[&str]) -> Option<PathBuf> {
+    let path = std::env::var_os("PATH")?;
+    for dir in std::env::split_paths(&path) {
+        for n in names {
+            let cand = dir.join(n);
+            if cand.is_file() {
+                return Some(cand);
+            }
+        }
+    }
+    None
+}
+
+fn find_warp_cli() -> Option<PathBuf> {
+    if let Some(p) = find_in_path(&["warp-cli.exe", "warp-cli"]) {
+        return Some(p);
+    }
+    let pf = PathBuf::from(r"C:\Program Files\Cloudflare\Cloudflare WARP\warp-cli.exe");
+    if pf.is_file() {
+        return Some(pf);
+    }
+    None
+}
+
+fn find_tor_bin() -> Option<PathBuf> {
+    if let Some(p) = find_in_path(&["tor.exe", "tor"]) {
+        return Some(p);
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            for rel in ["tools\\tor\\tor.exe", "tor\\tor.exe", "tools/tor/tor", "tor/tor"] {
+                let cand = dir.join(rel);
+                if cand.is_file() {
+                    return Some(cand);
+                }
+            }
+        }
+    }
+    None
+}
+
+fn port_listening(port: u16) -> bool {
+    let addr = std::net::SocketAddr::from(([127, 0, 0, 1], port));
+    std::net::TcpStream::connect_timeout(&addr, std::time::Duration::from_millis(200)).is_ok()
+}
+
+fn wait_local_port(port: u16, timeout_ms: u64) -> bool {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(timeout_ms);
+    while std::time::Instant::now() < deadline {
+        if port_listening(port) {
+            return true;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(150));
+    }
+    false
+}
+
 /// Parses an RFC 8484 DNS wire-format response for RCODE=0 and extracts the first IPv4 A record if present.
 fn parse_dns_a_response(bytes: &[u8]) -> Result<Option<String>, String> {
     if bytes.len() < 12 {
@@ -932,6 +1006,9 @@ pub struct AppState {
     pub bm_menu_target: Mutex<Option<BookmarkEntry>>,
     pub active_persistent: std::sync::atomic::AtomicBool,
     pub doh_connected: std::sync::atomic::AtomicBool,
+    pub vpn_connected: std::sync::atomic::AtomicBool,
+    pub managed_warp: std::sync::atomic::AtomicBool,
+    pub managed_tor: Mutex<Option<std::process::Child>>,
     pub doh_proxy: std::sync::OnceLock<crate::doh_proxy::DohProxy>,
     clients: Mutex<Vec<(mpsc::Sender<String>, bool)>>,
     cmd_tx: mpsc::Sender<BrowserCmd>,
@@ -987,6 +1064,9 @@ impl AppState {
             bm_menu_target: Mutex::new(None),
             active_persistent: std::sync::atomic::AtomicBool::new(false),
             doh_connected: std::sync::atomic::AtomicBool::new(false),
+            vpn_connected: std::sync::atomic::AtomicBool::new(false),
+            managed_warp: std::sync::atomic::AtomicBool::new(false),
+            managed_tor: Mutex::new(None),
             doh_proxy: std::sync::OnceLock::new(),
             clients: Mutex::new(Vec::new()),
             cmd_tx,
@@ -1004,6 +1084,20 @@ impl AppState {
             return self.doh_proxy.get().map(|x| x.port).or(Some(port));
         }
         None
+    }
+
+    pub fn stop_managed_vpn(&self) {
+        if let Ok(mut g) = self.managed_tor.lock() {
+            if let Some(mut ch) = g.take() {
+                let _ = ch.kill();
+                let _ = ch.wait();
+            }
+        }
+        if self.managed_warp.swap(false, std::sync::atomic::Ordering::Relaxed) {
+            if let Some(w) = find_warp_cli() {
+                let _ = std::process::Command::new(w).arg("disconnect").output();
+            }
+        }
     }
 
     pub fn send_cmd(&self, cmd: BrowserCmd) {
@@ -1685,6 +1779,14 @@ fn handle_conn(mut stream: TcpStream, state: Arc<AppState>) -> std::io::Result<(
                             }
                         }
                     }
+                } else if req.id == "vpn_proxy" {
+                    if let Some(ref raw) = req.value {
+                        if let Err(msg) = crate::doh_proxy::parse_upstream_proxy(raw) {
+                            let err_json = serde_json::json!({ "error": msg }).to_string();
+                            return write_json(&mut stream, 400, &err_json);
+                        }
+                        req.value = Some(raw.trim().to_string());
+                    }
                 }
                 if req.installed == Some(true) {
                     let _ = install_app_bundle(&req.id);
@@ -1706,15 +1808,28 @@ fn handle_conn(mut stream: TcpStream, state: Arc<AppState>) -> std::io::Result<(
                         }
                     }
                     if let Some(v) = req.value {
+                        let changed = p.value != v;
                         p.value = v.clone();
-                        if req.id == "dns_doh" {
+                        if req.id == "dns_doh" && changed {
                             if let Some(dp) = state.doh_proxy.get() {
-                                dp.set_url(v);
+                                let was_conn = state.doh_connected.load(std::sync::atomic::Ordering::Relaxed);
+                                if was_conn {
+                                    dp.set_enabled(false);
+                                    dp.reset_stats();
+                                    dp.set_url(v);
+                                    dp.set_enabled(true);
+                                } else {
+                                    dp.set_url(v);
+                                }
                             }
                         }
                     }
                     if req.id == "dns_doh" && (!p.installed || !p.enabled) {
                         state.doh_connected.store(false, std::sync::atomic::Ordering::Relaxed);
+                    }
+                    if req.id == "vpn_proxy" && (!p.installed || !p.enabled) {
+                        state.vpn_connected.store(false, std::sync::atomic::Ordering::Relaxed);
+                        state.stop_managed_vpn();
                     }
                     save_plugins(&list);
                     let (allow_cookies, _) = cookies_policy(&list);
@@ -1809,6 +1924,186 @@ fn handle_conn(mut stream: TcpStream, state: Arc<AppState>) -> std::io::Result<(
                 });
             let res = test_doh_endpoint(&raw_url);
             write_json(&mut stream, 200, &res.to_string())
+        }
+        ("GET", "/api/vpn/status") => {
+            let list = lock_or_recover(&state.plugins);
+            let p = list.iter().find(|x| x.id == "vpn_proxy");
+            let installed = p.map(|x| x.installed).unwrap_or(false);
+            let enabled = p.map(|x| x.installed && x.enabled).unwrap_or(false);
+            let url = p
+                .map(|x| x.value.clone())
+                .filter(|s| !s.trim().is_empty())
+                .unwrap_or_else(|| "socks5://127.0.0.1:1080".into());
+            let connected = enabled && state.vpn_connected.load(std::sync::atomic::Ordering::Relaxed);
+            let connections = state
+                .doh_proxy
+                .get()
+                .map(|dp| dp.vpn_connections.load(std::sync::atomic::Ordering::Relaxed))
+                .unwrap_or(0);
+            let json = serde_json::json!({
+                "installed": installed,
+                "enabled": enabled,
+                "connected": connected,
+                "url": url,
+                "connections": connections,
+            })
+            .to_string();
+            write_json(&mut stream, 200, &json)
+        }
+        ("POST", "/api/vpn/connect") => {
+            #[derive(Deserialize)]
+            struct Req {
+                connected: bool,
+                url: Option<String>,
+            }
+            if let Ok(req) = serde_json::from_slice::<Req>(&body) {
+                let mut list = lock_or_recover(&state.plugins);
+                if let Some(ref raw) = req.url {
+                    if let Err(msg) = crate::doh_proxy::parse_upstream_proxy(raw) {
+                        let err_json = serde_json::json!({ "error": msg }).to_string();
+                        return write_json(&mut stream, 400, &err_json);
+                    }
+                    let norm = raw.trim().to_string();
+                    if let Some(p) = list.iter_mut().find(|x| x.id == "vpn_proxy") {
+                        p.value = norm;
+                        save_plugins(&list);
+                    }
+                }
+                let can_connect = list.iter().any(|x| x.id == "vpn_proxy" && x.installed && x.enabled);
+                let final_conn = req.connected && can_connect;
+                if !final_conn {
+                    state.stop_managed_vpn();
+                    if let Some(dp) = state.doh_proxy.get() {
+                        dp.reset_vpn_stats();
+                    }
+                }
+                state.vpn_connected.store(final_conn, std::sync::atomic::Ordering::Relaxed);
+                drop(list);
+                state.send_cmd(BrowserCmd::PluginsUpdated);
+            }
+            let connected = state.vpn_connected.load(std::sync::atomic::Ordering::Relaxed);
+            write_json(&mut stream, 200, &serde_json::json!({ "ok": true, "connected": connected }).to_string())
+        }
+        ("POST", "/api/vpn/test") => {
+            #[derive(Deserialize)]
+            struct Req {
+                url: Option<String>,
+            }
+            let raw_url = serde_json::from_slice::<Req>(&body)
+                .ok()
+                .and_then(|r| r.url)
+                .filter(|s| !s.trim().is_empty())
+                .unwrap_or_else(|| {
+                    let list = lock_or_recover(&state.plugins);
+                    list.iter()
+                        .find(|p| p.id == "vpn_proxy")
+                        .map(|p| p.value.clone())
+                        .unwrap_or_else(|| "socks5://127.0.0.1:1080".into())
+                });
+            let res = crate::doh_proxy::test_upstream_proxy(&raw_url);
+            write_json(&mut stream, 200, &res.to_string())
+        }
+        ("GET", "/api/vpn/backends") => {
+            let warp_inst = find_warp_cli().is_some();
+            let tor_inst = find_tor_bin().is_some();
+            let warp_up = port_listening(40000);
+            let tor_up = port_listening(9050);
+            let json = serde_json::json!({
+                "warp": { "installed": warp_inst, "running": warp_up, "installCmd": "winget install Cloudflare.Warp" },
+                "tor": { "installed": tor_inst, "running": tor_up, "installCmd": "winget install TorProject.TorBrowser" },
+            })
+            .to_string();
+            write_json(&mut stream, 200, &json)
+        }
+        ("POST", "/api/vpn/start") => {
+            #[derive(Deserialize)]
+            struct Req {
+                backend: String,
+            }
+            let Ok(req) = serde_json::from_slice::<Req>(&body) else {
+                return write_json(&mut stream, 400, r#"{"error":"Invalid request"}"#);
+            };
+            let target_url: String;
+            match req.backend.as_str() {
+                "warp" => {
+                    let Some(cli) = find_warp_cli() else {
+                        return write_json(
+                            &mut stream,
+                            400,
+                            r#"{"ok":false,"missing":"warp","error":"Cloudflare WARP is not installed.","installCmd":"winget install Cloudflare.Warp"}"#,
+                        );
+                    };
+                    let _ = std::process::Command::new(&cli).args(["mode", "proxy"]).output();
+                    let _ = std::process::Command::new(&cli).args(["proxy", "port", "40000"]).output();
+                    let _ = std::process::Command::new(&cli).arg("connect").output();
+                    if !wait_local_port(40000, 6000) {
+                        return write_json(
+                            &mut stream,
+                            502,
+                            r#"{"ok":false,"error":"WARP proxy did not start listening on 127.0.0.1:40000."}"#,
+                        );
+                    }
+                    state.managed_warp.store(true, std::sync::atomic::Ordering::Relaxed);
+                    target_url = "socks5://127.0.0.1:40000".into();
+                }
+                "tor" => {
+                    let Some(tor_bin) = find_tor_bin() else {
+                        return write_json(
+                            &mut stream,
+                            400,
+                            r#"{"ok":false,"missing":"tor","error":"Tor is not installed.","installCmd":"winget install TorProject.TorBrowser"}"#,
+                        );
+                    };
+                    if !port_listening(9050) {
+                        let data_dir = std::env::temp_dir().join("oniya-tor-data");
+                        let _ = std::fs::create_dir_all(&data_dir);
+                        match std::process::Command::new(&tor_bin)
+                            .args(["--SocksPort", "9050", "--DataDirectory"])
+                            .arg(&data_dir)
+                            .spawn()
+                        {
+                            Ok(ch) => {
+                                if let Ok(mut g) = state.managed_tor.lock() {
+                                    *g = Some(ch);
+                                }
+                            }
+                            Err(e) => {
+                                return write_json(
+                                    &mut stream,
+                                    500,
+                                    &serde_json::json!({ "ok": false, "error": format!("Failed to start Tor: {e}") }).to_string(),
+                                );
+                            }
+                        }
+                        if !wait_local_port(9050, 10000) {
+                            state.stop_managed_vpn();
+                            return write_json(
+                                &mut stream,
+                                502,
+                                r#"{"ok":false,"error":"Tor SOCKS5 did not become ready on 127.0.0.1:9050."}"#,
+                            );
+                        }
+                    }
+                    target_url = "socks5://127.0.0.1:9050".into();
+                }
+                _ => return write_json(&mut stream, 400, r#"{"ok":false,"error":"Unknown backend"}"#),
+            }
+            {
+                let mut list = lock_or_recover(&state.plugins);
+                if let Some(p) = list.iter_mut().find(|x| x.id == "vpn_proxy") {
+                    p.installed = true;
+                    p.enabled = true;
+                    p.value = target_url.clone();
+                    save_plugins(&list);
+                }
+            }
+            state.vpn_connected.store(true, std::sync::atomic::Ordering::Relaxed);
+            state.send_cmd(BrowserCmd::PluginsUpdated);
+            write_json(
+                &mut stream,
+                200,
+                &serde_json::json!({ "ok": true, "connected": true, "url": target_url }).to_string(),
+            )
         }
         ("POST", "/api/plugins/run") => {
             #[derive(Deserialize)]

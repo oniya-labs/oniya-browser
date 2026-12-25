@@ -56,6 +56,7 @@ fn main() {
     };
     let doh_port = state.ensure_doh_proxy(&doh_init_url).unwrap_or(0);
 
+    let state_cleanup = state.clone();
     let ctrl = StdRc::new(RefCell::new(Controller::new(state.clone(), base_url, prefs.clone())));
     let mut app = OniyaApp::new(prefs.webgpu, doh_port, Some(ctrl), Some(StdRc::new(cmd_rx)));
 
@@ -93,6 +94,7 @@ fn main() {
     }
 
     run_message_loop();
+    state_cleanup.stop_managed_vpn();
     shutdown();
     drop(_ephemeral_guard);
     if server::RESTART_REQUESTED.load(std::sync::atomic::Ordering::Relaxed) {

@@ -714,7 +714,7 @@
         return;
       }
       grid.innerHTML = list.map((p) => {
-        const hasCfg = p.id === "vpn_proxy";
+        const hasCfg = false;
         const canRun = p.installed && p.enabled && !hasCfg;
         const runLabel = p.id === "screenshot" ? "Capture" : p.id === "player_mini" ? "Pop Video" : "Open";
         const isBusy = installingId === p.id;
@@ -998,10 +998,10 @@
         document.getElementById("mp-toast").textContent = "Downloading " + p.name + " from oniya-labs/oniya-apps...";
         try {
           await togglePlugin({ id, installed: true, enabled: true });
-          document.getElementById("mp-toast").textContent = id === "dns_doh"
-            ? "DNS over HTTPS installed and active (live)."
+          document.getElementById("mp-toast").textContent = (id === "dns_doh" || id === "vpn_proxy")
+            ? p.name + " installed and ready (live)."
             : "Installed " + p.name + " from oniya-labs/oniya-apps.";
-          if (["storage", "vpn_proxy"].includes(id)) openRestartModal(p);
+          if (id === "storage") openRestartModal(p);
         } finally {
           installingId = null;
           renderPlugins();
@@ -1024,10 +1024,11 @@
       const id = e.target.closest("[data-pid]")?.dataset.pid;
       if (id) {
         await togglePlugin({ id, enabled: e.target.checked });
-        if (["storage", "vpn_proxy"].includes(id)) {
+        if (id === "storage") {
           openRestartModal(plugins.find((x) => x.id === id));
-        } else if (id === "dns_doh") {
-          document.getElementById("mp-toast").textContent = e.target.checked ? "DNS over HTTPS enabled (live)." : "DNS over HTTPS disabled (live).";
+        } else if (id === "dns_doh" || id === "vpn_proxy") {
+          const p = plugins.find((x) => x.id === id);
+          document.getElementById("mp-toast").textContent = (p ? p.name : id) + (e.target.checked ? " enabled (live)." : " disabled (live).");
         }
       }
     });

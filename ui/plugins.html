@@ -107,7 +107,7 @@
     };
     function buildItems() {
       const ql = input.value.trim().toLowerCase(), out = [];
-      const active = allPlugins.filter((p) => p.installed && p.enabled && p.id !== "vpn_proxy");
+      const active = allPlugins.filter((p) => p.installed && p.enabled);
       active.forEach((p) => {
         if (!ql || p.name.toLowerCase().includes(ql) || p.category.toLowerCase().includes(ql)) {
           out.push({
@@ -123,6 +123,16 @@
           });
         }
       });
+      if (!ql || "apps".includes(ql) || "marketplace".includes(ql) || "plugins".includes(ql) || "install".includes(ql)) {
+        out.push({
+          group: "App Store",
+          icon: "on-icon-grid",
+          label: "Browse All Apps",
+          sub: "Install, update, or configure browser apps",
+          kbd: "Manage",
+          run: () => fetch("/api/action?cmd=open_marketplace", { method: "POST" }).catch(() => {}),
+        });
+      }
       const curDock = prefs.appDock || "none";
       [
         ["left", "Dock Apps Panel on Left", "Show slim app icon rail on the left edge"],
@@ -140,16 +150,6 @@
           });
         }
       });
-      if (!ql || "apps".includes(ql) || "marketplace".includes(ql) || "plugins".includes(ql) || "install".includes(ql)) {
-        out.push({
-          group: "App Store",
-          icon: "on-icon-grid",
-          label: "Browse All Apps",
-          sub: "Install, update, or configure browser apps",
-          kbd: "Manage",
-          run: () => fetch("/api/action?cmd=open_marketplace", { method: "POST" }).catch(() => {}),
-        });
-      }
       return out;
     }
     function render() {

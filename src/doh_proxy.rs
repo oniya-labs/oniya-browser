@@ -5,14 +5,92 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum UpstreamProxy {
+    Socks5 {
+        host: String,
+        port: u16,
+        user: Option<String>,
+        pass: Option<String>,
+    },
+    Http {
+        host: String,
+        port: u16,
+        auth_b64: Option<String>,
+    },
+}
+
+fn base64_encode(data: &[u8]) -> String {
+    const TBL: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(data.len().div_ceil(3) * 4);
+    for chunk in data.chunks(3) {
+        let b0 = chunk[0] as u32;
+        let b1 = if chunk.len() > 1 { chunk[1] as u32 } else { 0 };
+        let b2 = if chunk.len() > 2 { chunk[2] as u32 } else { 0 };
+        let n = (b0 << 16) | (b1 << 8) | b2;
+        out.push(TBL[((n >> 18) & 0x3F) as usize] as char);
+        out.push(TBL[((n >> 12) & 0x3F) as usize] as char);
+        out.push(if chunk.len() > 1 { TBL[((n >> 6) & 0x3F) as usize] as char } else { '=' });
+        out.push(if chunk.len() > 2 { TBL[(n & 0x3F) as usize] as char } else { '=' });
+    }
+    out
+}
+
+/// Validates and parses `socks5://[user:pass@]host:port`, `socks5h://...`, or `http://[user:pass@]host:port`.
+pub fn parse_upstream_proxy(raw: &str) -> Result<UpstreamProxy, &'static str> {
+    let s = raw.trim();
+    if s.is_empty() {
+        return Err("Proxy URL is required.");
+    }
+    if s.len() > 256 || s.chars().any(|c| c.is_whitespace() || c.is_control()) {
+        return Err("Proxy URL must not contain whitespace or control characters.");
+    }
+    let (is_socks, rest) = if let Some(r) = s.strip_prefix("socks5h://").or_else(|| s.strip_prefix("socks5://")) {
+        (true, r)
+    } else if let Some(r) = s.strip_prefix("http://") {
+        (false, r)
+    } else {
+        return Err("Proxy URL must start with socks5://, socks5h://, or http://");
+    };
+    let rest = rest.split(['/', '?', '#']).next().unwrap_or("");
+    let (creds, host_port) = match rest.rsplit_once('@') {
+        Some((c, hp)) => (Some(c), hp),
+        None => (None, rest),
+    };
+    let Some((host, port)) = parse_host_port(host_port, 0) else {
+        return Err("Proxy URL must include host:port.");
+    };
+    if host.is_empty() || port == 0 {
+        return Err("Proxy URL must include a valid host and port (1-65535).");
+    }
+    let (user, pass) = match creds {
+        Some(c) => match c.split_once(':') {
+            Some((u, p)) => (Some(u.to_string()), Some(p.to_string())),
+            None => (Some(c.to_string()), Some(String::new())),
+        },
+        None => (None, None),
+    };
+    if is_socks {
+        Ok(UpstreamProxy::Socks5 { host, port, user, pass })
+    } else {
+        let auth_b64 = user.map(|u| {
+            let p = pass.unwrap_or_default();
+            base64_encode(format!("{u}:{p}").as_bytes())
+        });
+        Ok(UpstreamProxy::Http { host, port, auth_b64 })
+    }
+}
+
 #[derive(Clone)]
 pub struct DohProxy {
     pub port: u16,
     enabled: Arc<AtomicBool>,
     doh_url: Arc<Mutex<String>>,
+    upstream: Arc<Mutex<Option<UpstreamProxy>>>,
     cache: Arc<Mutex<HashMap<String, (Vec<IpAddr>, Instant)>>>,
     pub queries: Arc<AtomicU64>,
     pub cache_hits: Arc<AtomicU64>,
+    pub vpn_connections: Arc<AtomicU64>,
 }
 
 impl DohProxy {
@@ -23,9 +101,11 @@ impl DohProxy {
             port,
             enabled: Arc::new(AtomicBool::new(false)),
             doh_url: Arc::new(Mutex::new(initial_url)),
+            upstream: Arc::new(Mutex::new(None)),
             cache: Arc::new(Mutex::new(HashMap::new())),
             queries: Arc::new(AtomicU64::new(0)),
             cache_hits: Arc::new(AtomicU64::new(0)),
+            vpn_connections: Arc::new(AtomicU64::new(0)),
         };
         let p = proxy.clone();
         std::thread::spawn(move || {
@@ -46,6 +126,21 @@ impl DohProxy {
                 c.clear();
             }
         }
+    }
+
+    pub fn reset_stats(&self) {
+        self.queries.store(0, Ordering::Relaxed);
+        self.cache_hits.store(0, Ordering::Relaxed);
+    }
+
+    pub fn set_upstream(&self, up: Option<UpstreamProxy>) {
+        if let Ok(mut g) = self.upstream.lock() {
+            *g = up;
+        }
+    }
+
+    pub fn reset_vpn_stats(&self) {
+        self.vpn_connections.store(0, Ordering::Relaxed);
     }
 
     pub fn set_url(&self, url: String) {
@@ -228,8 +323,12 @@ fn bootstrap_resolve_arg(doh_url: &str) -> Option<String> {
         "family.cloudflare-dns.com" => "1.1.1.3",
         "security.cloudflare-dns.com" => "1.1.1.2",
         "dns.adguard-dns.com" => "94.140.14.14",
+        "family.adguard-dns.com" => "94.140.14.15",
         "dns.google" => "8.8.8.8",
         "dns.quad9.net" => "9.9.9.9",
+        "doh.opendns.com" => "146.112.41.2",
+        "freedns.controld.com" => "76.76.2.0",
+        "doh.cleanbrowsing.org" => "185.228.168.9",
         _ => return None,
     };
     Some(format!("{host}:{port}:{ip}"))
@@ -295,7 +394,163 @@ fn parse_host_port(raw: &str, default_port: u16) -> Option<(String, u16)> {
     Some((raw.to_string(), default_port))
 }
 
+fn connect_proxy_tcp(host: &str, port: u16) -> Result<TcpStream, String> {
+    let addrs: Vec<SocketAddr> = (host, port)
+        .to_socket_addrs()
+        .map_err(|e| e.to_string())?
+        .collect();
+    let mut last_err = "Unable to resolve proxy host".to_string();
+    for addr in addrs {
+        match TcpStream::connect_timeout(&addr, Duration::from_secs(6)) {
+            Ok(s) => return Ok(s),
+            Err(e) => last_err = e.to_string(),
+        }
+    }
+    Err(last_err)
+}
+
+fn socks5_handshake(
+    s: &mut TcpStream,
+    user: Option<&str>,
+    pass: Option<&str>,
+) -> Result<(), String> {
+    let _ = s.set_read_timeout(Some(Duration::from_secs(6)));
+    let _ = s.set_write_timeout(Some(Duration::from_secs(6)));
+    if user.is_some() {
+        s.write_all(&[0x05, 0x02, 0x00, 0x02]).map_err(|e| e.to_string())?;
+    } else {
+        s.write_all(&[0x05, 0x01, 0x00]).map_err(|e| e.to_string())?;
+    }
+    let mut rep = [0u8; 2];
+    s.read_exact(&mut rep).map_err(|e| e.to_string())?;
+    if rep[0] != 0x05 || rep[1] == 0xFF {
+        return Err("SOCKS5 handshake rejected".into());
+    }
+    if rep[1] == 0x02 {
+        let u = user.unwrap_or("").as_bytes();
+        let p = pass.unwrap_or("").as_bytes();
+        if u.len() > 255 || p.len() > 255 {
+            return Err("SOCKS5 credentials too long".into());
+        }
+        let mut auth = Vec::with_capacity(3 + u.len() + p.len());
+        auth.push(0x01);
+        auth.push(u.len() as u8);
+        auth.extend_from_slice(u);
+        auth.push(p.len() as u8);
+        auth.extend_from_slice(p);
+        s.write_all(&auth).map_err(|e| e.to_string())?;
+        let mut a_rep = [0u8; 2];
+        s.read_exact(&mut a_rep).map_err(|e| e.to_string())?;
+        if a_rep[1] != 0x00 {
+            return Err("SOCKS5 authentication failed".into());
+        }
+    }
+    Ok(())
+}
+
+fn connect_via_socks5(
+    proxy_host: &str,
+    proxy_port: u16,
+    user: Option<&str>,
+    pass: Option<&str>,
+    target_host: &str,
+    target_port: u16,
+) -> Result<TcpStream, String> {
+    let mut s = connect_proxy_tcp(proxy_host, proxy_port)?;
+    socks5_handshake(&mut s, user, pass)?;
+    let hb = target_host.as_bytes();
+    if hb.len() > 255 {
+        return Err("Target hostname too long".into());
+    }
+    let mut req = Vec::with_capacity(7 + hb.len());
+    req.extend_from_slice(&[0x05, 0x01, 0x00, 0x03, hb.len() as u8]);
+    req.extend_from_slice(hb);
+    req.extend_from_slice(&target_port.to_be_bytes());
+    s.write_all(&req).map_err(|e| e.to_string())?;
+    let mut hdr = [0u8; 4];
+    s.read_exact(&mut hdr).map_err(|e| e.to_string())?;
+    if hdr[0] != 0x05 || hdr[1] != 0x00 {
+        return Err(format!("SOCKS5 connect error {}", hdr[1]));
+    }
+    let skip = match hdr[3] {
+        0x01 => 6,
+        0x04 => 18,
+        0x03 => {
+            let mut l = [0u8; 1];
+            s.read_exact(&mut l).map_err(|e| e.to_string())?;
+            l[0] as usize + 2
+        }
+        _ => return Err("Unsupported SOCKS5 ATYP".into()),
+    };
+    let mut sink = vec![0u8; skip];
+    s.read_exact(&mut sink).map_err(|e| e.to_string())?;
+    Ok(s)
+}
+
+fn connect_via_http_proxy(
+    proxy_host: &str,
+    proxy_port: u16,
+    auth_b64: Option<&str>,
+    target_host: &str,
+    target_port: u16,
+) -> Result<TcpStream, String> {
+    let mut s = connect_proxy_tcp(proxy_host, proxy_port)?;
+    let _ = s.set_read_timeout(Some(Duration::from_secs(6)));
+    let _ = s.set_write_timeout(Some(Duration::from_secs(6)));
+    let mut req = format!("CONNECT {target_host}:{target_port} HTTP/1.1\r\nHost: {target_host}:{target_port}\r\n");
+    if let Some(b64) = auth_b64 {
+        req.push_str(&format!("Proxy-Authorization: Basic {b64}\r\n"));
+    }
+    req.push_str("\r\n");
+    s.write_all(req.as_bytes()).map_err(|e| e.to_string())?;
+    let Some((head, _)) = read_http_head(&mut s) else {
+        return Err("HTTP proxy closed connection".into());
+    };
+    let status = head.lines().next().unwrap_or("");
+    if !status.contains(" 200 ") && !status.contains(" 200\r") {
+        return Err(format!("HTTP proxy rejected: {status}"));
+    }
+    Ok(s)
+}
+
+pub fn test_upstream_proxy(raw: &str) -> serde_json::Value {
+    let up = match parse_upstream_proxy(raw) {
+        Ok(u) => u,
+        Err(e) => return serde_json::json!({ "ok": false, "error": e }),
+    };
+    let started = Instant::now();
+    match up {
+        UpstreamProxy::Socks5 { host, port, user, pass } => {
+            let res = connect_proxy_tcp(&host, port).and_then(|mut s| socks5_handshake(&mut s, user.as_deref(), pass.as_deref()));
+            let ms = started.elapsed().as_millis() as u64;
+            match res {
+                Ok(()) => serde_json::json!({ "ok": true, "scheme": "SOCKS5", "ms": ms }),
+                Err(e) => serde_json::json!({ "ok": false, "scheme": "SOCKS5", "ms": ms, "error": e }),
+            }
+        }
+        UpstreamProxy::Http { host, port, .. } => {
+            let res = connect_proxy_tcp(&host, port);
+            let ms = started.elapsed().as_millis() as u64;
+            match res {
+                Ok(_) => serde_json::json!({ "ok": true, "scheme": "HTTP", "ms": ms }),
+                Err(e) => serde_json::json!({ "ok": false, "scheme": "HTTP", "ms": ms, "error": e }),
+            }
+        }
+    }
+}
+
 fn connect_resolved(proxy: &DohProxy, host: &str, port: u16) -> Result<TcpStream, String> {
+    if let Some(up) = proxy.upstream.lock().ok().and_then(|g| g.clone()) {
+        proxy.vpn_connections.fetch_add(1, Ordering::Relaxed);
+        return match up {
+            UpstreamProxy::Socks5 { host: ph, port: pp, user, pass } => {
+                connect_via_socks5(&ph, pp, user.as_deref(), pass.as_deref(), host, port)
+            }
+            UpstreamProxy::Http { host: ph, port: pp, auth_b64 } => {
+                connect_via_http_proxy(&ph, pp, auth_b64.as_deref(), host, port)
+            }
+        };
+    }
     let ips = proxy.resolve(host)?;
     let mut last_err = "Connection failed".to_string();
     for ip in ips {
@@ -426,5 +681,28 @@ mod tests {
                 IpAddr::V4(Ipv4Addr::new(1, 0, 0, 1)),
             ]
         );
+    }
+
+    #[test]
+    fn parses_upstream_proxy_variants() {
+        assert_eq!(
+            parse_upstream_proxy("socks5://127.0.0.1:1080"),
+            Ok(UpstreamProxy::Socks5 {
+                host: "127.0.0.1".into(),
+                port: 1080,
+                user: None,
+                pass: None,
+            })
+        );
+        assert_eq!(
+            parse_upstream_proxy("http://alice:secret@127.0.0.1:8080"),
+            Ok(UpstreamProxy::Http {
+                host: "127.0.0.1".into(),
+                port: 8080,
+                auth_b64: Some("YWxpY2U6c2VjcmV0".into()),
+            })
+        );
+        assert!(parse_upstream_proxy("https://127.0.0.1:443").is_err());
+        assert!(parse_upstream_proxy("socks5://127.0.0.1").is_err());
     }
 }

@@ -13,15 +13,25 @@ use crate::server::{
 
 pub const ONIYA_ICON_PNG: &[u8] = include_bytes!("../ui/assets/oniya-logo.png");
 
-/// Applies the active `dns_doh` state directly to the embedded local DoH tunnel.
+/// Applies the active `dns_doh` and `vpn_proxy` state directly to the embedded local tunnel.
 pub fn apply_dns_doh_prefs(state: &server::AppState) {
-    let (enabled, template) = server::dns_doh_config(&lock_or_recover(&state.plugins));
+    let list = lock_or_recover(&state.plugins);
+    let (enabled, template) = server::dns_doh_config(&list);
     let connected = enabled && state.doh_connected.load(std::sync::atomic::Ordering::Relaxed);
+    let (vpn_en, vpn_url) = server::vpn_proxy_config(&list);
+    let vpn_conn = vpn_en && state.vpn_connected.load(std::sync::atomic::Ordering::Relaxed);
+    drop(list);
     if let Some(dp) = state.doh_proxy.get() {
         if !template.is_empty() {
             dp.set_url(template);
         }
         dp.set_enabled(connected);
+        let upstream = if vpn_conn {
+            crate::doh_proxy::parse_upstream_proxy(&vpn_url).ok()
+        } else {
+            None
+        };
+        dp.set_upstream(upstream);
     }
 }
 
@@ -1363,7 +1373,7 @@ pub fn handle_cmd(ctrl: &SharedCtrl, cmd: BrowserCmd) {
                 }
                 Controller::exec_js(
                     c.toolbar_browser(),
-                    "window.__refreshBookmarkBtn && window.__refreshBookmarkBtn(); window.__refreshDnsBadge && window.__refreshDnsBadge();",
+                    "window.__refreshBookmarkBtn && window.__refreshBookmarkBtn(); window.__refreshDnsBadge && window.__refreshDnsBadge(); window.__refreshVpnBadge && window.__refreshVpnBadge();",
                 );
             }
             rebuild_layout(ctrl);

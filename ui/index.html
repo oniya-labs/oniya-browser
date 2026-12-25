@@ -95,9 +95,9 @@
     #btn-reload.spin-once .on-icon { animation: onTabSpin 480ms cubic-bezier(0.22, 1, 0.36, 1) 1; }
     #btn-bookmark.is-bookmarked { color: var(--br-accent) !important; }
     #btn-bookmark[hidden] { display: none !important; }
-    #dns-badge { border: 0; font-family: inherit; cursor: pointer; background: color-mix(in srgb, #10b981 18%, transparent); color: #10b981; display: inline-flex; align-items: center; gap: 4px; }
-    #dns-badge::before { content: ""; width: 5px; height: 5px; border-radius: 999px; background: #10b981; }
-    #dns-badge[hidden] { display: none !important; }
+    #dns-badge, #vpn-badge { border: 0; font-family: inherit; cursor: pointer; background: color-mix(in srgb, #10b981 18%, transparent); color: #10b981; display: inline-flex; align-items: center; gap: 4px; }
+    #dns-badge::before, #vpn-badge::before { content: ""; width: 5px; height: 5px; border-radius: 999px; background: #10b981; }
+    #dns-badge[hidden], #vpn-badge[hidden] { display: none !important; }
     @keyframes onTabSpin { to { transform: rotate(360deg); } }
     .omni-display { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; cursor: text; }
     .omni-host { color: var(--br-fg); font-weight: 500; }
@@ -111,10 +111,11 @@
     #bm-bar[hidden] { display: none !important; }
     #bm-items { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
     #bm-items::-webkit-scrollbar { display: none; }
-    .bm-chip { height: 22px; max-width: 160px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: var(--br-fg); font: inherit; font-size: 11.5px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; flex-shrink: 0; transition: background 120ms ease; }
+    .bm-chip { height: 22px; max-width: 160px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: var(--br-fg); font: inherit; font-size: 11.5px; font-weight: 500; line-height: 1; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; flex-shrink: 0; transition: background 120ms ease; }
     .bm-chip:hover { background: var(--br-hover); }
-    .bm-chip img { width: 12px; height: 12px; border-radius: 2px; flex-shrink: 0; object-fit: contain; }
-    .bm-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .bm-chip img, .bm-chip .on-icon { width: 12px; height: 12px; flex-shrink: 0; display: block; }
+    .bm-chip img { border-radius: 2px; object-fit: contain; }
+    .bm-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.2; }
     .bm-empty { font-size: 11px; color: var(--br-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .bm-manage { height: 22px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: var(--br-muted); font: inherit; font-size: 11px; display: inline-flex; align-items: center; gap: 5px; cursor: pointer; flex-shrink: 0; }
     .bm-manage:hover { background: var(--br-hover); color: var(--br-fg); }
@@ -237,7 +238,7 @@
     /* Collapsed Vertical Rail (54px favicon-only) */
     body.vertical.v-collapsed { padding: 8px 6px 10px; align-items: center; }
     body.vertical.v-collapsed .tab-row { justify-content: center; }
-    body.vertical.v-collapsed .win-controls, body.vertical.v-collapsed .drag-spacer, body.vertical.v-collapsed .omnibox, body.vertical.v-collapsed #btn-back, body.vertical.v-collapsed #btn-fwd, body.vertical.v-collapsed #btn-reload, body.vertical.v-collapsed #v-spacer, body.vertical.v-collapsed #dns-badge, body.vertical.v-collapsed #ephemeral-pill { display: none !important; }
+    body.vertical.v-collapsed .win-controls, body.vertical.v-collapsed .drag-spacer, body.vertical.v-collapsed .omnibox, body.vertical.v-collapsed #btn-back, body.vertical.v-collapsed #btn-fwd, body.vertical.v-collapsed #btn-reload, body.vertical.v-collapsed #v-spacer, body.vertical.v-collapsed #dns-badge, body.vertical.v-collapsed #vpn-badge, body.vertical.v-collapsed #ephemeral-pill { display: none !important; }
     body.vertical.v-collapsed .nav-row { flex-direction: column; align-items: center; gap: 4px; width: 100%; }
     body.vertical.v-collapsed .tab-chip { padding: 0; justify-content: center; min-width: 0; width: 34px; height: 34px; margin: 0 auto; }
     body.vertical.v-collapsed .tab-label, body.vertical.v-collapsed .tab-x { display: none !important; }
@@ -276,6 +277,7 @@
       <input id="url-input" class="omnibox-input" type="text" placeholder="Search or enter website (e.g. google.com)" value="https://lite.duckduckgo.com/lite/" autocomplete="off" />
       <button id="btn-bookmark" class="br-icon-btn" style="width:22px;height:22px;border-radius:6px;color:var(--br-muted)" type="button" title="Bookmark this page" aria-label="Bookmark this page" hidden><i class="on-icon on-icon-bookmark" style="--on-icon-size:14px" aria-hidden="true"></i></button>
       <button id="dns-badge" class="omnibox-pill" type="button" title="DNS over HTTPS Connected (click to manage)" hidden>DoH</button>
+      <button id="vpn-badge" class="omnibox-pill" type="button" title="VPN Proxy Connected (click to manage)" hidden>VPN</button>
       <span id="ephemeral-pill" class="omnibox-pill" title="Zero history, no persisted cookies, localStorage wiped on exit">Ephemeral</span>
     </div>
     <span id="v-spacer" style="display:none"></span>
@@ -319,12 +321,14 @@
       document.body.classList.toggle("vertical", isVert);
       document.body.classList.toggle("hide-pill", !p.showPill);
       const tabRow = document.querySelector(".tab-row"), dragSp = document.querySelector(".tab-row .drag-spacer"), omni = document.getElementById("omnibox");
-      const dnsB = document.getElementById("dns-badge"), ephP = document.getElementById("ephemeral-pill");
+      const dnsB = document.getElementById("dns-badge"), vpnB = document.getElementById("vpn-badge"), ephP = document.getElementById("ephemeral-pill");
       if (isVert && tabRow && dragSp) {
         if (dnsB) tabRow.insertBefore(dnsB, dragSp);
+        if (vpnB) tabRow.insertBefore(vpnB, dragSp);
         if (ephP) tabRow.insertBefore(ephP, dragSp);
       } else if (omni) {
         if (dnsB) omni.appendChild(dnsB);
+        if (vpnB) omni.appendChild(vpnB);
         if (ephP) omni.appendChild(ephP);
       }
       syncDockCollapseIcon();
@@ -383,11 +387,12 @@
         return;
       }
       bmItems.innerHTML = list.map((b) => {
-        let fav = `<i class="on-icon on-icon-globe" style="--on-icon-size:12px;color:var(--br-muted);flex-shrink:0" aria-hidden="true"></i>`;
+        const fb = `<i class="on-icon on-icon-globe" style="--on-icon-size:12px;color:var(--br-muted);flex-shrink:0" aria-hidden="true"></i>`;
+        let fav = fb;
         try {
           const u = new URL(b.url);
           if (u.protocol.startsWith("http")) {
-            fav = `<img src="${esc(u.origin)}/favicon.ico" alt="" onerror="this.style.display='none'" />`;
+            fav = `<img src="${esc(u.origin)}/favicon.ico" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='block'" /><i class="on-icon on-icon-globe" style="--on-icon-size:12px;color:var(--br-muted);flex-shrink:0;display:none" aria-hidden="true"></i>`;
           }
         } catch {}
         return `<button class="bm-chip" type="button" data-id="${esc(b.id)}" data-url="${esc(b.url)}" data-title="${esc(b.title || b.url)}" title="${esc(b.title)} — ${esc(b.url)}">${fav}<span>${esc(b.title || b.url)}</span></button>`;
@@ -420,6 +425,20 @@
       });
     }
     refreshDnsBadge();
+    const vpnBadge = document.getElementById("vpn-badge");
+    const refreshVpnBadge = async () => {
+      if (!vpnBadge) return;
+      const st = await fetch("/api/vpn/status").then((r) => r.json()).catch(() => ({ connected: false }));
+      vpnBadge.hidden = !(st && st.connected);
+    };
+    window.__refreshVpnBadge = refreshVpnBadge;
+    if (vpnBadge) {
+      vpnBadge.addEventListener("click", (e) => {
+        e.stopPropagation();
+        fetch("/api/plugins/run", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: "vpn_proxy" }) }).catch(() => {});
+      });
+    }
+    refreshVpnBadge();
     if (bmItems) {
       bmItems.addEventListener("mousedown", (e) => {
         if (e.button === 1 && e.target.closest("[data-url]")) e.preventDefault();

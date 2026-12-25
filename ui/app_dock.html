@@ -148,15 +148,17 @@
     const host = document.getElementById("dock-apps");
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     const renderApps = async () => {
-      const [list, dnsSt] = await Promise.all([
+      const [list, dnsSt, vpnSt] = await Promise.all([
         fetch("/api/plugins").then((r) => r.json()).catch(() => []),
         fetch("/api/dns/status").then((r) => r.json()).catch(() => ({ connected: false })),
+        fetch("/api/vpn/status").then((r) => r.json()).catch(() => ({ connected: false })),
       ]);
-      const apps = list.filter((p) => p.installed && p.enabled && p.id !== "vpn_proxy");
+      const apps = list.filter((p) => p.installed && p.enabled);
       host.innerHTML = apps.map((p) => {
-        const isDnsConn = p.id === "dns_doh" && !!(dnsSt && dnsSt.connected);
-        const title = isDnsConn ? `${p.name} (Connected)` : p.name;
-        const dot = isDnsConn ? '<span class="dock-dot" aria-hidden="true"></span>' : "";
+        const isConn = (p.id === "dns_doh" && !!(dnsSt && dnsSt.connected))
+          || (p.id === "vpn_proxy" && !!(vpnSt && vpnSt.connected));
+        const title = isConn ? `${p.name} (Connected)` : p.name;
+        const dot = isConn ? '<span class="dock-dot" aria-hidden="true"></span>' : "";
         return `<button class="dock-btn is-app" type="button" data-id="${esc(p.id)}" title="${esc(title)}" aria-label="${esc(title)}"><i class="on-icon ${esc(p.icon)}" style="--on-icon-size:16px" aria-hidden="true"></i>${dot}</button>`;
       }).join("");
     };
