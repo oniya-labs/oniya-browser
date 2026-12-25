@@ -1207,7 +1207,7 @@
   .on-hero-sub { margin: 1.15rem 0 1.75rem; max-width: 40rem; font-size: 1.05rem; color: var(--on-fg-muted); line-height: 1.6; }
   .on-cmd-pill { display: inline-flex; align-items: center; gap: 0.75rem; padding: 0.5rem 0.6rem 0.5rem 1rem; border-radius: var(--on-radius-md); border: 1px solid var(--on-border); background: var(--on-surface); box-shadow: var(--on-shadow-sm); font-family: var(--on-font-mono); font-size: 0.85rem; margin-bottom: 1.25rem; max-width: 100%; overflow-x: auto; }
   .on-hero-ctas { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem; width: 100%; margin-bottom: 2.5rem; }
-  .on-shot-frame { width: 100%; max-width: 64rem; border-radius: var(--on-radius-lg); border: 1px solid var(--on-border); background: var(--on-surface); box-shadow: var(--on-shadow-lg, 0 24px 64px rgb(0 0 0 / 0.14)); overflow: hidden; }
+  .on-shot-frame { width: 100%; max-width: 64rem; border-radius: var(--on-radius-lg); overflow: hidden; }
   .on-shot-frame img { width: 100%; display: block; }
   .on-section { padding: 3.5rem 0; border-top: 1px solid var(--on-border); scroll-margin-top: 4rem; }
   .on-section-head { margin-bottom: 1.5rem; max-width: 42rem; }
