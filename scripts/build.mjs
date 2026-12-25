@@ -141,6 +141,7 @@ const toolbarHtml = `<!doctype html>
     .tab-fav { width: 13px; height: 13px; border-radius: 3px; flex-shrink: 0; object-fit: contain; pointer-events: none; -webkit-user-drag: none; }
     .tab-fav-fb { width: 13px; height: 13px; display: inline-flex; align-items: center; justify-content: center; color: var(--br-muted); flex-shrink: 0; pointer-events: none; }
     .tab-spin { width: 13px; height: 13px; border-radius: 999px; border: 1.8px solid color-mix(in oklch, var(--br-accent) 24%, transparent); border-top-color: var(--br-accent); animation: onTabSpin 650ms linear infinite; flex-shrink: 0; box-sizing: border-box; pointer-events: none; }
+    #btn-reload.loading .on-icon { animation: onTabSpin 650ms linear infinite; color: var(--br-accent); }
     @keyframes onTabSpin { to { transform: rotate(360deg); } }
     .omni-display { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; cursor: text; }
     .omni-host { color: var(--br-fg); font-weight: 500; }
@@ -399,6 +400,8 @@ const toolbarHtml = `<!doctype html>
       if (vHost) vHost.innerHTML = html + \`<button class="v-new-tab-btn" type="button" data-new-tab="1" title="New Tab" aria-label="New Tab"><i class="on-icon on-icon-plus" style="--on-icon-size:16px;flex-shrink:0" aria-hidden="true"></i><span>New Tab</span></button>\`;
       const active = tabs.find((t) => t.active);
       window.__latestTabs = tabs;
+      const reloadBtn = document.getElementById("btn-reload");
+      if (reloadBtn) reloadBtn.classList.toggle("loading", !!(active && active.loading));
       const pc = document.getElementById("dock-pill-count");
       if (pc) pc.textContent = String(tabs.length);
       if (active && document.activeElement !== urlInput && active.url) {
@@ -502,7 +505,12 @@ const toolbarHtml = `<!doctype html>
 
     document.getElementById("btn-back").addEventListener("click", () => fetch("/api/action?cmd=back", { method: "POST" }).catch(() => {}));
     document.getElementById("btn-fwd").addEventListener("click", () => fetch("/api/action?cmd=forward", { method: "POST" }).catch(() => {}));
-    document.getElementById("btn-reload").addEventListener("click", () => fetch("/api/action?cmd=reload", { method: "POST" }).catch(() => {}));
+    document.getElementById("btn-reload").addEventListener("click", () => {
+      if (Array.isArray(window.__latestTabs)) {
+        renderTabs(window.__latestTabs.map((t) => t.active ? { ...t, loading: true } : t));
+      }
+      fetch("/api/action?cmd=reload", { method: "POST" }).catch(() => {});
+    });
     document.getElementById("btn-plugins").addEventListener("click", () => fetch("/api/action?cmd=open_plugins", { method: "POST" }).catch(() => {}));
     document.getElementById("menu-btn").addEventListener("click", (e) => {
       const r = e.currentTarget.getBoundingClientRect();
@@ -971,7 +979,7 @@ const settingsHtml = `<!doctype html>
       <button id="act-req" class="s-act-btn" type="button"><span class="s-act-left"><i class="on-icon on-icon-shield-check" style="--on-icon-size:15px;color:var(--br-accent)" aria-hidden="true"></i> Requests</span><span id="req-count" class="on-badge" data-variant="accent">0</span></button>
       <button id="act-newtab" class="s-act-btn" type="button"><span class="s-act-left"><i class="on-icon on-icon-plus" style="--on-icon-size:15px" aria-hidden="true"></i> New Tab</span></button>
     </div>
-    <div class="s-side-foot"><i class="on-icon on-icon-lock" style="--on-icon-size:11px" aria-hidden="true"></i><span>Ephemeral · v0.2.5</span></div>
+    <div class="s-side-foot"><i class="on-icon on-icon-lock" style="--on-icon-size:11px" aria-hidden="true"></i><span>Ephemeral · v0.2.6</span></div>
   </aside>
   <main class="s-main">
     <div id="s-head">

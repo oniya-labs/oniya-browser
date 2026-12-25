@@ -98,12 +98,26 @@ wrap_cookie_visitor! {
             if let Some(ck) = cookie {
                 let mut items = lock_or_recover(&self.items);
                 if items.len() < 500 {
+                    let same_site = match *ck.same_site.as_ref() as i32 {
+                        1 => "None",
+                        2 => "Lax",
+                        3 => "Strict",
+                        _ => "Default",
+                    };
+                    let expires = if ck.has_expires != 0 {
+                        Some((ck.expires.val / 1_000_000) - 11_644_473_600)
+                    } else {
+                        None
+                    };
                     items.push(server::CookieEntry {
                         name: ck.name.to_string(),
+                        value: ck.value.to_string(),
                         domain: ck.domain.to_string(),
                         path: ck.path.to_string(),
                         secure: ck.secure != 0,
                         httponly: ck.httponly != 0,
+                        same_site: same_site.into(),
+                        expires,
                     });
                 }
             }
@@ -265,6 +279,34 @@ wrap_display_handler! {
     }
 }
 
+wrap_cookie_access_filter! {
+    pub struct AppCookieFilter {
+        allow: bool,
+    }
+    impl CookieAccessFilter {
+        fn can_send_cookie(
+            &self,
+            _browser: Option<&mut Browser>,
+            _frame: Option<&mut Frame>,
+            _request: Option<&mut Request>,
+            _cookie: Option<&Cookie>,
+        ) -> ::std::os::raw::c_int {
+            if self.allow { 1 } else { 0 }
+        }
+
+        fn can_save_cookie(
+            &self,
+            _browser: Option<&mut Browser>,
+            _frame: Option<&mut Frame>,
+            _request: Option<&mut Request>,
+            _response: Option<&mut Response>,
+            _cookie: Option<&Cookie>,
+        ) -> ::std::os::raw::c_int {
+            if self.allow { 1 } else { 0 }
+        }
+    }
+}
+
 wrap_resource_request_handler! {
     pub struct TabResourceRequestHandler {
         state: Arc<AppState>,
@@ -272,6 +314,17 @@ wrap_resource_request_handler! {
         base_url: String,
     }
     impl ResourceRequestHandler {
+        fn cookie_access_filter(
+            &self,
+            _browser: Option<&mut Browser>,
+            _frame: Option<&mut Frame>,
+            _request: Option<&mut Request>,
+        ) -> Option<CookieAccessFilter> {
+            let list = lock_or_recover(&self.state.plugins);
+            let (allow, _) = server::cookies_policy(&list);
+            Some(AppCookieFilter::new(allow))
+        }
+
         fn on_before_resource_load(
             &self,
             _browser: Option<&mut Browser>,
@@ -394,6 +447,21 @@ wrap_load_handler! {
             let Some(f) = frame else { return; };
             if f.is_main() == 0 {
                 return;
+            }
+            if let Some(b) = browser.as_ref() {
+                let bid = b.identifier();
+                if let Ok(mut c) = self.ctrl.try_borrow_mut() {
+                    if let Some(entry) = c
+                        .tabs
+                        .iter_mut()
+                        .find(|t| t.view.browser().map(|tb| tb.identifier()) == Some(bid))
+                    {
+                        if entry.loading {
+                            entry.loading = false;
+                            c.sync_tabs();
+                        }
+                    }
+                }
             }
             let (dark, web_theme, scale, dock_pad, force_font, corners_js, rec_history, state) = {
                 let Ok(c) = self.ctrl.try_borrow() else { return; };
@@ -585,6 +653,39 @@ wrap_browser_view_delegate! {
             } else {
                 Size { width: 10000, height: s.height }
             }
+        }
+    }
+    impl BrowserViewDelegate {
+        fn browser_runtime_style(&self) -> RuntimeStyle {
+            RuntimeStyle::ALLOY
+        }
+    }
+}
+
+wrap_browser_view_delegate! {
+    pub struct AppDockViewDelegate {
+        ctrl: SharedCtrl,
+    }
+    impl ViewDelegate {
+        fn preferred_size(&self, _view: Option<&mut View>) -> Size {
+            self.ctrl
+                .try_borrow()
+                .map(|c| c.app_dock_size())
+                .unwrap_or(Size { width: 46, height: 100 })
+        }
+        fn minimum_size(&self, _view: Option<&mut View>) -> Size {
+            self.ctrl
+                .try_borrow()
+                .map(|c| c.app_dock_size())
+                .unwrap_or(Size { width: 46, height: 100 })
+        }
+        fn maximum_size(&self, _view: Option<&mut View>) -> Size {
+            let s = self
+                .ctrl
+                .try_borrow()
+                .map(|c| c.app_dock_size())
+                .unwrap_or(Size { width: 46, height: 100 });
+            Size { width: s.width, height: 10000 }
         }
     }
     impl BrowserViewDelegate {

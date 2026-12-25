@@ -92,6 +92,7 @@
     .tab-fav { width: 13px; height: 13px; border-radius: 3px; flex-shrink: 0; object-fit: contain; pointer-events: none; -webkit-user-drag: none; }
     .tab-fav-fb { width: 13px; height: 13px; display: inline-flex; align-items: center; justify-content: center; color: var(--br-muted); flex-shrink: 0; pointer-events: none; }
     .tab-spin { width: 13px; height: 13px; border-radius: 999px; border: 1.8px solid color-mix(in oklch, var(--br-accent) 24%, transparent); border-top-color: var(--br-accent); animation: onTabSpin 650ms linear infinite; flex-shrink: 0; box-sizing: border-box; pointer-events: none; }
+    #btn-reload.loading .on-icon { animation: onTabSpin 650ms linear infinite; color: var(--br-accent); }
     @keyframes onTabSpin { to { transform: rotate(360deg); } }
     .omni-display { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; cursor: text; }
     .omni-host { color: var(--br-fg); font-weight: 500; }
@@ -106,7 +107,8 @@
     html[data-on-theme="light"] body.raycast { background: var(--br-strip); border-bottom-color: var(--br-border); }
     body.raycast .tab-row, body.raycast .nav-row { display: contents; }
     body.raycast .nav-row > button, body.raycast .omnibox, body.raycast .tabs-scroll, body.raycast #btn-new-tab, body.raycast .drag-spacer, body.raycast .win-controls { -webkit-app-region: no-drag; }
-    body.raycast #btn-back, body.raycast #btn-fwd, body.raycast #btn-reload { background: transparent; border: 0; border-radius: 6px; width: 26px; height: 26px; }
+    body.raycast #btn-plugins, body.raycast #btn-back, body.raycast #btn-fwd, body.raycast #btn-reload { background: transparent; border: 0; border-radius: 6px; width: 26px; height: 26px; }
+    body.raycast #btn-plugins { order: 0; }
     body.raycast #btn-back { order: 1; }
     body.raycast #btn-fwd { order: 2; }
     body.raycast #btn-reload { order: 3; }
@@ -350,6 +352,8 @@
       if (vHost) vHost.innerHTML = html + `<button class="v-new-tab-btn" type="button" data-new-tab="1" title="New Tab" aria-label="New Tab"><i class="on-icon on-icon-plus" style="--on-icon-size:16px;flex-shrink:0" aria-hidden="true"></i><span>New Tab</span></button>`;
       const active = tabs.find((t) => t.active);
       window.__latestTabs = tabs;
+      const reloadBtn = document.getElementById("btn-reload");
+      if (reloadBtn) reloadBtn.classList.toggle("loading", !!(active && active.loading));
       const pc = document.getElementById("dock-pill-count");
       if (pc) pc.textContent = String(tabs.length);
       if (active && document.activeElement !== urlInput && active.url) {
@@ -453,7 +457,12 @@
 
     document.getElementById("btn-back").addEventListener("click", () => fetch("/api/action?cmd=back", { method: "POST" }).catch(() => {}));
     document.getElementById("btn-fwd").addEventListener("click", () => fetch("/api/action?cmd=forward", { method: "POST" }).catch(() => {}));
-    document.getElementById("btn-reload").addEventListener("click", () => fetch("/api/action?cmd=reload", { method: "POST" }).catch(() => {}));
+    document.getElementById("btn-reload").addEventListener("click", () => {
+      if (Array.isArray(window.__latestTabs)) {
+        renderTabs(window.__latestTabs.map((t) => t.active ? { ...t, loading: true } : t));
+      }
+      fetch("/api/action?cmd=reload", { method: "POST" }).catch(() => {});
+    });
     document.getElementById("btn-plugins").addEventListener("click", () => fetch("/api/action?cmd=open_plugins", { method: "POST" }).catch(() => {}));
     document.getElementById("menu-btn").addEventListener("click", (e) => {
       const r = e.currentTarget.getBoundingClientRect();

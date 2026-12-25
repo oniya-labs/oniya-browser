@@ -97,6 +97,8 @@ pub struct UiPrefs {
     pub scrollbar: String,
     #[serde(default = "default_corner_radius")]
     pub corner_radius: i32,
+    #[serde(default = "default_app_dock")]
+    pub app_dock: String,
 }
 
 fn default_layout() -> String {
@@ -132,6 +134,9 @@ fn default_scrollbar() -> String {
 fn default_corner_radius() -> i32 {
     18
 }
+fn default_app_dock() -> String {
+    "none".into()
+}
 
 impl Default for UiPrefs {
     fn default() -> Self {
@@ -151,6 +156,7 @@ impl Default for UiPrefs {
             preset: default_preset(),
             scrollbar: default_scrollbar(),
             corner_radius: default_corner_radius(),
+            app_dock: default_app_dock(),
         }
     }
 }
@@ -226,12 +232,16 @@ pub struct HistoryEntry {
 }
 
 #[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct CookieEntry {
     pub name: String,
+    pub value: String,
     pub domain: String,
     pub path: String,
     pub secure: bool,
     pub httponly: bool,
+    pub same_site: String,
+    pub expires: Option<i64>,
 }
 
 pub const APPS_REGISTRY_URL: &str =
@@ -272,8 +282,8 @@ pub fn default_plugins() -> Vec<PluginInfo> {
         },
         PluginInfo {
             id: "cookies".into(),
-            name: "Cookies Inspector".into(),
-            description: "Inspect and clear live session cookies.".into(),
+            name: "Cookies".into(),
+            description: "Enable cookie storage & persistence (0 cookies stored by default).".into(),
             category: "Privacy".into(),
             icon: "on-icon-shield-check".into(),
             version: ver.into(),
@@ -334,6 +344,56 @@ fn apps_dir() -> PathBuf {
         .filter(|p| !p.as_os_str().is_empty())
         .map(|p| p.join("apps"))
         .unwrap_or_else(|| PathBuf::from("apps"))
+}
+
+fn parse_semver(s: &str) -> (u32, u32, u32) {
+    let trimmed = s.trim().trim_start_matches(['v', 'V']);
+    let mut parts = trimmed.split(['.', '-', '+']);
+    let maj = parts.next().and_then(|p| p.parse().ok()).unwrap_or(0);
+    let min = parts.next().and_then(|p| p.parse().ok()).unwrap_or(0);
+    let pat = parts.next().and_then(|p| p.parse().ok()).unwrap_or(0);
+    (maj, min, pat)
+}
+
+fn check_browser_update() -> serde_json::Value {
+    let current = env!("CARGO_PKG_VERSION");
+    let releases_url = "https://github.com/oniya-labs/oniya-browser/releases";
+    if let Some(bytes) = fetch_remote_bytes("https://api.github.com/repos/oniya-labs/oniya-browser/releases/latest") {
+        if let Ok(v) = serde_json::from_slice::<serde_json::Value>(&bytes) {
+            if let Some(tag) = v.get("tag_name").and_then(|t| t.as_str()) {
+                let latest = tag.trim_start_matches(['v', 'V']);
+                let url = v.get("html_url").and_then(|u| u.as_str()).unwrap_or(releases_url);
+                return serde_json::json!({
+                    "checked": true,
+                    "current": current,
+                    "latest": latest,
+                    "updateAvailable": parse_semver(latest) > parse_semver(current),
+                    "url": url,
+                });
+            }
+        }
+    }
+    if let Some(bytes) = fetch_remote_bytes("https://raw.githubusercontent.com/oniya-labs/oniya-browser/main/Cargo.toml") {
+        let text = String::from_utf8_lossy(&bytes);
+        if let Some(line) = text.lines().find(|l| l.trim_start().starts_with("version =")) {
+            if let Some(latest) = line.split('"').nth(1) {
+                return serde_json::json!({
+                    "checked": true,
+                    "current": current,
+                    "latest": latest,
+                    "updateAvailable": parse_semver(latest) > parse_semver(current),
+                    "url": releases_url,
+                });
+            }
+        }
+    }
+    serde_json::json!({
+        "checked": false,
+        "current": current,
+        "latest": current,
+        "updateAvailable": false,
+        "url": releases_url,
+    })
 }
 
 fn fetch_remote_bytes(url: &str) -> Option<Vec<u8>> {
@@ -412,6 +472,30 @@ fn install_app_bundle(id: &str) -> bool {
         }
     }
     true
+}
+
+pub fn cookies_policy(plugins: &[PluginInfo]) -> (bool, bool) {
+    let mut allow = false;
+    let mut persist = false;
+    for p in plugins.iter().filter(|x| x.installed && x.enabled) {
+        if let Some(m) = read_app_manifest(&p.id) {
+            if m.get("allowCookies").and_then(|v| v.as_bool()).unwrap_or(false) {
+                allow = true;
+            }
+            if m.get("persistCookies").and_then(|v| v.as_bool()).unwrap_or(false) {
+                persist = true;
+            }
+        }
+    }
+    (allow, persist)
+}
+
+pub fn profile_dir() -> PathBuf {
+    plugins_path()
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .map(|p| p.join("profile"))
+        .unwrap_or_else(|| PathBuf::from("profile"))
 }
 
 pub fn read_app_manifest(id: &str) -> Option<serde_json::Value> {
@@ -548,6 +632,8 @@ pub enum BrowserCmd {
     PrefsUpdated(UiPrefs),
     PluginsUpdated,
     PluginRun { id: String },
+    DeleteCookie { domain: String, name: String },
+    ClearDomainCookies { domain: String },
     ScreenshotCapture { mode: String, x: f64, y: f64, w: f64, h: f64 },
 }
 
@@ -858,9 +944,13 @@ fn handle_conn(mut stream: TcpStream, state: Arc<AppState>) -> std::io::Result<(
                 "ephemeral": true,
                 "webgpu": webgpu,
                 "runtime": "rust-cef-arm64",
-                "version": "0.2.5"
+                "version": env!("CARGO_PKG_VERSION")
             })
             .to_string();
+            write_json(&mut stream, 200, &body)
+        }
+        ("GET", "/api/update/check") => {
+            let body = check_browser_update().to_string();
             write_json(&mut stream, 200, &body)
         }
         ("GET", "/api/requests") => {
@@ -954,6 +1044,17 @@ fn handle_conn(mut stream: TcpStream, state: Arc<AppState>) -> std::io::Result<(
                         }
                     }
                 }
+                cur.clone()
+            };
+            save_prefs(&p);
+            state.send_cmd(BrowserCmd::PrefsUpdated(p.clone()));
+            let json = to_json_string(&p, "{}");
+            write_json(&mut stream, 200, &json)
+        }
+        ("POST", "/api/prefs/reset") => {
+            let p = {
+                let mut cur = lock_or_recover(&state.prefs);
+                *cur = UiPrefs::default();
                 cur.clone()
             };
             save_prefs(&p);
@@ -1101,6 +1202,10 @@ fn handle_conn(mut stream: TcpStream, state: Arc<AppState>) -> std::io::Result<(
                         p.value = v;
                     }
                     save_plugins(&list);
+                    let (allow_cookies, _) = cookies_policy(&list);
+                    if !allow_cookies {
+                        state.send_cmd(BrowserCmd::PluginRun { id: "cookies_clear".into() });
+                    }
                     state.send_cmd(BrowserCmd::PluginsUpdated);
                 }
             }
@@ -1135,6 +1240,30 @@ fn handle_conn(mut stream: TcpStream, state: Arc<AppState>) -> std::io::Result<(
         }
         ("POST", "/api/cookies/clear") => {
             state.send_cmd(BrowserCmd::PluginRun { id: "cookies_clear".into() });
+            write_json(&mut stream, 200, r#"{"ok":true}"#)
+        }
+        ("POST", "/api/cookies/delete") => {
+            #[derive(Deserialize)]
+            struct Req {
+                domain: String,
+                name: String,
+            }
+            if let Ok(req) = serde_json::from_slice::<Req>(&body) {
+                state.send_cmd(BrowserCmd::DeleteCookie {
+                    domain: req.domain,
+                    name: req.name,
+                });
+            }
+            write_json(&mut stream, 200, r#"{"ok":true}"#)
+        }
+        ("POST", "/api/cookies/clear-domain") => {
+            #[derive(Deserialize)]
+            struct Req {
+                domain: String,
+            }
+            if let Ok(req) = serde_json::from_slice::<Req>(&body) {
+                state.send_cmd(BrowserCmd::ClearDomainCookies { domain: req.domain });
+            }
             write_json(&mut stream, 200, r#"{"ok":true}"#)
         }
         ("POST", "/api/screenshot/capture") => {

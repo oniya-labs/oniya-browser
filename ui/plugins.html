@@ -95,8 +95,16 @@
     const input = document.getElementById("pl-input");
     const listEl = document.getElementById("pl-list");
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-    let allPlugins = [], items = [], activeIdx = -1;
+    let allPlugins = [], prefs = {}, items = [], activeIdx = -1;
     const closePl = () => fetch("/api/action?cmd=close_modal", { method: "POST" }).catch(() => {});
+    const setAppDock = async (pos) => {
+      prefs = await fetch("/api/prefs", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ appDock: pos }),
+      }).then((r) => r.json()).catch(() => ({ ...prefs, appDock: pos }));
+      render();
+    };
     function buildItems() {
       const ql = input.value.trim().toLowerCase(), out = [];
       const active = allPlugins.filter((p) => p.installed && p.enabled && !["dns_doh", "vpn_proxy"].includes(p.id));
@@ -112,6 +120,23 @@
               await fetch("/api/plugins/run", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: p.id }) }).catch(() => {});
               if (p.id === "player_mini") closePl();
             },
+          });
+        }
+      });
+      const curDock = prefs.appDock || "none";
+      [
+        ["left", "Dock Apps Panel on Left", "Show slim app icon rail on the left edge"],
+        ["right", "Dock Apps Panel on Right", "Show slim app icon rail on the right edge"],
+        ["none", "Hide Apps Dock Panel", "Hide the docked app icon rail"],
+      ].forEach(([pos, label, sub]) => {
+        if (!ql || "dock".includes(ql) || "panel".includes(ql) || "sidebar".includes(ql) || pos.includes(ql) || label.toLowerCase().includes(ql)) {
+          out.push({
+            group: "Apps Panel",
+            icon: pos === "none" ? "on-icon-eye-off" : "on-icon-layout",
+            label,
+            sub,
+            kbd: curDock === pos ? "Active" : (pos === "none" ? "Off" : pos[0].toUpperCase() + pos.slice(1)),
+            run: () => setAppDock(pos),
           });
         }
       });
@@ -140,7 +165,12 @@
     }
     window.__refreshPlugins = async () => {
       window.__syncThemeFromPrefs && window.__syncThemeFromPrefs();
-      allPlugins = await fetch("/api/plugins").then((r) => r.json()).catch(() => []);
+      const [pl, pf] = await Promise.all([
+        fetch("/api/plugins").then((r) => r.json()).catch(() => []),
+        fetch("/api/prefs").then((r) => r.json()).catch(() => ({})),
+      ]);
+      allPlugins = pl;
+      prefs = pf;
       input.value = "";
       activeIdx = -1;
       render();

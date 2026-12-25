@@ -88,7 +88,8 @@
     .s-head-title span { font-size: 12px; color: var(--br-muted); line-height: 1.3; }
     #s-body { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; padding: 14px 18px 18px; }
     .bento { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-    .b-card { padding: 14px 16px; border-radius: 12px; background: color-mix(in oklch, var(--br-bar) 72%, var(--br-strip) 28%); border: 1px solid var(--br-border); display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; }
+    .b-card { padding: 14px 16px; border-radius: 12px; background: color-mix(in oklch, var(--br-bar) 68%, var(--br-omni) 32%); border: 1px solid var(--br-border); display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; }
+    html[data-on-theme="light"] .b-card, html[data-on-theme="light"] .mp-card { background: color-mix(in oklch, var(--br-bar) 72%, var(--br-strip) 28%); }
     .b-card.span-2 { grid-column: 1 / -1; }
     .b-head strong { font-size: 13px; font-weight: 600; display: block; color: var(--br-fg); }
     .b-head span { font-size: 11.5px; color: var(--br-muted); display: block; margin-top: 1px; }
@@ -100,9 +101,9 @@
     .theme-mini.light i { display: block; height: 9px; background: #eef0f3; border-bottom: 1px solid #e2e8f0; }
     .theme-mini.dark { background: #181b22; }
     .theme-mini.dark i { display: block; height: 9px; background: #111318; border-bottom: 1px solid rgba(255,255,255,0.08); }
-    #seg-layout, #seg-position, #seg-scrollbar, #seg-scale { display: inline-flex; background: var(--br-bar); border: 1px solid var(--br-border); border-radius: 999px; padding: 3px; gap: 2px; flex-wrap: nowrap; white-space: nowrap; align-self: flex-start; max-width: 100%; box-sizing: border-box; }
+    #seg-layout, #seg-position, #seg-scrollbar, #seg-scale, #seg-app-dock { display: inline-flex; background: var(--br-bar); border: 1px solid var(--br-border); border-radius: 999px; padding: 3px; gap: 2px; flex-wrap: nowrap; white-space: nowrap; align-self: flex-start; max-width: 100%; box-sizing: border-box; }
     #seg-scale { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); width: 100%; }
-    #seg-layout .on-btn, #seg-position .on-btn, #seg-scrollbar .on-btn { height: 26px; padding: 0 11px; border-radius: 999px; font-size: 12px; color: var(--br-muted); outline: none; border: 0; }
+    #seg-layout .on-btn, #seg-position .on-btn, #seg-scrollbar .on-btn, #seg-app-dock .on-btn { height: 26px; padding: 0 11px; border-radius: 999px; font-size: 12px; color: var(--br-muted); outline: none; border: 0; }
     #seg-scale .on-btn { height: 26px; padding: 0 4px; min-width: 0; width: 100%; justify-content: center; border-radius: 999px; font-size: 11px; color: var(--br-muted); outline: none; border: 0; }
     .on-btn[data-active="true"] { background: var(--br-accent) !important; color: var(--br-accent-fg) !important; font-weight: 600; box-shadow: none !important; }
     #seg-accent { display: inline-flex; flex-direction: row; gap: 8px; align-items: center; }
@@ -137,13 +138,15 @@
     .mp-pill { border: 1px solid var(--br-border); background: var(--br-bar); color: var(--br-muted); border-radius: 999px; padding: 4px 11px; font: inherit; font-size: 11px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
     .mp-pill[data-active="true"] { background: var(--br-accent); color: var(--br-accent-fg); border-color: transparent; font-weight: 600; }
     .mp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-    .mp-grid.list { grid-template-columns: 1fr; gap: 10px; }
-    .mp-card { background: color-mix(in oklch, var(--br-bar) 72%, var(--br-strip) 28%); border: 1px solid var(--br-border); border-radius: 12px; padding: 15px 16px; display: flex; flex-direction: column; gap: 11px; box-shadow: 0 1px 2px rgba(0,0,0,0.03); transition: border-color 120ms ease, box-shadow 120ms ease; }
+    .mp-grid.list { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+    .mp-card { min-width: 0; box-sizing: border-box; background: color-mix(in oklch, var(--br-bar) 68%, var(--br-omni) 32%); border: 1px solid var(--br-border); border-radius: 12px; padding: 15px 16px; display: flex; flex-direction: column; gap: 11px; box-shadow: 0 1px 2px rgba(0,0,0,0.03); transition: border-color 120ms ease, box-shadow 120ms ease; }
     .mp-card:hover { border-color: var(--br-border-strong); box-shadow: 0 3px 10px rgba(0,0,0,0.06); }
     .mp-grid.list .mp-card { flex-direction: row; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 15px; }
-    .mp-grid.list .mp-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 11px; }
-    .mp-grid.list .mp-desc { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
-    .mp-grid.list .mp-act { margin-top: 0; padding-top: 0; flex-shrink: 0; }
+    .mp-grid.list .mp-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; }
+    .mp-grid.list .mp-desc { display: block; -webkit-line-clamp: unset; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: none; margin-top: 2px; }
+    .mp-grid.list .mp-act { margin-top: 0; padding-top: 0; flex-shrink: 0; gap: 8px; }
+    .mp-grid.list .mp-inst[data-variant="ghost"] { margin-left: 0; }
+    .mp-grid.list .mp-enable { transform-origin: center; }
     .mp-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
     .mp-id { display: flex; align-items: center; gap: 10px; min-width: 0; }
     .mp-ico { width: 34px; height: 34px; border-radius: 9px; background: color-mix(in oklch, var(--br-accent) 13%, var(--br-bar)); color: var(--br-accent); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
@@ -159,6 +162,10 @@
     .mp-act .on-btn[data-variant="primary"] { background: var(--br-accent); border-color: var(--br-accent); color: var(--br-accent-fg); }
     .mp-inst[data-variant="ghost"] { padding: 0 8px; margin-left: -8px; color: var(--br-muted); font-size: 11.5px; }
     .mp-inst[data-variant="ghost"]:hover { color: #ef4444; background: color-mix(in oklch, #ef4444 10%, transparent); }
+    @keyframes mp-shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+    .mp-sk { border-radius: 6px; background: linear-gradient(90deg, color-mix(in oklch, var(--br-fg) 6%, transparent) 25%, color-mix(in oklch, var(--br-fg) 13%, transparent) 50%, color-mix(in oklch, var(--br-fg) 6%, transparent) 75%); background-size: 200% 100%; animation: mp-shimmer 1.35s ease-in-out infinite; }
+    .mp-card.is-skel { pointer-events: none; }
+    .mp-card.is-skel:hover { border-color: var(--br-border); box-shadow: 0 1px 2px rgba(0,0,0,0.03); }
     .mp-modal-bg { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.42); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; z-index: 120; padding: 20px; }
     .mp-modal-bg[hidden] { display: none; }
     .mp-modal { width: 100%; max-width: 410px; background: var(--br-bar); border: 1px solid var(--br-border-strong); border-radius: 14px; padding: 16px 18px; box-shadow: 0 18px 46px rgba(0, 0, 0, 0.32); display: flex; flex-direction: column; gap: 12px; }
@@ -203,7 +210,7 @@
       <button id="act-req" class="s-act-btn" type="button"><span class="s-act-left"><i class="on-icon on-icon-shield-check" style="--on-icon-size:15px;color:var(--br-accent)" aria-hidden="true"></i> Requests</span><span id="req-count" class="on-badge" data-variant="accent">0</span></button>
       <button id="act-newtab" class="s-act-btn" type="button"><span class="s-act-left"><i class="on-icon on-icon-plus" style="--on-icon-size:15px" aria-hidden="true"></i> New Tab</span></button>
     </div>
-    <div class="s-side-foot"><i class="on-icon on-icon-lock" style="--on-icon-size:11px" aria-hidden="true"></i><span>Ephemeral · v0.2.5</span></div>
+    <div class="s-side-foot"><i class="on-icon on-icon-lock" style="--on-icon-size:11px" aria-hidden="true"></i><span id="s-ver-foot">Ephemeral · v0.2.6</span></div>
   </aside>
   <main class="s-main">
     <div id="s-head">
@@ -303,6 +310,24 @@
         <div class="b-card span-2">
           <div class="pref-row"><div><strong>Hardware WebGPU</strong><span>Zero history · Applies on restart</span></div><input id="chk-webgpu" class="on-switch" type="checkbox" /></div>
         </div>
+        <div class="b-card span-2">
+          <div class="pref-row">
+            <div>
+              <strong style="display:flex;align-items:center;gap:6px">Version &amp; Updates <span id="s-ver-badge" style="font-size:10.5px;font-weight:500;padding:1px 7px;border-radius:999px;background:var(--br-omni);color:var(--br-muted);border:1px solid var(--br-border)">v0.2.6</span></strong>
+              <span id="s-upd-status">Check for newer Oniya Browser releases.</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
+              <button id="btn-open-update" class="on-btn" data-variant="primary" data-size="sm" type="button" hidden>Update Available</button>
+              <button id="btn-check-update" class="on-btn" data-variant="ghost" data-size="sm" type="button">Check for Updates</button>
+            </div>
+          </div>
+        </div>
+        <div class="b-card span-2">
+          <div class="pref-row">
+            <div><strong>Reset Settings</strong><span>Restore layout, appearance, and search defaults.</span></div>
+            <button id="btn-reset-prefs" class="on-btn" data-variant="danger" data-size="sm" type="button">Reset to Default</button>
+          </div>
+        </div>
       </div>
 
       <div data-panel="plugins" hidden>
@@ -326,6 +351,16 @@
           <button id="mp-refresh" class="br-icon-btn" style="width:32px;height:32px;border-radius:8px;border:1px solid var(--br-border);background:var(--br-bar)" type="button" title="Sync from oniya-labs/oniya-apps" aria-label="Sync Apps"><i class="on-icon on-icon-refresh" style="--on-icon-size:14px" aria-hidden="true"></i></button>
         </div>
         <div class="mp-bar" id="mp-cats"></div>
+        <div id="mp-dock-card" class="b-card" style="padding:10px 14px;margin-bottom:14px" hidden>
+          <div class="pref-row" style="padding:0">
+            <div><strong>Apps Dock Panel</strong><span>Show installed app icons on the left or right edge.</span></div>
+            <div id="seg-app-dock" role="group" aria-label="Apps Dock Panel">
+              <button class="on-btn" data-variant="ghost" data-size="sm" data-val="none" type="button">Off</button>
+              <button class="on-btn" data-variant="ghost" data-size="sm" data-val="left" type="button">Left</button>
+              <button class="on-btn" data-variant="ghost" data-size="sm" data-val="right" type="button">Right</button>
+            </div>
+          </div>
+        </div>
         <div id="mp-grid" class="mp-grid"></div>
         <div id="mp-toast" style="margin-top:10px;font-size:11.5px;color:var(--br-muted)"></div>
       </div>
@@ -365,6 +400,24 @@
         <div style="display:flex;gap:6px">
           <button id="mp-uninst-cancel" class="on-btn" data-variant="ghost" data-size="sm" type="button">Cancel</button>
           <button id="mp-uninst-ok" class="on-btn" data-variant="danger" data-size="sm" type="button">Uninstall</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="s-reset-modal" class="mp-modal-bg" hidden>
+    <div class="mp-modal" style="max-width:380px" role="dialog" aria-modal="true" aria-labelledby="s-reset-title">
+      <div class="mp-modal-head">
+        <div class="mp-modal-title">
+          <span class="mp-ico" style="color:#ef4444;background:color-mix(in oklch,#ef4444 12%,var(--br-bar))"><i class="on-icon on-icon-rotate-ccw" style="--on-icon-size:17px" aria-hidden="true"></i></span>
+          <div><strong id="s-reset-title">Reset settings to default?</strong><span>This restores layout, theme, accent, search engine, and new tab URL to their original defaults.</span></div>
+        </div>
+        <button id="s-reset-x" class="br-icon-btn close" style="width:30px;height:30px;border-radius:8px;flex-shrink:0" type="button" aria-label="Close"><i class="on-icon on-icon-x" style="--on-icon-size:18px" aria-hidden="true"></i></button>
+      </div>
+      <div class="mp-modal-foot">
+        <span></span>
+        <div style="display:flex;gap:6px">
+          <button id="s-reset-cancel" class="on-btn" data-variant="ghost" data-size="sm" type="button">Cancel</button>
+          <button id="s-reset-ok" class="on-btn" data-variant="danger" data-size="sm" type="button">Reset to Default</button>
         </div>
       </div>
     </div>
@@ -475,6 +528,7 @@
       markSeg("seg-theme", prefs.dark ? "dark" : "light");
       markSeg("seg-scale", String(prefs.scale || 1));
       markSeg("seg-accent", prefs.accent || "none");
+      markSeg("seg-app-dock", prefs.appDock || "none");
       document.getElementById("chk-pill").checked = !!prefs.showPill;
       document.getElementById("chk-web-theme").checked = !!prefs.webTheme;
       document.getElementById("chk-webgpu").checked = prefs.webgpu !== false;
@@ -530,6 +584,7 @@
       save(patch);
     });
     document.getElementById("seg-scrollbar").addEventListener("click", (e) => { const b = e.target.closest("[data-val]"); if (b) save({ scrollbar: b.dataset.val }); });
+    document.getElementById("seg-app-dock").addEventListener("click", (e) => { const b = e.target.closest("[data-val]"); if (b) save({ appDock: b.dataset.val }); });
     document.getElementById("seg-corners").addEventListener("click", (e) => { const b = e.target.closest("[data-val]"); if (b) save({ cornerRadius: Number(b.dataset.val) }); });
     document.getElementById("seg-theme").addEventListener("click", (e) => { const b = e.target.closest("[data-val]"); if (b) save({ dark: b.dataset.val === "dark" }); });
     document.getElementById("seg-scale").addEventListener("click", (e) => { const b = e.target.closest("[data-val]"); if (b) save({ scale: Number(b.dataset.val) || 1 }); });
@@ -557,6 +612,56 @@
     });
     document.getElementById("sel-search").addEventListener("change", (e) => { if (e.target.value) save({ searchEngine: e.target.value }); });
     document.getElementById("inp-newtab").addEventListener("change", (e) => save({ newTabUrl: e.target.value.trim() || "https://lite.duckduckgo.com/lite/" }));
+    const closeResetModal = () => { document.getElementById("s-reset-modal").hidden = true; };
+    document.getElementById("btn-reset-prefs").addEventListener("click", () => { document.getElementById("s-reset-modal").hidden = false; });
+    document.getElementById("s-reset-x").addEventListener("click", closeResetModal);
+    document.getElementById("s-reset-cancel").addEventListener("click", closeResetModal);
+    document.getElementById("s-reset-modal").addEventListener("click", (e) => { if (e.target.id === "s-reset-modal") closeResetModal(); });
+    document.getElementById("s-reset-ok").addEventListener("click", async () => {
+      closeResetModal();
+      try {
+        const res = await fetch("/api/prefs/reset", { method: "POST" });
+        if (res.ok) {
+          prefs = await res.json();
+          syncUI();
+        }
+      } catch {}
+    });
+    let updateUrl = "https://github.com/oniya-labs/oniya-browser/releases";
+    const checkBrowserUpdate = async (manual = false) => {
+      const btn = document.getElementById("btn-check-update");
+      const openBtn = document.getElementById("btn-open-update");
+      const status = document.getElementById("s-upd-status");
+      if (manual) { btn.disabled = true; status.textContent = "Checking for updates..."; }
+      try {
+        const res = await fetch("/api/update/check").then((r) => r.json());
+        if (res.current) {
+          document.getElementById("s-ver-badge").textContent = "v" + res.current;
+          document.getElementById("s-ver-foot").textContent = "Ephemeral · v" + res.current;
+        }
+        if (res.url) updateUrl = res.url;
+        if (res.checked && res.updateAvailable) {
+          status.textContent = "New version v" + res.latest + " is available.";
+          openBtn.textContent = "Get v" + res.latest;
+          openBtn.hidden = false;
+        } else if (res.checked) {
+          status.textContent = "You are on the latest version (v" + res.current + ").";
+          openBtn.hidden = true;
+        } else if (manual) {
+          status.textContent = "Could not reach GitHub — check your connection.";
+        }
+      } catch {
+        if (manual) status.textContent = "Could not check for updates.";
+      } finally {
+        btn.disabled = false;
+      }
+    };
+    document.getElementById("btn-check-update").addEventListener("click", () => checkBrowserUpdate(true));
+    document.getElementById("btn-open-update").addEventListener("click", async () => {
+      await fetch("/api/tabs/new", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url: updateUrl }) }).catch(() => {});
+      fetch("/api/action?cmd=close_settings", { method: "POST" }).catch(() => {});
+    });
+    checkBrowserUpdate(false);
     document.getElementById("s-close").addEventListener("click", () => fetch("/api/action?cmd=close_settings", { method: "POST" }).catch(() => {}));
     document.getElementById("act-cmd").addEventListener("click", () => fetch("/api/action?cmd=open_cmd", { method: "POST" }).catch(() => {}));
     document.getElementById("act-req").addEventListener("click", () => fetch("/api/action?cmd=open_inspector", { method: "POST" }).catch(() => {}));
@@ -573,6 +678,7 @@
       document.getElementById("mp-cats").innerHTML = cats.map((c) => `<button class="mp-pill" type="button" data-cat="${escMp(c)}" data-active="${String(c === mpCat)}">${escMp(c)} <span style="opacity:.7">(${countFor(c)})</span></button>`).join("");
     };
     const renderPlugins = () => {
+      document.getElementById("mp-dock-card").hidden = false;
       renderMpCats();
       const q = mpQuery.trim().toLowerCase();
       let list = plugins.filter((p) => {
@@ -632,16 +738,65 @@
         </div>`;
       }).join("");
     };
+    const renderPluginsSkeleton = () => {
+      document.getElementById("mp-dock-card").hidden = true;
+      if (!plugins.length) {
+        document.getElementById("mp-cats").innerHTML = [54, 72, 68, 64].map((w) =>
+          `<span class="mp-sk" style="display:inline-block;width:${w}px;height:24px;border-radius:999px"></span>`
+        ).join("");
+      }
+      const grid = document.getElementById("mp-grid");
+      grid.classList.toggle("list", mpView === "list");
+      grid.innerHTML = Array.from({ length: 6 }, () => {
+        if (mpView === "list") {
+          return `<div class="mp-card is-skel" aria-hidden="true">
+            <div class="mp-main">
+              <span class="mp-sk" style="width:34px;height:34px;border-radius:9px;flex-shrink:0"></span>
+              <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:6px">
+                <span class="mp-sk" style="width:42%;height:13px"></span>
+                <span class="mp-sk" style="width:76%;height:11px"></span>
+              </div>
+            </div>
+            <div class="mp-act"><span class="mp-sk" style="width:68px;height:28px;border-radius:7px"></span></div>
+          </div>`;
+        }
+        return `<div class="mp-card is-skel" aria-hidden="true">
+          <div class="mp-top">
+            <div class="mp-id" style="flex:1">
+              <span class="mp-sk" style="width:34px;height:34px;border-radius:9px;flex-shrink:0"></span>
+              <div style="flex:1;display:flex;flex-direction:column;gap:5px">
+                <span class="mp-sk" style="width:55%;height:13px"></span>
+                <span class="mp-sk" style="width:38%;height:10px"></span>
+              </div>
+            </div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:5px">
+            <span class="mp-sk" style="width:100%;height:11px"></span>
+            <span class="mp-sk" style="width:72%;height:11px"></span>
+          </div>
+          <div class="mp-act">
+            <span class="mp-sk" style="width:56px;height:26px;border-radius:7px"></span>
+            <span class="mp-sk" style="width:64px;height:26px;border-radius:7px"></span>
+          </div>
+        </div>`;
+      }).join("");
+    };
     const loadPlugins = (refresh = false) => {
+      if (!plugins.length || refresh) renderPluginsSkeleton();
       const url = refresh ? "/api/plugins?refresh=1" : "/api/plugins";
-      return fetch(url).then((r) => r.json()).then((arr) => { plugins = arr || []; renderPlugins(); }).catch(() => {});
+      return fetch(url).then((r) => r.json()).then((arr) => { plugins = arr || []; renderPlugins(); }).catch(() => {
+        if (plugins.length) renderPlugins();
+        else document.getElementById("mp-grid").innerHTML = '<div style="grid-column:1/-1;padding:28px 16px;text-align:center;color:var(--br-muted);font-size:12.5px">Could not load apps from backend.</div>';
+      });
     };
     let registrySynced = false;
     document.getElementById("mp-refresh").addEventListener("click", async () => {
       const toast = document.getElementById("mp-toast");
       toast.textContent = "Syncing catalog from oniya-labs/oniya-apps...";
+      renderPluginsSkeleton();
       const res = await fetch("/api/plugins/refresh", { method: "POST" }).then((r) => r.json()).catch(() => ({}));
-      if (res.apps) { plugins = res.apps; renderPlugins(); }
+      if (res.apps) plugins = res.apps;
+      renderPlugins();
       toast.textContent = res.synced ? "Synced from oniya-labs/oniya-apps." : "Offline — using cached catalog.";
     });
     document.getElementById("mp-search").addEventListener("input", (e) => {
@@ -806,6 +961,7 @@
       if (e.key !== "Escape") return;
       if (!document.getElementById("mp-uninst-modal").hidden) { closeUninstModal(); return; }
       if (!document.getElementById("mp-cfg-modal").hidden) { closeCfgModal(); return; }
+      if (!document.getElementById("s-reset-modal").hidden) { closeResetModal(); return; }
       fetch("/api/action?cmd=close_settings", { method: "POST" }).catch(() => {});
     });
     const sHead = document.getElementById("s-head");

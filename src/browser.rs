@@ -3,7 +3,7 @@ use std::cell::RefCell;
 use std::rc::Rc as StdRc;
 use std::sync::Arc;
 
-use crate::cef_handlers::{AlloyViewDelegate, CaptureObserver, ChromeClient, CookieCollector, PopupWindowDelegate, TabClient};
+use crate::cef_handlers::{AlloyViewDelegate, AppDockViewDelegate, CaptureObserver, ChromeClient, CookieCollector, PopupWindowDelegate, TabClient};
 use crate::inject::{
     dock_pad_js, force_font_js, webpage_corners_js, webpage_theme_js,
 };
@@ -69,6 +69,8 @@ pub struct Controller {
     pub saved_bounds: Option<Rect>,
     pub main_window: Option<Window>,
     pub toolbar_view: Option<BrowserView>,
+    pub app_dock_view: Option<BrowserView>,
+    pub body_panel: Option<Panel>,
     pub content_panel: Option<Panel>,
     pub content_layout: Option<BoxLayout>,
     pub tabs: Vec<TabEntry>,
@@ -97,6 +99,8 @@ impl Controller {
             saved_bounds: None,
             main_window: None,
             toolbar_view: None,
+            app_dock_view: None,
+            body_panel: None,
             content_panel: None,
             content_layout: None,
             tabs: Vec::new(),
@@ -153,6 +157,14 @@ impl Controller {
                 let empty = cef_str("");
                 frame.execute_java_script(Some(&code), Some(&empty), 0);
             }
+        }
+    }
+
+    pub fn app_dock_size(&self) -> Size {
+        let s = self.prefs.scale.clamp(0.75, 2.5);
+        Size {
+            width: (46.0 * s).round() as i32,
+            height: 100,
         }
     }
 
@@ -254,6 +266,14 @@ impl Controller {
         for p in [&self.menu_popup, &self.modal_popup].into_iter().flatten() {
             Self::exec_js(p.view.browser(), &popup_js);
             apply_zoom(p.view.browser(), zoom);
+        }
+        if let Some(dock) = &self.app_dock_view {
+            let dock_js = format!(
+                "window.__syncAppDockPrefs && window.__syncAppDockPrefs({});",
+                prefs_json
+            );
+            Self::exec_js(dock.browser(), &dock_js);
+            apply_zoom(dock.browser(), zoom);
         }
 
         let wt_js = webpage_theme_js(self.prefs.dark, self.prefs.web_theme);
@@ -404,7 +424,23 @@ pub fn dock_float_bounds(wb: Rect, scale: f64, collapsed: bool, pos: Option<(i32
 }
 
 pub fn rebuild_layout(ctrl: &SharedCtrl) {
-    let (win, toolbar, content, tabs, active_id, is_vert, pos, is_dock_float, scale, old_overlay, dock_col, dock_pos) = {
+    let (
+        win,
+        toolbar,
+        content,
+        body_panel,
+        app_dock,
+        app_dock_view,
+        tabs,
+        active_id,
+        is_vert,
+        pos,
+        is_dock_float,
+        scale,
+        old_overlay,
+        dock_col,
+        dock_pos,
+    ) = {
         let mut c = ctrl.borrow_mut();
         let (Some(win), Some(toolbar), Some(content)) = (
             c.main_window.clone(),
@@ -413,6 +449,31 @@ pub fn rebuild_layout(ctrl: &SharedCtrl) {
         ) else {
             return;
         };
+        if c.body_panel.is_none() {
+            c.body_panel = panel_create(None);
+        }
+        let Some(body_panel) = c.body_panel.clone() else {
+            return;
+        };
+        let ad = c.prefs.app_dock.clone();
+        if ad == "left" || ad == "right" {
+            if c.app_dock_view.is_none() {
+                let mut client = ChromeClient::new(ctrl.clone());
+                let mut del = AppDockViewDelegate::new(ctrl.clone());
+                let url = cef_str(&format!("{}/app_dock.html", c.base_url));
+                let settings = BrowserSettings::default();
+                c.app_dock_view = browser_view_create(
+                    Some(&mut client),
+                    Some(&url),
+                    Some(&settings),
+                    None,
+                    None,
+                    Some(&mut del),
+                );
+            }
+        } else {
+            c.app_dock_view = None;
+        }
         let tabs: Vec<(String, BrowserView)> =
             c.tabs.iter().map(|t| (t.id.clone(), t.view.clone())).collect();
         let df = c.prefs.layout == "dock" && c.prefs.dock_float;
@@ -424,6 +485,9 @@ pub fn rebuild_layout(ctrl: &SharedCtrl) {
             win,
             toolbar,
             content,
+            body_panel,
+            ad,
+            c.app_dock_view.clone(),
             tabs,
             c.active_id.clone(),
             c.prefs.layout == "vertical",
@@ -444,6 +508,34 @@ pub fn rebuild_layout(ctrl: &SharedCtrl) {
         view.set_visible(if id == active_id { 1 } else { 0 });
     }
 
+    let body_settings = BoxLayoutSettings {
+        horizontal: 1,
+        cross_axis_alignment: AxisAlignment::STRETCH,
+        ..Default::default()
+    };
+    body_panel.remove_all_child_views();
+    let body_layout = body_panel.set_to_box_layout(Some(&body_settings));
+    let mut content_v: View = (&content).into();
+    if let Some(ref dv) = app_dock_view {
+        let mut dock_v: View = dv.into();
+        if app_dock == "right" {
+            body_panel.add_child_view(Some(&mut content_v));
+            body_panel.add_child_view(Some(&mut dock_v));
+        } else {
+            body_panel.add_child_view(Some(&mut dock_v));
+            body_panel.add_child_view(Some(&mut content_v));
+        }
+        if let Some(bl) = body_layout {
+            bl.set_flex_for_view(Some(&mut dock_v), 0);
+            bl.set_flex_for_view(Some(&mut content_v), 1);
+        }
+    } else {
+        body_panel.add_child_view(Some(&mut content_v));
+        if let Some(bl) = body_layout {
+            bl.set_flex_for_view(Some(&mut content_v), 1);
+        }
+    }
+
     let settings = BoxLayoutSettings {
         horizontal: if is_vert { 1 } else { 0 },
         cross_axis_alignment: AxisAlignment::STRETCH,
@@ -454,32 +546,33 @@ pub fn rebuild_layout(ctrl: &SharedCtrl) {
     let layout = win.set_to_box_layout(Some(&settings));
 
     let mut toolbar_v: View = (&toolbar).into();
-    let mut content_v: View = (&content).into();
+    let mut body_v: View = (&body_panel).into();
     let first_content = (is_vert && pos == "right") || (!is_vert && pos == "bottom");
 
     if is_dock_float {
-        win.add_child_view(Some(&mut content_v));
+        win.add_child_view(Some(&mut body_v));
         if let Some(layout) = layout {
-            layout.set_flex_for_view(Some(&mut content_v), 1);
+            layout.set_flex_for_view(Some(&mut body_v), 1);
         }
     } else if first_content {
-        win.add_child_view(Some(&mut content_v));
+        win.add_child_view(Some(&mut body_v));
         win.add_child_view(Some(&mut toolbar_v));
         if let Some(layout) = layout {
             layout.set_flex_for_view(Some(&mut toolbar_v), 0);
-            layout.set_flex_for_view(Some(&mut content_v), 1);
+            layout.set_flex_for_view(Some(&mut body_v), 1);
         }
     } else {
         win.add_child_view(Some(&mut toolbar_v));
-        win.add_child_view(Some(&mut content_v));
+        win.add_child_view(Some(&mut body_v));
         if let Some(layout) = layout {
             layout.set_flex_for_view(Some(&mut toolbar_v), 0);
-            layout.set_flex_for_view(Some(&mut content_v), 1);
+            layout.set_flex_for_view(Some(&mut body_v), 1);
         }
     }
 
     content.set_to_fill_layout();
     content.layout();
+    body_panel.layout();
     win.layout();
 
     if is_dock_float {
@@ -788,7 +881,16 @@ pub fn decode_b64(input: &str) -> Vec<u8> {
 pub fn handle_cmd(ctrl: &SharedCtrl, cmd: BrowserCmd) {
     match cmd {
         BrowserCmd::Navigate(url) => {
-            if let Some(b) = ctrl.borrow().active_browser() {
+            let b = {
+                let mut c = ctrl.borrow_mut();
+                let aid = c.active_id.clone();
+                if let Some(entry) = c.tabs.iter_mut().find(|t| t.id == aid) {
+                    entry.loading = true;
+                    c.sync_tabs();
+                }
+                c.active_browser()
+            };
+            if let Some(b) = b {
                 if let Some(f) = b.main_frame() {
                     let u = cef_str(&url);
                     f.load_url(Some(&u));
@@ -864,6 +966,7 @@ pub fn handle_cmd(ctrl: &SharedCtrl, cmd: BrowserCmd) {
                 let lc = c.prefs.layout != p.layout
                     || c.prefs.position != p.position
                     || c.prefs.dock_float != p.dock_float
+                    || c.prefs.app_dock != p.app_dock
                     || sc;
                 c.prefs = p;
                 (lc, sc)
@@ -982,7 +1085,16 @@ pub fn handle_cmd(ctrl: &SharedCtrl, cmd: BrowserCmd) {
                 }
             }
             "reload" => {
-                if let Some(b) = ctrl.borrow().active_browser() {
+                let b = {
+                    let mut c = ctrl.borrow_mut();
+                    let aid = c.active_id.clone();
+                    if let Some(entry) = c.tabs.iter_mut().find(|t| t.id == aid) {
+                        entry.loading = true;
+                        c.sync_tabs();
+                    }
+                    c.active_browser()
+                };
+                if let Some(b) = b {
                     b.reload();
                 }
             }
@@ -1132,7 +1244,14 @@ pub fn handle_cmd(ctrl: &SharedCtrl, cmd: BrowserCmd) {
             }
             _ => {}
         },
-        BrowserCmd::PluginsUpdated => {}
+        BrowserCmd::PluginsUpdated => {
+            if let Some(v) = ctrl.borrow().app_dock_view.as_ref() {
+                Controller::exec_js(
+                    v.browser(),
+                    "window.__refreshAppDock && window.__refreshAppDock();",
+                );
+            }
+        }
         BrowserCmd::PluginRun { id } => match id.as_str() {
             "cookies_refresh" => {
                 let state = ctrl.borrow().state.clone();
@@ -1202,6 +1321,29 @@ pub fn handle_cmd(ctrl: &SharedCtrl, cmd: BrowserCmd) {
                 }
             }
         },
+        BrowserCmd::DeleteCookie { domain, name } => {
+            if let Some(mgr) = cookie_manager_get_global_manager(None) {
+                let host = domain.trim_start_matches('.');
+                let u = cef_str(&format!("https://{host}/"));
+                let n = cef_str(&name);
+                mgr.delete_cookies(Some(&u), Some(&n), None);
+                let u_http = cef_str(&format!("http://{host}/"));
+                mgr.delete_cookies(Some(&u_http), Some(&n), None);
+            }
+            let state = ctrl.borrow().state.clone();
+            lock_or_recover(&state.cookies).retain(|c| !(c.domain == domain && c.name == name));
+        }
+        BrowserCmd::ClearDomainCookies { domain } => {
+            if let Some(mgr) = cookie_manager_get_global_manager(None) {
+                let host = domain.trim_start_matches('.');
+                let u = cef_str(&format!("https://{host}/"));
+                mgr.delete_cookies(Some(&u), None, None);
+                let u_http = cef_str(&format!("http://{host}/"));
+                mgr.delete_cookies(Some(&u_http), None, None);
+            }
+            let state = ctrl.borrow().state.clone();
+            lock_or_recover(&state.cookies).retain(|c| c.domain != domain);
+        }
         BrowserCmd::ScreenshotCapture { mode, x, y, w, h } => {
             if mode == "select" {
                 hide_popup(ctrl, "modal", None);

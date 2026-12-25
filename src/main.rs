@@ -50,13 +50,22 @@ fn main() {
     let ctrl = StdRc::new(RefCell::new(Controller::new(state, base_url, prefs.clone())));
     let mut app = OniyaApp::new(prefs.webgpu, Some(ctrl), Some(StdRc::new(cmd_rx)));
 
+    let (_allow_cookies, persist_cookies) = server::cookies_policy(&server::load_plugins());
+    let (profile_root, persist_flag) = if persist_cookies {
+        let pd = server::profile_dir();
+        let _ = std::fs::create_dir_all(pd.join("cache"));
+        (pd, 1)
+    } else {
+        (ephemeral_dir.clone(), 0)
+    };
+
     let settings = Settings {
         no_sandbox: 1,
         locale: cef_str("en-US"),
         accept_language_list: cef_str("en-US,en"),
-        root_cache_path: cef_str(&ephemeral_dir.to_string_lossy()),
-        cache_path: cef_str(&ephemeral_dir.join("cache").to_string_lossy()),
-        persist_session_cookies: 0,
+        root_cache_path: cef_str(&profile_root.to_string_lossy()),
+        cache_path: cef_str(&profile_root.join("cache").to_string_lossy()),
+        persist_session_cookies: persist_flag,
         ..Default::default()
     };
 
