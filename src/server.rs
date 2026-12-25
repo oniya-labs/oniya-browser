@@ -380,6 +380,11 @@ pub fn sync_plugins_from_registry(list: &mut Vec<PluginInfo>) -> bool {
     }
     *list = merged;
     save_plugins(list);
+    for p in list.iter() {
+        if p.installed {
+            let _ = install_app_bundle(&p.id);
+        }
+    }
     true
 }
 
@@ -413,7 +418,9 @@ pub fn read_app_manifest(id: &str) -> Option<serde_json::Value> {
     let fp = apps_dir().join(id).join("manifest.json");
     if let Ok(bytes) = std::fs::read(&fp) {
         if let Ok(v) = serde_json::from_slice::<serde_json::Value>(&bytes) {
-            return Some(v);
+            if v.get("runtime").and_then(|r| r.as_str()) == Some("oniya-host") {
+                return Some(v);
+            }
         }
     }
     if install_app_bundle(id) {

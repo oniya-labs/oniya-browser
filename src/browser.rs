@@ -1292,8 +1292,8 @@ pub fn handle_cmd(ctrl: &SharedCtrl, cmd: BrowserCmd) {
                 let mh = ((188.0 * s).round() as i32).min((wb.height - 40).max(168));
                 open_modal(
                     ctrl,
-                    "screenshot",
-                    "screenshot.html",
+                    "app",
+                    "apps/screenshot/index.html",
                     wb.x + (wb.width - mw) / 2,
                     wb.y + 72,
                     mw,
