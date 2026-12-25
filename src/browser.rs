@@ -5,8 +5,7 @@ use std::sync::Arc;
 
 use crate::cef_handlers::{AlloyViewDelegate, CaptureObserver, ChromeClient, CookieCollector, PopupWindowDelegate, TabClient};
 use crate::inject::{
-    dock_pad_js, force_font_js, webpage_corners_js, webpage_theme_js, CROP_OVERLAY_JS,
-    FULL_MEASURE_JS, PIP_TOGGLE_JS,
+    dock_pad_js, force_font_js, webpage_corners_js, webpage_theme_js,
 };
 use crate::server::{
     self, lock_or_recover, to_json_string, AppState, BrowserCmd, TabInfo, UiPrefs,
@@ -1135,54 +1134,12 @@ pub fn handle_cmd(ctrl: &SharedCtrl, cmd: BrowserCmd) {
         },
         BrowserCmd::PluginsUpdated => {}
         BrowserCmd::PluginRun { id } => match id.as_str() {
-            "screenshot" => {
-                let (wb, s) = {
-                    let c = ctrl.borrow();
-                    (
-                        c.main_window.as_ref().map(|w| w.bounds()).unwrap_or_default(),
-                        c.prefs.scale.clamp(0.75, 2.5),
-                    )
-                };
-                let w = ((480.0 * s).round() as i32).min((wb.width - 40).max(380));
-                let h = ((188.0 * s).round() as i32).min((wb.height - 40).max(168));
-                open_modal(
-                    ctrl,
-                    "screenshot",
-                    "screenshot.html",
-                    wb.x + (wb.width - w) / 2,
-                    wb.y + 72,
-                    w,
-                    h,
-                    Some("window.__refreshShot && window.__refreshShot();"),
-                );
-            }
-            "cookies" | "cookies_refresh" => {
+            "cookies_refresh" => {
                 let state = ctrl.borrow().state.clone();
                 lock_or_recover(&state.cookies).clear();
                 if let Some(mgr) = cookie_manager_get_global_manager(None) {
                     let mut visitor = CookieCollector::new(state, Arc::new(std::sync::Mutex::new(Vec::new())));
                     mgr.visit_all_cookies(Some(&mut visitor));
-                }
-                if id == "cookies" {
-                    let (wb, s) = {
-                        let c = ctrl.borrow();
-                        (
-                            c.main_window.as_ref().map(|w| w.bounds()).unwrap_or_default(),
-                            c.prefs.scale.clamp(0.75, 2.5),
-                        )
-                    };
-                    let w = ((640.0 * s).round() as i32).min((wb.width - 40).max(420));
-                    let h = ((460.0 * s).round() as i32).min((wb.height - 40).max(320));
-                    open_modal(
-                        ctrl,
-                        "cookies",
-                        "cookies.html",
-                        wb.x + (wb.width - w) / 2,
-                        wb.y + (wb.height - h) / 2,
-                        w,
-                        h,
-                        Some("window.__refreshCookies && window.__refreshCookies();"),
-                    );
                 }
             }
             "cookies_clear" => {
@@ -1191,56 +1148,82 @@ pub fn handle_cmd(ctrl: &SharedCtrl, cmd: BrowserCmd) {
                 }
                 lock_or_recover(&ctrl.borrow().state.cookies).clear();
             }
-            "history" => {
-                let (wb, s) = {
-                    let c = ctrl.borrow();
-                    (
-                        c.main_window.as_ref().map(|w| w.bounds()).unwrap_or_default(),
-                        c.prefs.scale.clamp(0.75, 2.5),
-                    )
+            _ => {
+                let Some(manifest) = server::read_app_manifest(&id) else {
+                    return;
                 };
-                let w = ((680.0 * s).round() as i32).min((wb.width - 40).max(420));
-                let h = ((480.0 * s).round() as i32).min((wb.height - 40).max(320));
-                open_modal(
-                    ctrl,
-                    "history",
-                    "history.html",
-                    wb.x + (wb.width - w) / 2,
-                    wb.y + (wb.height - h) / 2,
-                    w,
-                    h,
-                    Some("window.__refreshHistory && window.__refreshHistory();"),
-                );
-            }
-            "player_mini" => {
-                if let Some(b) = ctrl.borrow().active_browser() {
-                    if let Some(f) = b.main_frame() {
-                        let js = cef_str(PIP_TOGGLE_JS);
-                        let u = cef_str("");
-                        f.execute_java_script(Some(&js), Some(&u), 0);
+                if manifest.get("preRun").and_then(|x| x.as_str()) == Some("cookies_refresh") {
+                    let state = ctrl.borrow().state.clone();
+                    lock_or_recover(&state.cookies).clear();
+                    if let Some(mgr) = cookie_manager_get_global_manager(None) {
+                        let mut visitor = CookieCollector::new(state, Arc::new(std::sync::Mutex::new(Vec::new())));
+                        mgr.visit_all_cookies(Some(&mut visitor));
+                    }
+                }
+                if let Some(modal) = manifest.get("modal").and_then(|m| m.as_object()) {
+                    let entry = manifest.get("entry").and_then(|e| e.as_str()).unwrap_or("index.html");
+                    let (wb, s) = {
+                        let c = ctrl.borrow();
+                        (
+                            c.main_window.as_ref().map(|w| w.bounds()).unwrap_or_default(),
+                            c.prefs.scale.clamp(0.75, 2.5),
+                        )
+                    };
+                    let mw = modal.get("width").and_then(|v| v.as_f64()).unwrap_or(520.0);
+                    let mh = modal.get("height").and_then(|v| v.as_f64()).unwrap_or(380.0);
+                    let w = ((mw * s).round() as i32).min((wb.width - 40).max(320));
+                    let h = ((mh * s).round() as i32).min((wb.height - 40).max(160));
+                    let y = modal
+                        .get("y")
+                        .and_then(|v| v.as_i64())
+                        .map(|dy| wb.y + dy as i32)
+                        .unwrap_or_else(|| wb.y + (wb.height - h) / 2);
+                    let refresh = modal.get("refresh").and_then(|v| v.as_str());
+                    open_modal(
+                        ctrl,
+                        "app",
+                        &format!("apps/{id}/{entry}"),
+                        wb.x + (wb.width - w) / 2,
+                        y,
+                        w,
+                        h,
+                        refresh,
+                    );
+                } else if let Some(script_name) = manifest.get("script").and_then(|s| s.as_str()) {
+                    if let Some(code) = server::read_app_file(&id, script_name) {
+                        if let Some(b) = ctrl.borrow().active_browser() {
+                            if let Some(f) = b.main_frame() {
+                                let js = cef_str(&code);
+                                let u = cef_str("");
+                                f.execute_java_script(Some(&js), Some(&u), 0);
+                            }
+                        }
                     }
                 }
             }
-            _ => {}
         },
         BrowserCmd::ScreenshotCapture { mode, x, y, w, h } => {
             if mode == "select" {
                 hide_popup(ctrl, "modal", None);
-                if let Some(b) = ctrl.borrow().active_browser() {
-                    if let Some(f) = b.main_frame() {
-                        let js = cef_str(CROP_OVERLAY_JS);
-                        let u = cef_str("");
-                        f.execute_java_script(Some(&js), Some(&u), 0);
+                if let Some(code) = server::read_app_file("screenshot", "overlay.js") {
+                    if let Some(b) = ctrl.borrow().active_browser() {
+                        if let Some(f) = b.main_frame() {
+                            let js = cef_str(&code);
+                            let u = cef_str("");
+                            f.execute_java_script(Some(&js), Some(&u), 0);
+                        }
                     }
                 }
                 return;
             }
             if mode == "full" {
-                if let Some(b) = ctrl.borrow().active_browser() {
-                    if let Some(f) = b.main_frame() {
-                        let js = cef_str(FULL_MEASURE_JS);
-                        let u = cef_str("");
-                        f.execute_java_script(Some(&js), Some(&u), 0);
+                if let Some(code) = server::read_app_file("screenshot", "full.js") {
+                    if let Some(b) = ctrl.borrow().active_browser() {
+                        if let Some(f) = b.main_frame() {
+                            let js = cef_str(&code);
+                            let u = cef_str("");
+                            f.execute_java_script(Some(&js), Some(&u), 0);
+                        }
                     }
                 }
                 return;

@@ -53,8 +53,8 @@ const headCommon = `
     }
     html[data-accent="none"] { --br-accent: #64748b; --br-accent-fg: #ffffff; }
     html[data-accent="zinc"] { --br-accent: #52525b; --br-accent-fg: #ffffff; }
-    html[data-accent]:not([data-accent="none"]) body { --br-strip: color-mix(in oklch, #111318 93%, var(--br-accent) 7%); --br-bar: color-mix(in oklch, #181b22 95%, var(--br-accent) 5%); }
-    html[data-on-theme="light"][data-accent]:not([data-accent="none"]) body { --br-strip: color-mix(in oklch, #eef0f3 92%, var(--br-accent) 8%); --br-bar: color-mix(in oklch, #ffffff 97%, var(--br-accent) 3%); }
+    html[data-accent]:not([data-accent="none"]) body { --br-strip: color-mix(in oklch, #111318 96%, var(--br-accent) 4%); --br-bar: color-mix(in oklch, #181b22 97.5%, var(--br-accent) 2.5%); }
+    html[data-on-theme="light"][data-accent]:not([data-accent="none"]) body { --br-strip: color-mix(in oklch, #f4f6f8 96%, var(--br-accent) 4%); --br-bar: color-mix(in oklch, #ffffff 98.5%, var(--br-accent) 1.5%); }
     html[data-on-theme="light"] {
       --br-strip: #eef0f3;
       --br-bar: #ffffff;
@@ -301,7 +301,7 @@ const toolbarHtml = `<!doctype html>
       <span class="omnibox-pill" title="Zero history, no persisted cookies, localStorage wiped on exit">Ephemeral</span>
     </div>
     <span id="v-spacer" style="display:none"></span>
-    <button id="btn-plugins" class="br-icon-btn" type="button" title="Plugins &amp; Marketplace" aria-label="Plugins"><i class="on-icon on-icon-store" style="--on-icon-size:16px" aria-hidden="true"></i></button>
+    <button id="btn-plugins" class="br-icon-btn" type="button" title="Apps" aria-label="Apps"><i class="on-icon on-icon-grid" style="--on-icon-size:16px" aria-hidden="true"></i></button>
     <button id="menu-btn" class="br-icon-btn" type="button" title="Menu" aria-label="Menu">${ICONS.moreV}</button>
   </form>
   <div id="v-tabs-host" style="display:none" role="tablist"></div>
@@ -856,7 +856,7 @@ const settingsHtml = `<!doctype html>
     .s-head-title span { font-size: 12px; color: var(--br-muted); line-height: 1.3; }
     #s-body { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; padding: 14px 18px 18px; }
     .bento { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-    .b-card { padding: 14px 16px; border-radius: 12px; background: var(--br-strip); border: 1px solid var(--br-border); display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; }
+    .b-card { padding: 14px 16px; border-radius: 12px; background: color-mix(in oklch, var(--br-bar) 72%, var(--br-strip) 28%); border: 1px solid var(--br-border); display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; }
     .b-card.span-2 { grid-column: 1 / -1; }
     .b-head strong { font-size: 13px; font-weight: 600; display: block; color: var(--br-fg); }
     .b-head span { font-size: 11.5px; color: var(--br-muted); display: block; margin-top: 1px; }
@@ -883,7 +883,7 @@ const settingsHtml = `<!doctype html>
     .on-field { margin: 0; }
     #sel-search { width: 100%; height: 34px; font-size: 12.5px; border-radius: 8px; background-color: var(--br-bar); border: 1px solid var(--br-border); color: var(--br-fg); padding: 0 28px 0 10px; }
     #inp-newtab { width: 100%; height: 34px; font-size: 12.5px; border-radius: 8px; background: var(--br-bar); border: 1px solid var(--br-border); color: var(--br-fg); }
-    .mp-top-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 9px; }
+    .mp-top-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
     .mp-search-wrap { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; }
     .mp-search-wrap > i { position: absolute; left: 10px; color: var(--br-muted); pointer-events: none; }
     #mp-search { width: 100%; height: 32px; padding: 0 28px 0 30px; font-size: 12px; border-radius: 8px; background: var(--br-bar); border: 1px solid var(--br-border); color: var(--br-fg); box-sizing: border-box; }
@@ -896,36 +896,60 @@ const settingsHtml = `<!doctype html>
     .s-select-wrap .on-input input { font-size: 12px !important; cursor: pointer !important; min-width: 0 !important; }
     .s-select-wrap .on-card { background: var(--br-bar) !important; border: 1px solid var(--br-border-strong) !important; border-radius: 9px !important; box-shadow: 0 10px 26px rgba(0,0,0,0.35) !important; z-index: 90 !important; }
     .s-select-chev { position: absolute; right: 9px; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--br-muted); z-index: 2; }
-    .mp-sort-wrap { position: relative; width: 136px; flex-shrink: 0; }
-    .mp-sort-wrap .on-input { min-height: 32px !important; height: 32px !important; padding: 0 24px 0 9px !important; font-size: 11.5px !important; border-radius: 8px !important; background: var(--br-bar) !important; border: 1px solid var(--br-border) !important; color: var(--br-fg) !important; cursor: pointer !important; box-sizing: border-box !important; }
-    .mp-sort-wrap .on-input input { font-size: 11.5px !important; cursor: pointer !important; min-width: 0 !important; }
-    .mp-sort-wrap .on-card { background: var(--br-bar) !important; border: 1px solid var(--br-border-strong) !important; border-radius: 9px !important; box-shadow: 0 10px 26px rgba(0,0,0,0.35) !important; z-index: 90 !important; }
+    .mp-sort-wrap { position: relative; width: 120px; flex-shrink: 0; }
+    #mp-sort { width: 100%; height: 32px; padding: 0 26px 0 10px; font-size: 12px; border-radius: 8px; background-color: var(--br-bar); border: 1px solid var(--br-border); color: var(--br-fg); cursor: pointer; box-sizing: border-box; }
     .mp-view { display: inline-flex; padding: 2px; border-radius: 8px; background: var(--br-bar); border: 1px solid var(--br-border); gap: 2px; flex-shrink: 0; }
     .mp-view button { width: 26px; height: 26px; border: 0; border-radius: 6px; background: transparent; color: var(--br-muted); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
     .mp-view button[data-active="true"] { background: var(--br-accent); color: var(--br-accent-fg); }
-    .mp-bar { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 10px; align-items: center; }
-    .mp-pill { border: 1px solid var(--br-border); background: var(--br-bar); color: var(--br-muted); border-radius: 999px; padding: 3px 10px; font: inherit; font-size: 11px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
+    .mp-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; align-items: center; }
+    .mp-pill { border: 1px solid var(--br-border); background: var(--br-bar); color: var(--br-muted); border-radius: 999px; padding: 4px 11px; font: inherit; font-size: 11px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
     .mp-pill[data-active="true"] { background: var(--br-accent); color: var(--br-accent-fg); border-color: transparent; font-weight: 600; }
-    .mp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-    .mp-grid.list { grid-template-columns: 1fr; gap: 6px; }
-    .mp-card { background: var(--br-strip); border: 1px solid var(--br-border); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; transition: border-color 120ms ease; }
-    .mp-card:hover { border-color: var(--br-border-strong); }
-    .mp-grid.list .mp-card { flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 11px; }
-    .mp-grid.list .mp-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; }
+    .mp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .mp-grid.list { grid-template-columns: 1fr; gap: 10px; }
+    .mp-card { background: color-mix(in oklch, var(--br-bar) 72%, var(--br-strip) 28%); border: 1px solid var(--br-border); border-radius: 12px; padding: 15px 16px; display: flex; flex-direction: column; gap: 11px; box-shadow: 0 1px 2px rgba(0,0,0,0.03); transition: border-color 120ms ease, box-shadow 120ms ease; }
+    .mp-card:hover { border-color: var(--br-border-strong); box-shadow: 0 3px 10px rgba(0,0,0,0.06); }
+    .mp-grid.list .mp-card { flex-direction: row; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 15px; }
+    .mp-grid.list .mp-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 11px; }
     .mp-grid.list .mp-desc { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
     .mp-grid.list .mp-act { margin-top: 0; padding-top: 0; flex-shrink: 0; }
-    .mp-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
-    .mp-id { display: flex; align-items: center; gap: 8px; min-width: 0; }
-    .mp-ico { width: 28px; height: 28px; border-radius: 7px; background: color-mix(in oklch, var(--br-accent) 14%, var(--br-bar)); color: var(--br-accent); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .mp-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .mp-id { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .mp-ico { width: 34px; height: 34px; border-radius: 9px; background: color-mix(in oklch, var(--br-accent) 13%, var(--br-bar)); color: var(--br-accent); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .mp-enable { transform: scale(0.86); transform-origin: right center; flex-shrink: 0; }
     .mp-id > div { min-width: 0; }
-    .mp-id > div > strong { font-size: 12.5px; font-weight: 600; display: block; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .mp-id > div > span { font-size: 10.5px; color: var(--br-muted); display: block; }
-    .mp-desc { font-size: 11px; color: var(--br-muted); line-height: 1.35; margin: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .mp-id > div > strong { font-size: 13px; font-weight: 600; display: block; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mp-id > div > span { font-size: 11px; color: var(--br-muted); display: block; margin-top: 1px; }
+    .mp-desc { font-size: 11.5px; color: var(--br-muted); line-height: 1.45; margin: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
     .mp-cfg { display: flex; gap: 6px; align-items: center; }
-    .mp-cfg .on-input { height: 26px; font-size: 11px; padding: 0 8px; flex: 1; min-width: 0; }
-    .mp-act { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: auto; padding-top: 2px; }
-    .mp-act .on-btn { height: 26px; min-height: 26px; padding: 0 10px; font-size: 11.5px; border-radius: 7px; line-height: 1; }
-    .mp-inst[data-variant="ghost"] { padding-left: 4px; padding-right: 6px; }
+    .mp-cfg .on-input { height: 28px; font-size: 11px; padding: 0 8px; flex: 1; min-width: 0; }
+    .mp-act { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 4px; }
+    .mp-act .on-btn { height: 28px; min-height: 28px; padding: 0 12px; font-size: 11.5px; font-weight: 500; border-radius: 7px; line-height: 1; }
+    .mp-act .on-btn[data-variant="primary"] { background: var(--br-accent); border-color: var(--br-accent); color: var(--br-accent-fg); }
+    .mp-inst[data-variant="ghost"] { padding: 0 8px; margin-left: -8px; color: var(--br-muted); font-size: 11.5px; }
+    .mp-inst[data-variant="ghost"]:hover { color: #ef4444; background: color-mix(in oklch, #ef4444 10%, transparent); }
+    .mp-modal-bg { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.42); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; z-index: 120; padding: 20px; }
+    .mp-modal-bg[hidden] { display: none; }
+    .mp-modal { width: 100%; max-width: 410px; background: var(--br-bar); border: 1px solid var(--br-border-strong); border-radius: 14px; padding: 16px 18px; box-shadow: 0 18px 46px rgba(0, 0, 0, 0.32); display: flex; flex-direction: column; gap: 12px; }
+    .mp-modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+    .mp-modal-title { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
+    .mp-modal-title > div { min-width: 0; }
+    .mp-modal-title > div > strong { font-size: 13.5px; font-weight: 600; display: block; line-height: 1.25; }
+    .mp-modal-title > div > span { font-size: 11px; color: var(--br-muted); display: block; line-height: 1.35; margin-top: 2px; }
+    #mp-cfg-x { margin: -2px -4px 0 0; }
+    #mp-cfg-input { width: 100%; height: 34px; padding: 0 11px; font-size: 12.5px; border-radius: 8px; background: var(--br-strip); border: 1px solid var(--br-border); color: var(--br-fg); box-sizing: border-box; }
+    .mp-presets { display: flex; flex-wrap: wrap; gap: 6px; }
+    .mp-preset-btn { border: 1px solid var(--br-border); background: var(--br-strip); color: var(--br-muted); border-radius: 999px; padding: 3px 10px; font: inherit; font-size: 11px; font-weight: 500; cursor: pointer; }
+    .mp-preset-btn:hover { border-color: var(--br-accent); color: var(--br-fg); }
+    .mp-preset-btn[data-active="true"] { background: var(--br-accent); color: var(--br-accent-fg); border-color: transparent; font-weight: 600; }
+    .mp-modal-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 4px; }
+    .mp-modal-foot .on-btn { height: 28px; min-height: 28px; padding: 0 12px; font-size: 11.5px; border-radius: 7px; }
+    .mp-modal-foot .on-btn[data-variant="primary"] { background: var(--br-accent); border-color: var(--br-accent); color: var(--br-accent-fg); }
+    .mp-modal-foot .on-btn[data-variant="danger"] { background: #ef4444; border-color: #ef4444; color: #fff; }
+    .mp-spin { width: 12px; height: 12px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 999px; display: inline-block; animation: mp-rot 0.7s linear infinite; flex-shrink: 0; }
+    @keyframes mp-rot { to { transform: rotate(360deg); } }
+    .mp-prog { height: 3px; width: 100%; border-radius: 999px; background: color-mix(in oklch, var(--br-accent) 18%, transparent); overflow: hidden; margin-top: 2px; }
+    .mp-prog-bar { height: 100%; width: 42%; border-radius: 999px; background: var(--br-accent); animation: mp-slide 1s ease-in-out infinite; }
+    @keyframes mp-slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(260%); } }
     #md-src-hidden { display: none; }
   </style>
 </head>
@@ -939,7 +963,7 @@ const settingsHtml = `<!doctype html>
       <button class="s-nav-btn" type="button" role="tab" aria-selected="true" data-tab="appearance"><i class="on-icon on-icon-sun" style="--on-icon-size:16px" aria-hidden="true"></i> Appearance</button>
       <button class="s-nav-btn" type="button" role="tab" aria-selected="false" data-tab="layout"><i class="on-icon on-icon-columns" style="--on-icon-size:16px" aria-hidden="true"></i> Layout</button>
       <button class="s-nav-btn" type="button" role="tab" aria-selected="false" data-tab="privacy"><i class="on-icon on-icon-shield-check" style="--on-icon-size:16px" aria-hidden="true"></i> Privacy &amp; Search</button>
-      <button class="s-nav-btn" type="button" role="tab" aria-selected="false" data-tab="plugins"><i class="on-icon on-icon-store" style="--on-icon-size:16px" aria-hidden="true"></i> Marketplace</button>
+      <button class="s-nav-btn" type="button" role="tab" aria-selected="false" data-tab="plugins"><i class="on-icon on-icon-grid" style="--on-icon-size:16px" aria-hidden="true"></i> Apps</button>
     </nav>
     <div class="s-actions">
       <div class="s-act-label">Tools</div>
@@ -947,7 +971,7 @@ const settingsHtml = `<!doctype html>
       <button id="act-req" class="s-act-btn" type="button"><span class="s-act-left"><i class="on-icon on-icon-shield-check" style="--on-icon-size:15px;color:var(--br-accent)" aria-hidden="true"></i> Requests</span><span id="req-count" class="on-badge" data-variant="accent">0</span></button>
       <button id="act-newtab" class="s-act-btn" type="button"><span class="s-act-left"><i class="on-icon on-icon-plus" style="--on-icon-size:15px" aria-hidden="true"></i> New Tab</span></button>
     </div>
-    <div class="s-side-foot"><i class="on-icon on-icon-lock" style="--on-icon-size:11px" aria-hidden="true"></i><span>Ephemeral session</span></div>
+    <div class="s-side-foot"><i class="on-icon on-icon-lock" style="--on-icon-size:11px" aria-hidden="true"></i><span>Ephemeral · v0.2.5</span></div>
   </aside>
   <main class="s-main">
     <div id="s-head">
@@ -962,7 +986,7 @@ const settingsHtml = `<!doctype html>
             <button class="theme-tile" type="button" data-val="light"><span class="theme-mini light"><i></i></span><span>Light</span></button>
             <button class="theme-tile" type="button" data-val="dark"><span class="theme-mini dark"><i></i></span><span>Dark</span></button>
           </div>
-          <div class="pref-row" style="gap:10px;margin-top:4px"><div style="min-width:0;flex:1"><strong>Oniya Theme</strong></div><div class="s-select-wrap" style="width:128px;flex-shrink:0"><select id="sel-preset" data-on-select><option value="none">Default</option><option value="classic">Classic</option><option value="ocean">Ocean</option><option value="nordic">Nordic</option><option value="obsidian">Obsidian</option><option value="matcha">Matcha</option><option value="glass">Glass</option><option value="minimal">Minimal</option><option value="espresso">Espresso</option><option value="cyberpunk">Cyberpunk</option><option value="terminal">Terminal</option><option value="blueprint">Blueprint</option><option value="platinum">Platinum</option><option value="newspaper">Newspaper</option><option value="brutal">Brutal</option><option value="arcade">Arcade</option><option value="comic">Comic</option><option value="pastel">Pastel</option><option value="swiss">Swiss</option></select><span class="s-select-chev" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></div></div>
+          <div class="pref-row" style="gap:10px;margin-top:4px"><div style="min-width:0;flex:1"><strong>Oniya Theme</strong></div><div class="s-select-wrap" style="width:128px;flex-shrink:0"><select id="sel-preset" class="on-select" style="width:100%;height:30px;font-size:12px;padding:0 24px 0 9px;border-radius:8px;background-color:var(--br-bar);border:1px solid var(--br-border);color:var(--br-fg)"><option value="none">Default</option><option value="classic">Classic</option><option value="ocean">Ocean</option><option value="nordic">Nordic</option><option value="obsidian">Obsidian</option><option value="matcha">Matcha</option><option value="glass">Glass</option><option value="minimal">Minimal</option><option value="espresso">Espresso</option><option value="cyberpunk">Cyberpunk</option><option value="terminal">Terminal</option><option value="blueprint">Blueprint</option><option value="platinum">Platinum</option><option value="newspaper">Newspaper</option><option value="brutal">Brutal</option><option value="arcade">Arcade</option><option value="comic">Comic</option><option value="pastel">Pastel</option><option value="swiss">Swiss</option></select></div></div>
         </div>
         <div class="b-card">
           <div class="b-head"><strong>Accent Color</strong><span>Tints chrome and highlights.</span></div>
@@ -981,7 +1005,7 @@ const settingsHtml = `<!doctype html>
         <div class="b-card">
           <div class="b-head"><strong>Preferences</strong><span>Fine-tune browser behavior.</span></div>
           <div class="pref-row" style="gap:10px"><div style="min-width:0;flex:1"><strong>Match Webpage Theme</strong><span>Apply Dark/Light mode to sites</span></div><input id="chk-web-theme" class="on-switch" type="checkbox" /></div>
-          <div class="pref-row" style="gap:10px"><div style="min-width:0;flex:1"><strong>Force Font</strong></div><div class="s-select-wrap" style="width:132px;flex-shrink:0"><select id="sel-force-font" data-on-select><option value="none">Site Default</option><option value="dm-sans">DM Sans</option><option value="inter">Inter</option><option value="jakarta">Plus Jakarta</option><option value="space-grotesk">Space Grotesk</option><option value="jetbrains-mono">JetBrains Mono</option><option value="playfair">Playfair Display</option><option value="system">System UI</option><option value="serif">Serif</option><option value="mono">Monospace</option><option value="custom">Google Font...</option></select><span class="s-select-chev" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></div></div>
+          <div class="pref-row" style="gap:10px"><div style="min-width:0;flex:1"><strong>Force Font</strong></div><div class="s-select-wrap" style="width:132px;flex-shrink:0"><select id="sel-force-font" class="on-select" style="width:100%;height:30px;font-size:12px;padding:0 24px 0 9px;border-radius:8px;background-color:var(--br-bar);border:1px solid var(--br-border);color:var(--br-fg)"><option value="none">Site Default</option><option value="dm-sans">DM Sans</option><option value="inter">Inter</option><option value="jakarta">Plus Jakarta</option><option value="space-grotesk">Space Grotesk</option><option value="jetbrains-mono">JetBrains Mono</option><option value="playfair">Playfair Display</option><option value="system">System UI</option><option value="serif">Serif</option><option value="mono">Monospace</option><option value="custom">Google Font...</option></select></div></div>
           <div id="row-custom-font" hidden style="padding:2px 0 4px"><input id="inp-custom-font" class="on-input" type="text" style="height:30px;font-size:12px" placeholder="Google Font name (e.g. Poppins, Lora)" /></div>
           <div class="pref-row" style="gap:10px"><div style="min-width:0;flex:1"><strong>Show Ephemeral Pill</strong><span>Badge inside address bar</span></div><input id="chk-pill" class="on-switch" type="checkbox" /></div>
         </div>
@@ -1032,13 +1056,12 @@ const settingsHtml = `<!doctype html>
         <div class="b-card">
           <div class="b-head"><strong>Search Engine</strong><span>Default address bar &amp; Ctrl+K search.</span></div>
           <div class="s-select-wrap">
-            <select id="sel-search" data-on-select>
+            <select id="sel-search" class="on-select">
               <option value="duckduckgo_lite">DuckDuckGo Lite</option>
               <option value="duckduckgo">DuckDuckGo</option>
               <option value="brave">Brave Search</option>
               <option value="google">Google</option>
             </select>
-            <span class="s-select-chev" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>
           </div>
         </div>
         <div class="b-card">
@@ -1054,21 +1077,21 @@ const settingsHtml = `<!doctype html>
         <div class="mp-top-bar">
           <div class="mp-search-wrap">
             <i class="on-icon on-icon-search" style="--on-icon-size:13px" aria-hidden="true"></i>
-            <input id="mp-search" class="on-input" type="text" placeholder="Search plugins by name, category, or feature..." autocomplete="off" />
+            <input id="mp-search" class="on-input" type="text" placeholder="Search apps by name, category, or feature..." autocomplete="off" />
             <button id="mp-clear-q" type="button" hidden title="Clear search" aria-label="Clear search"><i class="on-icon on-icon-x" style="--on-icon-size:12px" aria-hidden="true"></i></button>
           </div>
           <div class="mp-sort-wrap">
-            <select id="mp-sort" data-on-select aria-label="Sort plugins">
+            <select id="mp-sort" class="on-select" aria-label="Sort apps">
               <option value="featured">Featured</option>
               <option value="installed">Installed First</option>
               <option value="name">Name (A–Z)</option>
             </select>
-            <span class="s-select-chev" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>
           </div>
           <div class="mp-view" id="mp-view" role="group" aria-label="View mode">
             <button type="button" data-view="grid" data-active="true" title="Grid view" aria-label="Grid view"><i class="on-icon on-icon-grid" style="--on-icon-size:13px" aria-hidden="true"></i></button>
             <button type="button" data-view="list" title="Compact list view" aria-label="List view"><i class="on-icon on-icon-list" style="--on-icon-size:13px" aria-hidden="true"></i></button>
           </div>
+          <button id="mp-refresh" class="br-icon-btn" style="width:32px;height:32px;border-radius:8px;border:1px solid var(--br-border);background:var(--br-bar)" type="button" title="Sync from oniya-labs/oniya-apps" aria-label="Sync Apps"><i class="on-icon on-icon-refresh" style="--on-icon-size:14px" aria-hidden="true"></i></button>
         </div>
         <div class="mp-bar" id="mp-cats"></div>
         <div id="mp-grid" class="mp-grid"></div>
@@ -1076,6 +1099,44 @@ const settingsHtml = `<!doctype html>
       </div>
     </div>
   </main>
+  <div id="mp-cfg-modal" class="mp-modal-bg" hidden>
+    <div class="mp-modal" role="dialog" aria-modal="true" aria-labelledby="mp-cfg-name">
+      <div class="mp-modal-head">
+        <div class="mp-modal-title">
+          <span class="mp-ico"><i id="mp-cfg-ico" class="on-icon on-icon-globe" style="--on-icon-size:17px" aria-hidden="true"></i></span>
+          <div><strong id="mp-cfg-name">Configure</strong><span id="mp-cfg-sub">Applies on restart</span></div>
+        </div>
+        <button id="mp-cfg-x" class="br-icon-btn close" style="width:30px;height:30px;border-radius:8px;flex-shrink:0" type="button" aria-label="Close">${icon("x", 18)}</button>
+      </div>
+      <div id="mp-cfg-presets" class="mp-presets"></div>
+      <input id="mp-cfg-input" class="on-input" type="text" />
+      <div class="mp-modal-foot">
+        <span style="font-size:11px;color:var(--br-muted)">Applies on browser restart</span>
+        <div style="display:flex;gap:6px">
+          <button id="mp-cfg-cancel" class="on-btn" data-variant="ghost" data-size="sm" type="button">Cancel</button>
+          <button id="mp-cfg-save" class="on-btn" data-variant="primary" data-size="sm" type="button">Save</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="mp-uninst-modal" class="mp-modal-bg" hidden>
+    <div class="mp-modal" style="max-width:360px" role="dialog" aria-modal="true" aria-labelledby="mp-uninst-name">
+      <div class="mp-modal-head">
+        <div class="mp-modal-title">
+          <span class="mp-ico" style="color:#ef4444;background:color-mix(in oklch,#ef4444 12%,var(--br-bar))"><i id="mp-uninst-ico" class="on-icon on-icon-x" style="--on-icon-size:17px" aria-hidden="true"></i></span>
+          <div><strong id="mp-uninst-name">Uninstall app?</strong><span>This removes the downloaded app files from your browser.</span></div>
+        </div>
+        <button id="mp-uninst-x" class="br-icon-btn close" style="width:30px;height:30px;border-radius:8px;flex-shrink:0" type="button" aria-label="Close">${icon("x", 18)}</button>
+      </div>
+      <div class="mp-modal-foot">
+        <span></span>
+        <div style="display:flex;gap:6px">
+          <button id="mp-uninst-cancel" class="on-btn" data-variant="ghost" data-size="sm" type="button">Cancel</button>
+          <button id="mp-uninst-ok" class="on-btn" data-variant="danger" data-size="sm" type="button">Uninstall</button>
+        </div>
+      </div>
+    </div>
+  </div>
   <div id="md-src-hidden" aria-hidden="true">${settingsMd.html.replace(/id="/g, 'data-md-id="')}</div>
   <script src="./assets/oniya.js" defer></script>
   <script src="./assets/oniya-select.js" defer></script>
@@ -1084,7 +1145,7 @@ const settingsHtml = `<!doctype html>
       appearance: ["Appearance", "Make Oniya Browser feel like yours."],
       layout: ["Layout", "Customize toolbar and tab placement."],
       privacy: ["Privacy & Search", "Zero history, ephemeral storage & search defaults."],
-      plugins: ["Marketplace", "Pure Oniya UI + Rust plugins (zero Chrome extensions)."],
+      plugins: ["Apps", "Pure Oniya UI + Rust apps (zero Chrome extensions)."],
     };
     const switchTab = (tab) => {
       const btn = document.querySelector(\`#s-nav [data-tab="\${tab}"]\`);
@@ -1210,7 +1271,7 @@ const settingsHtml = `<!doctype html>
       await fetch("/api/tabs/new", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({}) }).catch(() => {});
       fetch("/api/action?cmd=close_settings", { method: "POST" }).catch(() => {});
     });
-    let plugins = [], mpCat = "All", mpQuery = "", mpSort = "featured", mpView = "grid";
+    let plugins = [], mpCat = "All", mpQuery = "", mpSort = "featured", mpView = "grid", installingId = null;
     const escMp = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     const renderMpCats = () => {
       const cats = ["All", "Installed", ...Array.from(new Set(plugins.map((p) => p.category).filter(Boolean)))];
@@ -1242,6 +1303,11 @@ const settingsHtml = `<!doctype html>
         const hasCfg = p.id === "dns_doh" || p.id === "vpn_proxy";
         const canRun = p.installed && p.enabled && !hasCfg;
         const runLabel = p.id === "screenshot" ? "Capture" : p.id === "player_mini" ? "Pop Video" : "Open";
+        const isBusy = installingId === p.id;
+        const instBtn = isBusy
+          ? '<button class="on-btn mp-inst" data-variant="primary" data-size="sm" type="button" disabled><span class="mp-spin" aria-hidden="true"></span> Installing...</button>'
+          : \`<button class="on-btn mp-inst" data-variant="\${p.installed ? "ghost" : "primary"}" data-size="sm" type="button">\${p.installed ? "Uninstall" : "Install"}</button>\`;
+        const progHtml = isBusy ? '<div class="mp-prog" aria-hidden="true"><div class="mp-prog-bar"></div></div>' : "";
         if (mpView === "list") {
           return \`<div class="mp-card" data-pid="\${escMp(p.id)}">
             <div class="mp-main">
@@ -1249,31 +1315,42 @@ const settingsHtml = `<!doctype html>
               <div style="min-width:0;flex:1">
                 <div style="display:flex;align-items:center;gap:6px"><strong style="font-size:12.5px">\${escMp(p.name)}</strong><span style="font-size:10.5px;color:var(--br-muted)">\${escMp(p.category)} · v\${escMp(p.version)}</span></div>
                 <p class="mp-desc" style="max-width:none">\${escMp(p.description)}</p>
-                \${hasCfg && p.installed ? \`<div class="mp-cfg" style="margin-top:5px"><input class="on-input mp-val" type="text" value="\${escMp(p.value)}" placeholder="\${p.id === "dns_doh" ? "DoH URL" : "socks5://127.0.0.1:1080"}" /><button class="on-btn mp-save" data-variant="ghost" data-size="sm" type="button">Save</button></div>\` : ""}
+                \${progHtml}
               </div>
             </div>
             <div class="mp-act">
               \${p.installed ? \`<input class="on-switch mp-enable" type="checkbox" \${p.enabled ? "checked" : ""} title="Enable/Disable" />\` : ""}
-              <button class="on-btn mp-inst" data-variant="\${p.installed ? "ghost" : "primary"}" data-size="sm" type="button">\${p.installed ? "Uninstall" : "Install"}</button>
-              \${canRun ? \`<button class="on-btn mp-run" data-variant="primary" data-size="sm" type="button">\${runLabel}</button>\` : ""}
+              \${instBtn}
+              \${canRun ? \`<button class="on-btn mp-run" data-variant="primary" data-size="sm" type="button">\${runLabel}</button>\` : (hasCfg && p.installed ? \`<button class="on-btn mp-open-cfg" data-variant="ghost" data-size="sm" type="button"><i class="on-icon on-icon-sliders" style="--on-icon-size:12px" aria-hidden="true"></i> Configure</button>\` : "")}
             </div>
           </div>\`;
         }
         return \`<div class="mp-card" data-pid="\${escMp(p.id)}">
           <div class="mp-top">
-            <div class="mp-id"><span class="mp-ico"><i class="on-icon \${escMp(p.icon)}" style="--on-icon-size:15px" aria-hidden="true"></i></span><div><strong>\${escMp(p.name)}</strong><span>\${escMp(p.category)} · v\${escMp(p.version)}</span></div></div>
+            <div class="mp-id"><span class="mp-ico"><i class="on-icon \${escMp(p.icon)}" style="--on-icon-size:17px" aria-hidden="true"></i></span><div><strong>\${escMp(p.name)}</strong><span>\${escMp(p.category)} · v\${escMp(p.version)}</span></div></div>
             \${p.installed ? \`<input class="on-switch mp-enable" type="checkbox" \${p.enabled ? "checked" : ""} title="Enable/Disable" />\` : ""}
           </div>
           <p class="mp-desc">\${escMp(p.description)}</p>
-          \${hasCfg && p.installed ? \`<div class="mp-cfg"><input class="on-input mp-val" type="text" value="\${escMp(p.value)}" placeholder="\${p.id === "dns_doh" ? "DoH URL" : "socks5://127.0.0.1:1080"}" /><button class="on-btn mp-save" data-variant="ghost" data-size="sm" type="button">Save</button></div>\` : ""}
+          \${progHtml}
           <div class="mp-act">
-            <button class="on-btn mp-inst" data-variant="\${p.installed ? "ghost" : "primary"}" data-size="sm" type="button">\${p.installed ? "Uninstall" : "Install"}</button>
-            \${canRun ? \`<button class="on-btn mp-run" data-variant="primary" data-size="sm" type="button">\${runLabel}</button>\` : (hasCfg && p.installed && p.enabled ? '<span style="font-size:10.5px;color:var(--br-muted)">Applies on restart</span>' : "")}
+            \${instBtn}
+            \${canRun ? \`<button class="on-btn mp-run" data-variant="primary" data-size="sm" type="button">\${runLabel}</button>\` : (hasCfg && p.installed ? \`<button class="on-btn mp-open-cfg" data-variant="ghost" data-size="sm" type="button"><i class="on-icon on-icon-sliders" style="--on-icon-size:12px" aria-hidden="true"></i> Configure</button>\` : "")}
           </div>
         </div>\`;
       }).join("");
     };
-    const loadPlugins = () => fetch("/api/plugins").then((r) => r.json()).then((arr) => { plugins = arr || []; renderPlugins(); }).catch(() => {});
+    const loadPlugins = (refresh = false) => {
+      const url = refresh ? "/api/plugins?refresh=1" : "/api/plugins";
+      return fetch(url).then((r) => r.json()).then((arr) => { plugins = arr || []; renderPlugins(); }).catch(() => {});
+    };
+    let registrySynced = false;
+    document.getElementById("mp-refresh").addEventListener("click", async () => {
+      const toast = document.getElementById("mp-toast");
+      toast.textContent = "Syncing catalog from oniya-labs/oniya-apps...";
+      const res = await fetch("/api/plugins/refresh", { method: "POST" }).then((r) => r.json()).catch(() => ({}));
+      if (res.apps) { plugins = res.apps; renderPlugins(); }
+      toast.textContent = res.synced ? "Synced from oniya-labs/oniya-apps." : "Offline — using cached catalog.";
+    });
     document.getElementById("mp-search").addEventListener("input", (e) => {
       mpQuery = e.target.value || "";
       document.getElementById("mp-clear-q").hidden = !mpQuery;
@@ -1313,6 +1390,75 @@ const settingsHtml = `<!doctype html>
       plugins = await fetch("/api/plugins/toggle", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) }).then((r) => r.json()).catch(() => plugins);
       renderPlugins();
     };
+    let cfgPluginId = null;
+    const CFG_PRESETS = {
+      dns_doh: [
+        ["Cloudflare", "https://cloudflare-dns.com/dns-query"],
+        ["Quad9", "https://dns.quad9.net/dns-query"],
+        ["AdGuard", "https://dns.adguard-dns.com/dns-query"],
+        ["Google", "https://dns.google/dns-query"],
+      ],
+      vpn_proxy: [
+        ["SOCKS5 :1080", "socks5://127.0.0.1:1080"],
+        ["HTTP :8080", "http://127.0.0.1:8080"],
+        ["WARP :40000", "socks5://127.0.0.1:40000"],
+      ],
+    };
+    const syncPresetActive = () => {
+      const cur = document.getElementById("mp-cfg-input").value.trim();
+      document.querySelectorAll("#mp-cfg-presets [data-pval]").forEach((b) => { b.dataset.active = String(b.dataset.pval === cur); });
+    };
+    const openCfgModal = (p) => {
+      cfgPluginId = p.id;
+      document.getElementById("mp-cfg-ico").className = "on-icon " + p.icon;
+      document.getElementById("mp-cfg-name").textContent = p.name;
+      document.getElementById("mp-cfg-sub").textContent = p.description;
+      const inp = document.getElementById("mp-cfg-input");
+      inp.value = p.value || "";
+      inp.placeholder = p.id === "dns_doh" ? "https://cloudflare-dns.com/dns-query" : "socks5://127.0.0.1:1080";
+      const presets = CFG_PRESETS[p.id] || [];
+      document.getElementById("mp-cfg-presets").innerHTML = presets.map(([lbl, val]) => \`<button class="mp-preset-btn" type="button" data-pval="\${escMp(val)}">\${escMp(lbl)}</button>\`).join("");
+      syncPresetActive();
+      document.getElementById("mp-cfg-modal").hidden = false;
+      setTimeout(() => { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }, 20);
+    };
+    const closeCfgModal = () => { cfgPluginId = null; document.getElementById("mp-cfg-modal").hidden = true; };
+    document.getElementById("mp-cfg-presets").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-pval]");
+      if (b) { document.getElementById("mp-cfg-input").value = b.dataset.pval; syncPresetActive(); }
+    });
+    document.getElementById("mp-cfg-input").addEventListener("input", syncPresetActive);
+    document.getElementById("mp-cfg-x").addEventListener("click", closeCfgModal);
+    document.getElementById("mp-cfg-cancel").addEventListener("click", closeCfgModal);
+    document.getElementById("mp-cfg-modal").addEventListener("click", (e) => { if (e.target.id === "mp-cfg-modal") closeCfgModal(); });
+    document.getElementById("mp-cfg-save").addEventListener("click", async () => {
+      if (!cfgPluginId) return;
+      const p = plugins.find((x) => x.id === cfgPluginId);
+      const val = document.getElementById("mp-cfg-input").value.trim();
+      await togglePlugin({ id: cfgPluginId, value: val });
+      document.getElementById("mp-toast").textContent = (p ? p.name : "App") + " configuration saved (applies on restart).";
+      closeCfgModal();
+    });
+    let uninstPluginId = null;
+    const openUninstModal = (p) => {
+      uninstPluginId = p.id;
+      document.getElementById("mp-uninst-ico").className = "on-icon " + p.icon;
+      document.getElementById("mp-uninst-name").textContent = "Uninstall " + p.name + "?";
+      document.getElementById("mp-uninst-modal").hidden = false;
+    };
+    const closeUninstModal = () => { uninstPluginId = null; document.getElementById("mp-uninst-modal").hidden = true; };
+    document.getElementById("mp-uninst-x").addEventListener("click", closeUninstModal);
+    document.getElementById("mp-uninst-cancel").addEventListener("click", closeUninstModal);
+    document.getElementById("mp-uninst-modal").addEventListener("click", (e) => { if (e.target.id === "mp-uninst-modal") closeUninstModal(); });
+    document.getElementById("mp-uninst-ok").addEventListener("click", async () => {
+      if (!uninstPluginId) return;
+      const id = uninstPluginId;
+      const p = plugins.find((x) => x.id === id);
+      closeUninstModal();
+      document.getElementById("mp-toast").textContent = "Uninstalling " + (p ? p.name : id) + "...";
+      await togglePlugin({ id, installed: false, enabled: false });
+      document.getElementById("mp-toast").textContent = "Uninstalled " + (p ? p.name : id) + ".";
+    });
     document.getElementById("mp-grid").addEventListener("click", async (e) => {
       const card = e.target.closest("[data-pid]");
       if (!card) return;
@@ -1320,12 +1466,23 @@ const settingsHtml = `<!doctype html>
       const p = plugins.find((x) => x.id === id);
       if (!p) return;
       if (e.target.closest(".mp-inst")) {
-        const nextInst = !p.installed;
-        await togglePlugin({ id, installed: nextInst, enabled: nextInst });
-      } else if (e.target.closest(".mp-save")) {
-        const val = card.querySelector(".mp-val")?.value?.trim() || "";
-        await togglePlugin({ id, value: val });
-        document.getElementById("mp-toast").textContent = p.name + " configuration saved (applies on restart).";
+        if (installingId) return;
+        if (p.installed) {
+          openUninstModal(p);
+          return;
+        }
+        installingId = id;
+        renderPlugins();
+        document.getElementById("mp-toast").textContent = "Downloading " + p.name + " from oniya-labs/oniya-apps...";
+        try {
+          await togglePlugin({ id, installed: true, enabled: true });
+          document.getElementById("mp-toast").textContent = "Installed " + p.name + " from oniya-labs/oniya-apps.";
+        } finally {
+          installingId = null;
+          renderPlugins();
+        }
+      } else if (e.target.closest(".mp-open-cfg")) {
+        openCfgModal(p);
       } else if (e.target.closest(".mp-run")) {
         await fetch("/api/plugins/run", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id }) }).catch(() => {});
         if (id === "screenshot") {
@@ -1348,10 +1505,16 @@ const settingsHtml = `<!doctype html>
       if (targetTab) switchTab(targetTab);
       fetch("/api/requests").then((r) => r.json()).then((arr) => { document.getElementById("req-count").textContent = String(arr.length); }).catch(() => {});
       fetch("/api/prefs").then((r) => r.json()).then((p) => { prefs = p; syncUI(); }).catch(() => {});
-      loadPlugins();
+      loadPlugins(!registrySynced);
+      registrySynced = true;
     };
     window.__refreshSettings();
-    window.addEventListener("keydown", (e) => { if (e.key === "Escape") fetch("/api/action?cmd=close_settings", { method: "POST" }).catch(() => {}); });
+    window.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape") return;
+      if (!document.getElementById("mp-uninst-modal").hidden) { closeUninstModal(); return; }
+      if (!document.getElementById("mp-cfg-modal").hidden) { closeCfgModal(); return; }
+      fetch("/api/action?cmd=close_settings", { method: "POST" }).catch(() => {});
+    });
     const sHead = document.getElementById("s-head");
     let sDrag = null, sPend = { x: 0, y: 0 }, sBusy = false;
     const sFlush = () => {
@@ -1447,7 +1610,7 @@ ${cmdMd.html}
       if (tabsFirst) pushTabs();
       plugins.filter((p) => p.installed && p.enabled && !["dns_doh", "vpn_proxy"].includes(p.id)).forEach((p) => {
         if (!ql || p.name.toLowerCase().includes(ql) || p.category.toLowerCase().includes(ql)) {
-          out.push({ group: "Plugins", icon: p.icon, label: p.name, kbd: p.category, run: async () => { await fetch("/api/plugins/run", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: p.id }) }); if (p.id === "screenshot" || p.id === "player_mini") closeCmd(); } });
+          out.push({ group: "Apps", icon: p.icon, label: p.name, kbd: p.category, run: async () => { await fetch("/api/plugins/run", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: p.id }) }); if (p.id === "screenshot" || p.id === "player_mini") closeCmd(); } });
         }
       });
       actions.forEach((a) => { if (!ql || a.label.toLowerCase().includes(ql) || (a.kbd || "").toLowerCase().includes(ql)) out.push({ group: "Commands", ...a }); });
@@ -1590,160 +1753,39 @@ const certHtml = `<!doctype html>
 </html>
 `;
 
-const cookiesHtml = `<!doctype html>
-<html lang="en" data-on-theme="light">
-<head>
-  ${headCommon}
-  <title>Cookies Inspector</title>
-  <style>
-    body { display: flex; flex-direction: column; width: 100%; height: 100vh; border: 1px solid var(--br-border-strong); background: var(--br-bar); box-sizing: border-box; overflow: hidden; }
-    #ck-head { flex: 0 0 58px; padding: 10px 14px 10px 18px; background: var(--br-strip); border-bottom: 1px solid var(--br-border); display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: move; user-select: none; box-sizing: border-box; }
-    .ck-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
-    .ck-title strong { font-size: 15px; font-weight: 600; display: block; line-height: 1.2; }
-    .ck-title span { font-size: 11.5px; color: var(--br-muted); display: block; }
-    .ck-acts { display: flex; align-items: center; gap: 6px; }
-    #ck-list { flex: 1; overflow-y: auto; padding: 10px 14px; display: flex; flex-direction: column; gap: 6px; }
-    .ck-row { background: var(--br-strip); border: 1px solid var(--br-border); border-radius: 9px; padding: 8px 11px; display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12px; }
-    .ck-main { min-width: 0; flex: 1; }
-    .ck-main strong { font-size: 12.5px; font-weight: 600; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .ck-main span { font-size: 11px; color: var(--br-muted); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .ck-tags { display: flex; gap: 4px; flex-shrink: 0; }
-  </style>
-</head>
-<body>
-  <div id="ck-head">
-    <div class="ck-title">
-      <i class="on-icon on-icon-shield-check" style="--on-icon-size:20px;color:var(--br-accent)" aria-hidden="true"></i>
-      <div><strong>Cookies Inspector</strong><span id="ck-sub">0 cookies in session</span></div>
-    </div>
-    <div class="ck-acts">
-      <button id="ck-ref" class="on-btn" data-variant="ghost" data-size="sm" type="button">Refresh</button>
-      <button id="ck-clr" class="on-btn" data-variant="ghost" data-size="sm" type="button">Clear All</button>
-      <button id="ck-close" class="br-icon-btn close" style="width:32px;height:32px;border-radius:8px" type="button" title="Close (Esc)" aria-label="Close">${icon("x", 18)}</button>
-    </div>
-  </div>
-  <div id="ck-list"></div>
-  <script type="module">
-    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-    const render = (arr) => {
-      document.getElementById("ck-sub").textContent = arr.length + " cookies in session";
-      const el = document.getElementById("ck-list");
-      if (!arr.length) { el.innerHTML = '<div style="padding:28px;text-align:center;color:var(--br-muted);font-size:12.5px">No cookies stored in this session.</div>'; return; }
-      el.innerHTML = arr.map((c) => \`<div class="ck-row"><div class="ck-main"><strong>\${esc(c.name)}</strong><span>\${esc(c.domain)}\${esc(c.path)}</span></div><div class="ck-tags">\${c.secure ? '<span class="on-badge" data-variant="accent">Secure</span>' : ""}\${c.httponly ? '<span class="on-badge">HttpOnly</span>' : ""}</div></div>\`).join("");
-    };
-    window.__refreshCookies = async () => {
-      window.__syncThemeFromPrefs && window.__syncThemeFromPrefs();
-      await fetch("/api/plugins/run", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: "cookies_refresh" }) }).catch(() => {});
-      setTimeout(async () => {
-        const arr = await fetch("/api/cookies").then((r) => r.json()).catch(() => []);
-        render(arr || []);
-      }, 250);
-    };
-    document.getElementById("ck-ref").addEventListener("click", () => window.__refreshCookies());
-    document.getElementById("ck-clr").addEventListener("click", async () => {
-      await fetch("/api/cookies/clear", { method: "POST" }).catch(() => {});
-      render([]);
-    });
-    document.getElementById("ck-close").addEventListener("click", () => fetch("/api/action?cmd=close_modal", { method: "POST" }).catch(() => {}));
-    window.addEventListener("keydown", (e) => { if (e.key === "Escape") fetch("/api/action?cmd=close_modal", { method: "POST" }).catch(() => {}); });
-    window.__refreshCookies();
-  </script>
-</body>
-</html>
-`;
-
-const historyHtml = `<!doctype html>
-<html lang="en" data-on-theme="light">
-<head>
-  ${headCommon}
-  <title>Session History</title>
-  <style>
-    body { display: flex; flex-direction: column; width: 100%; height: 100vh; border: 1px solid var(--br-border-strong); background: var(--br-bar); box-sizing: border-box; overflow: hidden; }
-    #hs-head { flex: 0 0 58px; padding: 10px 14px 10px 18px; background: var(--br-strip); border-bottom: 1px solid var(--br-border); display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: move; user-select: none; box-sizing: border-box; }
-    .hs-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
-    .hs-title strong { font-size: 15px; font-weight: 600; display: block; line-height: 1.2; }
-    .hs-title span { font-size: 11.5px; color: var(--br-muted); display: block; }
-    .hs-acts { display: flex; align-items: center; gap: 6px; }
-    #hs-list { flex: 1; overflow-y: auto; padding: 10px 14px; display: flex; flex-direction: column; gap: 6px; }
-    .hs-row { width: 100%; text-align: left; background: var(--br-strip); border: 1px solid var(--br-border); border-radius: 9px; padding: 8px 11px; display: flex; align-items: center; justify-content: space-between; gap: 10px; font: inherit; color: var(--br-fg); cursor: pointer; }
-    .hs-row:hover { background: var(--br-hover); }
-    .hs-main { min-width: 0; flex: 1; }
-    .hs-main strong { font-size: 12.5px; font-weight: 600; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .hs-main span { font-size: 11px; color: var(--br-muted); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  </style>
-</head>
-<body>
-  <div id="hs-head">
-    <div class="hs-title">
-      <i class="on-icon on-icon-clock" style="--on-icon-size:20px;color:var(--br-accent)" aria-hidden="true"></i>
-      <div><strong>Session History</strong><span id="hs-sub">0 visited pages</span></div>
-    </div>
-    <div class="hs-acts">
-      <button id="hs-clr" class="on-btn" data-variant="ghost" data-size="sm" type="button">Clear</button>
-      <button id="hs-close" class="br-icon-btn close" style="width:32px;height:32px;border-radius:8px" type="button" title="Close (Esc)" aria-label="Close">${icon("x", 18)}</button>
-    </div>
-  </div>
-  <div id="hs-list"></div>
-  <script type="module">
-    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-    const render = (arr) => {
-      document.getElementById("hs-sub").textContent = arr.length + " visited pages";
-      const el = document.getElementById("hs-list");
-      if (!arr.length) { el.innerHTML = '<div style="padding:28px;text-align:center;color:var(--br-muted);font-size:12.5px">No visited pages recorded yet.</div>'; return; }
-      el.innerHTML = arr.map((h) => \`<button class="hs-row" type="button" data-url="\${esc(h.url)}"><div class="hs-main"><strong>\${esc(h.title || h.url)}</strong><span>\${esc(h.url)}</span></div><span style="font-size:11px;color:var(--br-muted);flex-shrink:0">\${new Date(h.ts * 1000).toLocaleTimeString()}</span></button>\`).join("");
-    };
-    window.__refreshHistory = async () => {
-      window.__syncThemeFromPrefs && window.__syncThemeFromPrefs();
-      const arr = await fetch("/api/history").then((r) => r.json()).catch(() => []);
-      render(arr || []);
-    };
-    document.getElementById("hs-list").addEventListener("click", async (e) => {
-      const btn = e.target.closest("[data-url]");
-      if (!btn) return;
-      await fetch("/api/navigate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url: btn.dataset.url }) }).catch(() => {});
-      fetch("/api/action?cmd=close_modal", { method: "POST" }).catch(() => {});
-    });
-    document.getElementById("hs-clr").addEventListener("click", async () => {
-      await fetch("/api/history/clear", { method: "POST" }).catch(() => {});
-      render([]);
-    });
-    document.getElementById("hs-close").addEventListener("click", () => fetch("/api/action?cmd=close_modal", { method: "POST" }).catch(() => {}));
-    window.addEventListener("keydown", (e) => { if (e.key === "Escape") fetch("/api/action?cmd=close_modal", { method: "POST" }).catch(() => {}); });
-    window.__refreshHistory();
-  </script>
-</body>
-</html>
-`;
 
 const pluginsHtml = `<!doctype html>
 <html lang="en" data-on-theme="light">
 <head>
   ${headCommon}
-  <title>Plugins</title>
+  <title>Apps</title>
   <style>
     body { display: flex; flex-direction: column; width: 100%; height: 100vh; border: 1px solid var(--br-border-strong); background: var(--br-bar); box-sizing: border-box; overflow: hidden; }
-    #pl-head { flex: 0 0 48px; padding: 0 14px; border-bottom: 1px solid var(--br-border); background: var(--br-strip); display: flex; align-items: center; gap: 10px; flex-wrap: nowrap; }
+    #pl-head { flex: 0 0 48px; padding: 0 14px; border-bottom: 1px solid var(--br-border); background: #14171d; display: flex; align-items: center; gap: 10px; flex-wrap: nowrap; }
+    html[data-on-theme="light"] #pl-head { background: #f8fafc; }
     #pl-input { flex: 1; border: 0; background: transparent; box-shadow: none !important; outline: none !important; padding: 4px 6px; font: inherit; font-size: 13.5px; color: var(--br-fg); }
     #pl-list { flex: 1; max-height: none; padding: 6px; gap: 2px; overflow-y: auto; display: flex; flex-direction: column; }
     .cmd-group { padding: 6px 10px 4px; font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--br-muted); }
     .on-cmd-item { width: 100%; padding: 8px 10px; border-radius: 7px; font-size: 12.5px; color: var(--br-fg); gap: 10px; border: 0; background: transparent; display: flex; align-items: center; justify-content: space-between; cursor: pointer; text-align: left; font-family: inherit; }
     .on-cmd-item[data-active="true"] { background: color-mix(in oklch, var(--br-accent) 18%, var(--br-omni)); }
-    .on-cmd-item .cmd-left { display: inline-flex; align-items: center; gap: 9px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .on-cmd-item .cmd-sub { font-size: 11px; color: var(--br-muted); margin-left: 6px; }
-    .on-cmd-item .on-kbd { flex-shrink: 0; }
-    #pl-foot { flex: 0 0 28px; padding: 0 12px; background: var(--br-strip); border-top: 1px solid var(--br-border); font-size: 11px; color: var(--br-muted); display: flex; align-items: center; justify-content: space-between; flex-wrap: nowrap; }
+    .on-cmd-item .cmd-left { display: inline-flex; align-items: center; gap: 9px; min-width: 0; flex: 1; overflow: hidden; }
+    .on-cmd-item .cmd-left > span:first-of-type { font-weight: 500; flex-shrink: 0; }
+    .on-cmd-item .cmd-sub { font-size: 11px; color: var(--br-muted); margin-left: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pl-pill { flex-shrink: 0; font-size: 10.5px; font-weight: 500; padding: 2px 8px; border-radius: 999px; background: var(--br-omni); color: var(--br-muted); border: 1px solid var(--br-border); }
+    #pl-foot { flex: 0 0 28px; padding: 0 12px; background: #14171d; border-top: 1px solid var(--br-border); font-size: 11px; color: var(--br-muted); display: flex; align-items: center; justify-content: space-between; flex-wrap: nowrap; }
+    html[data-on-theme="light"] #pl-foot { background: #f8fafc; }
   </style>
 </head>
 <body>
   <div id="pl-head">
-    <i class="on-icon on-icon-store" style="--on-icon-size:16px;color:var(--br-accent);flex-shrink:0" aria-hidden="true"></i>
-    <input id="pl-input" type="text" placeholder="Run plugin or open Marketplace..." autocomplete="off" />
+    <i class="on-icon on-icon-grid" style="--on-icon-size:16px;color:var(--br-accent);flex-shrink:0" aria-hidden="true"></i>
+    <input id="pl-input" type="text" placeholder="Run app or browse Apps..." autocomplete="off" />
     <button id="pl-close" class="br-icon-btn close" style="width:28px;height:28px;border-radius:7px;flex-shrink:0" type="button" title="Close (Esc)" aria-label="Close">${icon("x", 16)}</button>
   </div>
   <div id="pl-list" class="on-cmd-list" role="listbox"></div>
   <div id="pl-foot">
     <span>↑↓ Navigate · Enter Run · Esc Close</span>
-    <span>Pure Oniya + Rust</span>
+    <span>oniya-labs/oniya-apps</span>
   </div>
   <script type="module">
     const input = document.getElementById("pl-input");
@@ -1757,7 +1799,7 @@ const pluginsHtml = `<!doctype html>
       active.forEach((p) => {
         if (!ql || p.name.toLowerCase().includes(ql) || p.category.toLowerCase().includes(ql)) {
           out.push({
-            group: "Enabled Plugins",
+            group: "Installed Apps",
             icon: p.icon,
             label: p.name,
             sub: p.description,
@@ -1769,13 +1811,13 @@ const pluginsHtml = `<!doctype html>
           });
         }
       });
-      if (!ql || "marketplace".includes(ql) || "plugins".includes(ql) || "install".includes(ql)) {
+      if (!ql || "apps".includes(ql) || "marketplace".includes(ql) || "plugins".includes(ql) || "install".includes(ql)) {
         out.push({
-          group: "Marketplace",
-          icon: "on-icon-store",
-          label: "Browse Plugin Marketplace",
-          sub: "Install or configure Screenshot, Cookies, History, DoH, VPN",
-          kbd: "Settings",
+          group: "App Store",
+          icon: "on-icon-grid",
+          label: "Browse All Apps",
+          sub: "Install, update, or configure browser apps",
+          kbd: "Manage",
           run: () => fetch("/api/action?cmd=open_marketplace", { method: "POST" }).catch(() => {}),
         });
       }
@@ -1784,12 +1826,12 @@ const pluginsHtml = `<!doctype html>
     function render() {
       items = buildItems();
       if (activeIdx >= items.length) activeIdx = Math.max(-1, items.length - 1);
-      if (!items.length) { listEl.innerHTML = '<div style="padding:20px;text-align:center;font-size:12.5px;color:var(--br-muted)">No matching plugins</div>'; return; }
+      if (!items.length) { listEl.innerHTML = '<div style="padding:20px;text-align:center;font-size:12.5px;color:var(--br-muted)">No matching apps</div>'; return; }
       let lastGroup = "";
       listEl.innerHTML = items.map((it, idx) => {
         let head = "";
         if (it.group !== lastGroup) { lastGroup = it.group; head = \`<div class="cmd-group">\${esc(it.group)}</div>\`; }
-        return head + \`<button type="button" class="on-cmd-item" data-idx="\${idx}" data-active="\${idx === activeIdx}"><span class="cmd-left"><i class="on-icon \${esc(it.icon)}" style="--on-icon-size:15px;color:var(--br-muted)" aria-hidden="true"></i><span>\${esc(it.label)}</span><span class="cmd-sub">\${esc(it.sub)}</span></span><kbd class="on-kbd">\${esc(it.kbd)}</kbd></button>\`;
+        return head + \`<button type="button" class="on-cmd-item" data-idx="\${idx}" data-active="\${idx === activeIdx}"><span class="cmd-left"><i class="on-icon \${esc(it.icon)}" style="--on-icon-size:15px;color:var(--br-muted)" aria-hidden="true"></i><span>\${esc(it.label)}</span><span class="cmd-sub">\${esc(it.sub)}</span></span><span class="pl-pill">\${esc(it.kbd)}</span></button>\`;
       }).join("");
     }
     window.__refreshPlugins = async () => {
@@ -1821,277 +1863,10 @@ const pluginsHtml = `<!doctype html>
 </html>
 `;
 
-const screenshotHtml = `<!doctype html>
-<html lang="en" data-on-theme="light">
-<head>
-  ${headCommon}
-  <title>Screenshot</title>
-  <style>
-    body { display: flex; flex-direction: column; width: 100%; height: 100vh; border: 1px solid var(--br-border-strong); background: var(--br-bar); box-sizing: border-box; overflow: hidden; }
-    #sh-bar { flex: 0 0 48px; padding: 0 10px 0 12px; background: var(--br-strip); border-bottom: 1px solid var(--br-border); display: flex; align-items: center; gap: 6px; cursor: move; user-select: none; box-sizing: border-box; flex-wrap: nowrap; overflow: hidden; }
-    #sh-bar .on-btn { white-space: nowrap; flex-shrink: 0; }
-    .sh-sep { width: 1px; height: 18px; background: var(--br-border); margin: 0 1px; flex-shrink: 0; }
-    #sh-body { flex: 1; padding: 10px 12px; display: flex; flex-direction: column; justify-content: center; gap: 8px; overflow: hidden; box-sizing: border-box; }
-    .sh-cfg { display: flex; flex-direction: column; gap: 7px; background: var(--br-strip); border: 1px solid var(--br-border); border-radius: 10px; padding: 8px 10px; }
-    .sh-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }
-    .sh-prev { display: flex; align-items: center; gap: 10px; background: var(--br-strip); border: 1px solid var(--br-border); border-radius: 10px; padding: 8px 10px; cursor: pointer; user-select: none; transition: border-color 120ms ease, background 120ms ease; }
-    .sh-prev:hover { border-color: var(--br-border-strong); background: var(--br-omni); }
-    .sh-prev img { width: 76px; height: 48px; object-fit: cover; border-radius: 6px; border: 1px solid var(--br-border); background: #000; flex-shrink: 0; }
-    .sh-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-    .sh-info strong { font-size: 12px; font-weight: 600; color: var(--br-fg); }
-    .sh-info span { font-size: 11px; color: var(--br-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .sh-actions { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; }
-    .sh-ctx { position: fixed; z-index: 99; min-width: 158px; padding: 4px; border-radius: 9px; background: var(--br-bar); border: 1px solid var(--br-border-strong); box-shadow: 0 12px 28px rgba(0,0,0,.42); display: flex; flex-direction: column; gap: 2px; }
-    .sh-ctx[hidden] { display: none; }
-    .sh-ctx button { border: 0; background: transparent; color: var(--br-fg); font: inherit; font-size: 12px; padding: 6px 9px; border-radius: 6px; cursor: pointer; display: flex; align-items: center; gap: 8px; text-align: left; }
-    .sh-ctx button:hover:not(:disabled) { background: var(--br-hover); }
-    .sh-ctx button:disabled { opacity: 0.45; cursor: not-allowed; }
-  </style>
-</head>
-<body>
-  <div id="sh-bar">
-    <i class="on-icon on-icon-camera" style="--on-icon-size:16px;color:var(--br-accent);flex-shrink:0" aria-hidden="true"></i>
-    <button id="sh-area" class="on-btn" data-variant="primary" data-size="sm" type="button"><i class="on-icon on-icon-square" style="--on-icon-size:13px" aria-hidden="true"></i> Area</button>
-    <button id="sh-view" class="on-btn" data-variant="ghost" data-size="sm" type="button"><i class="on-icon on-icon-eye" style="--on-icon-size:13px" aria-hidden="true"></i> Visible</button>
-    <button id="sh-full" class="on-btn" data-variant="ghost" data-size="sm" type="button"><i class="on-icon on-icon-maximize" style="--on-icon-size:13px" aria-hidden="true"></i> Full Page</button>
-    <span style="flex:1;min-width:4px"></span>
-    <span class="sh-sep"></span>
-    <button id="sh-gear" class="br-icon-btn" style="width:28px;height:28px;border-radius:7px;flex-shrink:0" type="button" title="Screenshot Settings" aria-label="Settings"><i class="on-icon on-icon-sliders" style="--on-icon-size:15px" aria-hidden="true"></i></button>
-    <button id="sh-close" class="br-icon-btn close" style="width:28px;height:28px;border-radius:7px;flex-shrink:0" type="button" title="Close (Esc)" aria-label="Close">${icon("x", 16)}</button>
-  </div>
-  <div id="sh-body">
-    <div id="sh-cfg" class="sh-cfg" hidden>
-      <div class="sh-row"><span><strong>Auto-save captures</strong></span><input id="sh-auto" class="on-switch" type="checkbox" checked /></div>
-      <div class="sh-row"><span><strong>Auto-copy to clipboard</strong></span><input id="sh-autocopy" class="on-switch" type="checkbox" /></div>
-      <div class="sh-row"><input id="sh-dir" class="on-input" style="height:28px;font-size:11.5px;flex:1;min-width:0" placeholder="Save folder (default: ~/Pictures/Oniya)" /><button id="sh-save-cfg" class="on-btn" data-variant="primary" data-size="sm" type="button">Apply</button></div>
-    </div>
-    <div id="sh-status" style="font-size:12px;color:var(--br-muted);text-align:center">Select Area, Visible, or Full Page to capture.</div>
-    <div id="sh-prev" class="sh-prev" hidden title="Double-click to open · Right-click for options">
-      <img id="sh-img" alt="Preview" />
-      <div class="sh-info"><strong id="sh-state">Captured</strong><span id="sh-path">Ready</span></div>
-      <div class="sh-actions">
-        <button id="sh-copy-btn" class="on-btn" data-variant="ghost" data-size="sm" type="button" title="Copy image to clipboard"><i class="on-icon on-icon-copy" style="--on-icon-size:13px" aria-hidden="true"></i> <span>Copy</span></button>
-        <button id="sh-save-btn" class="on-btn" data-variant="primary" data-size="sm" type="button" hidden>Save</button>
-      </div>
-    </div>
-    <div id="sh-ctx" class="sh-ctx" hidden role="menu">
-      <button id="ctx-open-file" type="button" role="menuitem"><i class="on-icon on-icon-eye" style="--on-icon-size:13px" aria-hidden="true"></i> Open File</button>
-      <button id="ctx-open-folder" type="button" role="menuitem"><i class="on-icon on-icon-folder" style="--on-icon-size:13px" aria-hidden="true"></i> Open Folder</button>
-      <button id="ctx-copy" type="button" role="menuitem"><i class="on-icon on-icon-copy" style="--on-icon-size:13px" aria-hidden="true"></i> Copy Image</button>
-    </div>
-  </div>
-  <script type="module">
-    let cfg = { autoSave: true, autoCopy: false, saveDir: "" };
-    const statusEl = document.getElementById("sh-status");
-    const prevEl = document.getElementById("sh-prev");
-    const cfgEl = document.getElementById("sh-cfg");
-    const loadCfg = async () => {
-      const all = await fetch("/api/plugins").then((r) => r.json()).catch(() => []);
-      const pl = (all || []).find((p) => p.id === "screenshot");
-      if (pl && pl.value) { try { cfg = { ...cfg, ...JSON.parse(pl.value) }; } catch {} }
-      document.getElementById("sh-auto").checked = cfg.autoSave !== false;
-      document.getElementById("sh-autocopy").checked = !!cfg.autoCopy;
-      document.getElementById("sh-dir").value = cfg.saveDir || "";
-    };
-    const cropAndUpload = (url, crop) => new Promise((resolve) => {
-      const img = new Image();
-      img.onload = () => {
-        const sx = Math.max(0, Math.round(crop[0] * img.naturalWidth));
-        const sy = Math.max(0, Math.round(crop[1] * img.naturalHeight));
-        const sw = Math.max(1, Math.min(img.naturalWidth - sx, Math.round(crop[2] * img.naturalWidth)));
-        const sh = Math.max(1, Math.min(img.naturalHeight - sy, Math.round(crop[3] * img.naturalHeight)));
-        const cv = document.createElement("canvas");
-        cv.width = sw; cv.height = sh;
-        cv.getContext("2d").drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
-        cv.toBlob(async (blob) => {
-          if (!blob) { resolve({}); return; }
-          const out = await fetch("/api/screenshot/cropped", { method: "POST", body: blob }).then((r) => r.json()).catch(() => ({}));
-          resolve(out || {});
-        }, "image/png");
-      };
-      img.onerror = () => resolve({});
-      img.src = url;
-    });
-    let hasSavedFile = false;
-    const ctxEl = document.getElementById("sh-ctx");
-    const hideCtx = () => { ctxEl.hidden = true; };
-    const openShot = (mode) => fetch("/api/screenshot/open?mode=" + encodeURIComponent(mode), { method: "POST" }).catch(() => {});
-    const copyShot = async () => {
-      const lbl = document.querySelector("#sh-copy-btn span");
-      const setCopied = (ok) => {
-        if (!lbl) return;
-        lbl.textContent = ok ? "Copied!" : "Failed";
-        setTimeout(() => { lbl.textContent = "Copy"; }, 1400);
-      };
-      try {
-        if (navigator.clipboard && window.ClipboardItem) {
-          const blob = await fetch("/api/screenshot/preview.png?t=" + Date.now()).then((r) => r.blob());
-          await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
-          setCopied(true);
-          return;
-        }
-      } catch {}
-      const res = await fetch("/api/screenshot/copy", { method: "POST" }).then((r) => r.json()).catch(() => ({}));
-      setCopied(!!res.ok);
-    };
-    let pollTmr = 0;
-    let awaitingCapture = false;
-    const showPreview = (finalRes) => {
-      const tok = window.__ONIYA_TOKEN ? "&token=" + encodeURIComponent(window.__ONIYA_TOKEN) : "";
-      statusEl.hidden = true;
-      prevEl.hidden = false;
-      document.getElementById("sh-img").src = "/api/screenshot/preview.png?t=" + Date.now() + tok;
-      if (finalRes.path) {
-        hasSavedFile = true;
-        document.getElementById("sh-state").textContent = "Saved to folder";
-        document.getElementById("sh-path").textContent = finalRes.path;
-        document.getElementById("sh-save-btn").hidden = true;
-      } else {
-        hasSavedFile = false;
-        document.getElementById("sh-state").textContent = "Preview ready";
-        document.getElementById("sh-path").textContent = cfg.saveDir || "~/Pictures/Oniya";
-        document.getElementById("sh-save-btn").hidden = false;
-      }
-    };
-    const checkResult = async () => {
-      const res = await fetch("/api/screenshot/last").then((r) => r.json()).catch(() => ({}));
-      if (res.error) {
-        clearTimeout(pollTmr); pollTmr = 0; awaitingCapture = false;
-        statusEl.textContent = "Capture failed: " + res.error;
-        return true;
-      }
-      if (res.hasPreview) {
-        clearTimeout(pollTmr); pollTmr = 0; awaitingCapture = false;
-        const tok = window.__ONIYA_TOKEN ? "&token=" + encodeURIComponent(window.__ONIYA_TOKEN) : "";
-        const rawUrl = "/api/screenshot/preview.png?t=" + Date.now() + tok;
-        let finalRes = res;
-        if (Array.isArray(res.crop) && res.crop.length === 4) {
-          finalRes = await cropAndUpload(rawUrl, res.crop);
-        }
-        showPreview(finalRes);
-        if (cfg.autoCopy) copyShot();
-        return true;
-      }
-      return false;
-    };
-    const pollResult = () => {
-      clearTimeout(pollTmr);
-      awaitingCapture = true;
-      cfgEl.hidden = true;
-      prevEl.hidden = true;
-      statusEl.hidden = false;
-      statusEl.textContent = "Capturing...";
-      let tries = 0;
-      const step = async () => {
-        if (!awaitingCapture) return;
-        tries++;
-        if (await checkResult()) return;
-        if (tries < 30) pollTmr = setTimeout(step, 200);
-        else { pollTmr = 0; awaitingCapture = false; statusEl.textContent = "Capture timed out — try again."; }
-      };
-      pollTmr = setTimeout(step, 180);
-    };
-    if ("EventSource" in window) {
-      const es = new EventSource("/api/stream");
-      es.addEventListener("screenshot", () => { if (awaitingCapture) checkResult(); });
-    }
-    window.__refreshShot = async (fromRegion = false) => {
-      window.__syncThemeFromPrefs && window.__syncThemeFromPrefs();
-      await loadCfg();
-      if (fromRegion) {
-        pollResult();
-      } else {
-        const res = await fetch("/api/screenshot/last").then((r) => r.json()).catch(() => ({}));
-        if (res && res.hasPreview && !res.crop && cfgEl.hidden) {
-          showPreview(res);
-        }
-      }
-    };
-    const runCap = async (mode) => {
-      await fetch("/api/screenshot/capture", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ mode }) }).catch(() => {});
-      if (mode !== "select") pollResult();
-    };
-    document.getElementById("sh-area").addEventListener("click", () => runCap("select"));
-    document.getElementById("sh-view").addEventListener("click", () => runCap("viewport"));
-    document.getElementById("sh-full").addEventListener("click", () => runCap("full"));
-    document.getElementById("sh-gear").addEventListener("click", () => {
-      const show = cfgEl.hidden;
-      cfgEl.hidden = !show;
-      if (show) {
-        statusEl.hidden = true;
-        prevEl.hidden = true;
-      } else {
-        if (!pollTmr && statusEl.textContent === "Capturing...") {
-          statusEl.textContent = "Select Area, Visible, or Full Page to capture.";
-        }
-        statusEl.hidden = false;
-      }
-    });
-    document.getElementById("sh-save-cfg").addEventListener("click", async () => {
-      cfg = {
-        autoSave: document.getElementById("sh-auto").checked,
-        autoCopy: document.getElementById("sh-autocopy").checked,
-        saveDir: document.getElementById("sh-dir").value.trim(),
-      };
-      await fetch("/api/plugins/toggle", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: "screenshot", value: JSON.stringify(cfg) }) }).catch(() => {});
-      cfgEl.hidden = true;
-      statusEl.hidden = false;
-      statusEl.textContent = "Settings saved.";
-    });
-    document.getElementById("sh-save-btn").addEventListener("click", async () => {
-      const res = await fetch("/api/screenshot/save", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ saveDir: cfg.saveDir }) }).then((r) => r.json()).catch(() => ({}));
-      if (res.path) {
-        hasSavedFile = true;
-        document.getElementById("sh-state").textContent = "Saved to folder";
-        document.getElementById("sh-path").textContent = res.path;
-        document.getElementById("sh-save-btn").hidden = true;
-      }
-    });
-    document.getElementById("sh-copy-btn").addEventListener("click", (e) => { e.stopPropagation(); copyShot(); });
-    prevEl.addEventListener("dblclick", (e) => {
-      if (e.target.closest("button")) return;
-      if (hasSavedFile) openShot("file");
-      else openShot("folder");
-    });
-    prevEl.addEventListener("contextmenu", (e) => {
-      e.preventDefault();
-      document.getElementById("ctx-open-file").disabled = !hasSavedFile;
-      ctxEl.hidden = false;
-      const mw = ctxEl.offsetWidth || 160;
-      const mh = ctxEl.offsetHeight || 100;
-      const left = Math.max(6, Math.min(e.clientX, window.innerWidth - mw - 6));
-      const top = Math.max(6, Math.min(e.clientY, window.innerHeight - mh - 6));
-      ctxEl.style.left = left + "px";
-      ctxEl.style.top = top + "px";
-    });
-    document.getElementById("ctx-open-file").addEventListener("click", () => { hideCtx(); openShot("file"); });
-    document.getElementById("ctx-open-folder").addEventListener("click", () => { hideCtx(); openShot("folder"); });
-    document.getElementById("ctx-copy").addEventListener("click", () => { hideCtx(); copyShot(); });
-    window.addEventListener("pointerdown", (e) => { if (!ctxEl.hidden && !e.target.closest("#sh-ctx")) hideCtx(); });
-    document.getElementById("sh-close").addEventListener("click", () => fetch("/api/action?cmd=close_modal", { method: "POST" }).catch(() => {}));
-    window.addEventListener("keydown", (e) => { if (e.key === "Escape") { if (!ctxEl.hidden) hideCtx(); else fetch("/api/action?cmd=close_modal", { method: "POST" }).catch(() => {}); } });
-    const shBar = document.getElementById("sh-bar");
-    let shDrag = null, shPend = { x: 0, y: 0 }, shBusy = false;
-    const shFlush = () => {
-      if (shBusy || (!shPend.x && !shPend.y)) return;
-      const { x, y } = shPend; shPend = { x: 0, y: 0 }; shBusy = true;
-      fetch("/api/modal/move?dx=" + x + "&dy=" + y, { method: "POST" }).catch(() => {}).finally(() => { shBusy = false; shFlush(); });
-    };
-    shBar.addEventListener("pointerdown", (e) => { if (e.target.closest("button")) return; shDrag = { x: e.screenX, y: e.screenY }; shBar.setPointerCapture(e.pointerId); });
-    shBar.addEventListener("pointermove", (e) => { if (!shDrag) return; shPend.x += e.screenX - shDrag.x; shPend.y += e.screenY - shDrag.y; shDrag = { x: e.screenX, y: e.screenY }; shFlush(); });
-    shBar.addEventListener("pointerup", () => { shDrag = null; });
-    window.__refreshShot();
-  </script>
-</body>
-</html>
-`;
 
 fs.writeFileSync(path.join(uiDir, "index.html"), toolbarHtml);
 fs.writeFileSync(path.join(uiDir, "cert.html"), certHtml);
 fs.writeFileSync(path.join(uiDir, "plugins.html"), pluginsHtml);
-fs.writeFileSync(path.join(uiDir, "screenshot.html"), screenshotHtml);
-fs.writeFileSync(path.join(uiDir, "cookies.html"), cookiesHtml);
-fs.writeFileSync(path.join(uiDir, "history.html"), historyHtml);
 fs.writeFileSync(path.join(uiDir, "menu.html"), menuHtml);
 fs.writeFileSync(path.join(uiDir, "inspector.html"), inspectorHtml);
 fs.writeFileSync(path.join(uiDir, "settings.html"), settingsHtml);

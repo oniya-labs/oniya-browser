@@ -234,7 +234,30 @@ pub struct CookieEntry {
     pub httponly: bool,
 }
 
+pub const APPS_REGISTRY_URL: &str =
+    "https://raw.githubusercontent.com/oniya-labs/oniya-apps/main/registry.json";
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RemoteAppEntry {
+    id: String,
+    name: String,
+    description: String,
+    category: String,
+    icon: String,
+    version: String,
+    #[serde(default)]
+    default_value: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+struct RemoteRegistry {
+    #[serde(default)]
+    apps: Vec<RemoteAppEntry>,
+}
+
 pub fn default_plugins() -> Vec<PluginInfo> {
+    let ver = env!("CARGO_PKG_VERSION");
     vec![
         PluginInfo {
             id: "screenshot".into(),
@@ -242,7 +265,7 @@ pub fn default_plugins() -> Vec<PluginInfo> {
             description: "Capture region, visible, or full page to PNG.".into(),
             category: "Tools".into(),
             icon: "on-icon-camera".into(),
-            version: "1.0.0".into(),
+            version: ver.into(),
             installed: false,
             enabled: false,
             value: r#"{"autoSave":true,"saveDir":""}"#.into(),
@@ -253,7 +276,7 @@ pub fn default_plugins() -> Vec<PluginInfo> {
             description: "Inspect and clear live session cookies.".into(),
             category: "Privacy".into(),
             icon: "on-icon-shield-check".into(),
-            version: "1.0.0".into(),
+            version: ver.into(),
             installed: false,
             enabled: false,
             value: String::new(),
@@ -264,7 +287,7 @@ pub fn default_plugins() -> Vec<PluginInfo> {
             description: "Opt-in visited pages log (off by default).".into(),
             category: "Privacy".into(),
             icon: "on-icon-clock".into(),
-            version: "1.0.0".into(),
+            version: ver.into(),
             installed: false,
             enabled: false,
             value: String::new(),
@@ -275,7 +298,7 @@ pub fn default_plugins() -> Vec<PluginInfo> {
             description: "Pop active video into an always-on-top mini player.".into(),
             category: "Media".into(),
             icon: "on-icon-play".into(),
-            version: "1.0.0".into(),
+            version: ver.into(),
             installed: false,
             enabled: false,
             value: String::new(),
@@ -286,7 +309,7 @@ pub fn default_plugins() -> Vec<PluginInfo> {
             description: "Encrypt DNS queries (Cloudflare, Quad9, AdGuard, Custom).".into(),
             category: "Network".into(),
             icon: "on-icon-globe".into(),
-            version: "1.0.0".into(),
+            version: ver.into(),
             installed: false,
             enabled: false,
             value: "https://cloudflare-dns.com/dns-query".into(),
@@ -297,12 +320,157 @@ pub fn default_plugins() -> Vec<PluginInfo> {
             description: "Route browser traffic via local SOCKS5 / HTTP / WARP tunnel.".into(),
             category: "Network".into(),
             icon: "on-icon-lock".into(),
-            version: "1.0.0".into(),
+            version: ver.into(),
             installed: false,
             enabled: false,
             value: "socks5://127.0.0.1:1080".into(),
         },
     ]
+}
+
+fn apps_dir() -> PathBuf {
+    plugins_path()
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .map(|p| p.join("apps"))
+        .unwrap_or_else(|| PathBuf::from("apps"))
+}
+
+fn fetch_remote_bytes(url: &str) -> Option<Vec<u8>> {
+    let bin = if cfg!(target_os = "windows") { "curl.exe" } else { "curl" };
+    let out = std::process::Command::new(bin)
+        .args(["-fsSL", "--max-time", "6", url])
+        .output()
+        .ok()?;
+    if out.status.success() && !out.stdout.is_empty() {
+        Some(out.stdout)
+    } else {
+        None
+    }
+}
+
+pub fn sync_plugins_from_registry(list: &mut Vec<PluginInfo>) -> bool {
+    let Some(bytes) = fetch_remote_bytes(APPS_REGISTRY_URL) else {
+        return false;
+    };
+    let Ok(reg) = serde_json::from_slice::<RemoteRegistry>(&bytes) else {
+        return false;
+    };
+    if reg.apps.is_empty() {
+        return false;
+    }
+    let prev = list.clone();
+    let mut merged = Vec::with_capacity(reg.apps.len());
+    for r in reg.apps {
+        let old = prev.iter().find(|x| x.id == r.id);
+        merged.push(PluginInfo {
+            id: r.id,
+            name: r.name,
+            description: r.description,
+            category: r.category,
+            icon: r.icon,
+            version: r.version,
+            installed: old.map(|x| x.installed).unwrap_or(false),
+            enabled: old.map(|x| x.enabled).unwrap_or(false),
+            value: old
+                .map(|x| x.value.clone())
+                .filter(|v| !v.is_empty())
+                .unwrap_or(r.default_value),
+        });
+    }
+    *list = merged;
+    save_plugins(list);
+    true
+}
+
+fn install_app_bundle(id: &str) -> bool {
+    let base = format!("https://raw.githubusercontent.com/oniya-labs/oniya-apps/main/apps/{id}");
+    let dir = apps_dir().join(id);
+    if std::fs::create_dir_all(&dir).is_err() {
+        return false;
+    }
+    let Some(manifest_bytes) = fetch_remote_bytes(&format!("{base}/manifest.json")) else {
+        return false;
+    };
+    if std::fs::write(dir.join("manifest.json"), &manifest_bytes).is_err() {
+        return false;
+    }
+    if let Ok(v) = serde_json::from_slice::<serde_json::Value>(&manifest_bytes) {
+        for key in ["entry", "script", "selectScript", "fullScript"] {
+            if let Some(fname) = v.get(key).and_then(|e| e.as_str()) {
+                if !fname.is_empty() && !fname.contains("..") {
+                    if let Some(bytes) = fetch_remote_bytes(&format!("{base}/{fname}")) {
+                        let _ = std::fs::write(dir.join(fname), bytes);
+                    }
+                }
+            }
+        }
+    }
+    true
+}
+
+pub fn read_app_manifest(id: &str) -> Option<serde_json::Value> {
+    let fp = apps_dir().join(id).join("manifest.json");
+    if let Ok(bytes) = std::fs::read(&fp) {
+        if let Ok(v) = serde_json::from_slice::<serde_json::Value>(&bytes) {
+            return Some(v);
+        }
+    }
+    if install_app_bundle(id) {
+        if let Ok(bytes) = std::fs::read(&fp) {
+            return serde_json::from_slice::<serde_json::Value>(&bytes).ok();
+        }
+    }
+    None
+}
+
+pub fn read_app_file(id: &str, file: &str) -> Option<String> {
+    if id.contains("..") || file.contains("..") {
+        return None;
+    }
+    let fp = apps_dir().join(id).join(file);
+    if let Ok(s) = std::fs::read_to_string(&fp) {
+        return Some(s);
+    }
+    if install_app_bundle(id) {
+        return std::fs::read_to_string(&fp).ok();
+    }
+    None
+}
+
+fn read_installed_app_asset(state: &Arc<AppState>, asset_path: &str) -> Option<Vec<u8>> {
+    let (id, file): (&str, &str) = match asset_path {
+        "screenshot.html" => ("screenshot", "index.html"),
+        "cookies.html" => ("cookies", "index.html"),
+        "history.html" => ("history", "index.html"),
+        p if p.starts_with("apps/") => {
+            let rest = &p["apps/".len()..];
+            let mut parts = rest.splitn(2, '/');
+            let id = parts.next()?;
+            let file = parts.next()?;
+            if id.is_empty() || file.is_empty() || id.contains("..") || file.contains("..") {
+                return None;
+            }
+            (id, file)
+        }
+        _ => return None,
+    };
+    let target = apps_dir().join(id).join(file);
+    if let Ok(bytes) = std::fs::read(&target) {
+        return Some(bytes);
+    }
+    let is_installed = lock_or_recover(&state.plugins)
+        .iter()
+        .any(|p| p.id == id && p.installed);
+    if is_installed && install_app_bundle(id) {
+        return std::fs::read(&target).ok();
+    }
+    None
+}
+
+fn uninstall_app_bundle(id: &str) {
+    let dir = apps_dir().join(id);
+    let _ = std::fs::remove_dir_all(dir);
 }
 
 fn plugins_path() -> std::path::PathBuf {
@@ -879,8 +1047,18 @@ fn handle_conn(mut stream: TcpStream, state: Arc<AppState>) -> std::io::Result<(
             write_json(&mut stream, 200, r#"{"ok":true}"#)
         }
         ("GET", "/api/plugins") => {
+            if query_param(&query, "refresh").as_deref() == Some("1") {
+                let mut list = lock_or_recover(&state.plugins);
+                sync_plugins_from_registry(&mut list);
+            }
             let list = lock_or_recover(&state.plugins);
             let json = to_json_string(&*list, "[]");
+            write_json(&mut stream, 200, &json)
+        }
+        ("POST", "/api/plugins/refresh") => {
+            let mut list = lock_or_recover(&state.plugins);
+            let synced = sync_plugins_from_registry(&mut list);
+            let json = serde_json::json!({ "synced": synced, "apps": *list }).to_string();
             write_json(&mut stream, 200, &json)
         }
         ("POST", "/api/plugins/toggle") => {
@@ -893,6 +1071,11 @@ fn handle_conn(mut stream: TcpStream, state: Arc<AppState>) -> std::io::Result<(
                 value: Option<String>,
             }
             if let Ok(req) = serde_json::from_slice::<Req>(&body) {
+                if req.installed == Some(true) {
+                    let _ = install_app_bundle(&req.id);
+                } else if req.installed == Some(false) {
+                    uninstall_app_bundle(&req.id);
+                }
                 let mut list = lock_or_recover(&state.plugins);
                 if let Some(p) = list.iter_mut().find(|x| x.id == req.id) {
                     if let Some(i) = req.installed {
@@ -1092,9 +1275,14 @@ fn handle_conn(mut stream: TcpStream, state: Arc<AppState>) -> std::io::Result<(
             } else {
                 asset_path
             };
-            if let Some(content) = UiAssets::get(asset_path) {
+            let embedded_path = asset_path
+                .find("assets/")
+                .map(|idx| &asset_path[idx..])
+                .unwrap_or(asset_path);
+            let raw_bytes: Option<Vec<u8>> = read_installed_app_asset(&state, asset_path)
+                .or_else(|| UiAssets::get(embedded_path).map(|c| c.data.into_owned()));
+            if let Some(mut bytes) = raw_bytes {
                 let mime = mime_guess::from_path(asset_path).first_or_octet_stream();
-                let mut bytes: Vec<u8> = content.data.into_owned();
                 if asset_path.ends_with(".html") {
                     if let Ok(html) = std::str::from_utf8(&bytes) {
                         let tok_json = to_json_string(&state.api_token, "\"\"");

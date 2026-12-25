@@ -26,8 +26,8 @@
     }
     html[data-accent="none"] { --br-accent: #64748b; --br-accent-fg: #ffffff; }
     html[data-accent="zinc"] { --br-accent: #52525b; --br-accent-fg: #ffffff; }
-    html[data-accent]:not([data-accent="none"]) body { --br-strip: color-mix(in oklch, #111318 93%, var(--br-accent) 7%); --br-bar: color-mix(in oklch, #181b22 95%, var(--br-accent) 5%); }
-    html[data-on-theme="light"][data-accent]:not([data-accent="none"]) body { --br-strip: color-mix(in oklch, #eef0f3 92%, var(--br-accent) 8%); --br-bar: color-mix(in oklch, #ffffff 97%, var(--br-accent) 3%); }
+    html[data-accent]:not([data-accent="none"]) body { --br-strip: color-mix(in oklch, #111318 96%, var(--br-accent) 4%); --br-bar: color-mix(in oklch, #181b22 97.5%, var(--br-accent) 2.5%); }
+    html[data-on-theme="light"][data-accent]:not([data-accent="none"]) body { --br-strip: color-mix(in oklch, #f4f6f8 96%, var(--br-accent) 4%); --br-bar: color-mix(in oklch, #ffffff 98.5%, var(--br-accent) 1.5%); }
     html[data-on-theme="light"] {
       --br-strip: #eef0f3;
       --br-bar: #ffffff;
@@ -144,7 +144,7 @@
       if (tabsFirst) pushTabs();
       plugins.filter((p) => p.installed && p.enabled && !["dns_doh", "vpn_proxy"].includes(p.id)).forEach((p) => {
         if (!ql || p.name.toLowerCase().includes(ql) || p.category.toLowerCase().includes(ql)) {
-          out.push({ group: "Plugins", icon: p.icon, label: p.name, kbd: p.category, run: async () => { await fetch("/api/plugins/run", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: p.id }) }); if (p.id === "screenshot" || p.id === "player_mini") closeCmd(); } });
+          out.push({ group: "Apps", icon: p.icon, label: p.name, kbd: p.category, run: async () => { await fetch("/api/plugins/run", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: p.id }) }); if (p.id === "screenshot" || p.id === "player_mini") closeCmd(); } });
         }
       });
       actions.forEach((a) => { if (!ql || a.label.toLowerCase().includes(ql) || (a.kbd || "").toLowerCase().includes(ql)) out.push({ group: "Commands", ...a }); });

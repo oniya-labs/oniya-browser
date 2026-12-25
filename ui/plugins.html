@@ -26,8 +26,8 @@
     }
     html[data-accent="none"] { --br-accent: #64748b; --br-accent-fg: #ffffff; }
     html[data-accent="zinc"] { --br-accent: #52525b; --br-accent-fg: #ffffff; }
-    html[data-accent]:not([data-accent="none"]) body { --br-strip: color-mix(in oklch, #111318 93%, var(--br-accent) 7%); --br-bar: color-mix(in oklch, #181b22 95%, var(--br-accent) 5%); }
-    html[data-on-theme="light"][data-accent]:not([data-accent="none"]) body { --br-strip: color-mix(in oklch, #eef0f3 92%, var(--br-accent) 8%); --br-bar: color-mix(in oklch, #ffffff 97%, var(--br-accent) 3%); }
+    html[data-accent]:not([data-accent="none"]) body { --br-strip: color-mix(in oklch, #111318 96%, var(--br-accent) 4%); --br-bar: color-mix(in oklch, #181b22 97.5%, var(--br-accent) 2.5%); }
+    html[data-on-theme="light"][data-accent]:not([data-accent="none"]) body { --br-strip: color-mix(in oklch, #f4f6f8 96%, var(--br-accent) 4%); --br-bar: color-mix(in oklch, #ffffff 98.5%, var(--br-accent) 1.5%); }
     html[data-on-theme="light"] {
       --br-strip: #eef0f3;
       --br-bar: #ffffff;
@@ -62,31 +62,34 @@
   </style>
   <script>try{var t=localStorage.getItem("on-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-on-theme",t);}catch(e){}window.__syncThemeFromPrefs=function(){fetch("/api/prefs").then(function(r){return r.json();}).then(function(p){var d=document.documentElement;d.setAttribute("data-on-theme",p.dark===false?"light":"dark");d.setAttribute("data-accent",p.accent||"none");if(["blue","emerald","violet","rose","amber"].indexOf(p.accent)>=0)d.setAttribute("data-on-palette",p.accent);else d.removeAttribute("data-on-palette");if(p.preset&&p.preset!=="none")d.setAttribute("data-on-preset",p.preset);else d.removeAttribute("data-on-preset");}).catch(function(){});};window.__syncThemeFromPrefs();</script>
 
-  <title>Plugins</title>
+  <title>Apps</title>
   <style>
     body { display: flex; flex-direction: column; width: 100%; height: 100vh; border: 1px solid var(--br-border-strong); background: var(--br-bar); box-sizing: border-box; overflow: hidden; }
-    #pl-head { flex: 0 0 48px; padding: 0 14px; border-bottom: 1px solid var(--br-border); background: var(--br-strip); display: flex; align-items: center; gap: 10px; flex-wrap: nowrap; }
+    #pl-head { flex: 0 0 48px; padding: 0 14px; border-bottom: 1px solid var(--br-border); background: #14171d; display: flex; align-items: center; gap: 10px; flex-wrap: nowrap; }
+    html[data-on-theme="light"] #pl-head { background: #f8fafc; }
     #pl-input { flex: 1; border: 0; background: transparent; box-shadow: none !important; outline: none !important; padding: 4px 6px; font: inherit; font-size: 13.5px; color: var(--br-fg); }
     #pl-list { flex: 1; max-height: none; padding: 6px; gap: 2px; overflow-y: auto; display: flex; flex-direction: column; }
     .cmd-group { padding: 6px 10px 4px; font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--br-muted); }
     .on-cmd-item { width: 100%; padding: 8px 10px; border-radius: 7px; font-size: 12.5px; color: var(--br-fg); gap: 10px; border: 0; background: transparent; display: flex; align-items: center; justify-content: space-between; cursor: pointer; text-align: left; font-family: inherit; }
     .on-cmd-item[data-active="true"] { background: color-mix(in oklch, var(--br-accent) 18%, var(--br-omni)); }
-    .on-cmd-item .cmd-left { display: inline-flex; align-items: center; gap: 9px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .on-cmd-item .cmd-sub { font-size: 11px; color: var(--br-muted); margin-left: 6px; }
-    .on-cmd-item .on-kbd { flex-shrink: 0; }
-    #pl-foot { flex: 0 0 28px; padding: 0 12px; background: var(--br-strip); border-top: 1px solid var(--br-border); font-size: 11px; color: var(--br-muted); display: flex; align-items: center; justify-content: space-between; flex-wrap: nowrap; }
+    .on-cmd-item .cmd-left { display: inline-flex; align-items: center; gap: 9px; min-width: 0; flex: 1; overflow: hidden; }
+    .on-cmd-item .cmd-left > span:first-of-type { font-weight: 500; flex-shrink: 0; }
+    .on-cmd-item .cmd-sub { font-size: 11px; color: var(--br-muted); margin-left: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pl-pill { flex-shrink: 0; font-size: 10.5px; font-weight: 500; padding: 2px 8px; border-radius: 999px; background: var(--br-omni); color: var(--br-muted); border: 1px solid var(--br-border); }
+    #pl-foot { flex: 0 0 28px; padding: 0 12px; background: #14171d; border-top: 1px solid var(--br-border); font-size: 11px; color: var(--br-muted); display: flex; align-items: center; justify-content: space-between; flex-wrap: nowrap; }
+    html[data-on-theme="light"] #pl-foot { background: #f8fafc; }
   </style>
 </head>
 <body>
   <div id="pl-head">
-    <i class="on-icon on-icon-store" style="--on-icon-size:16px;color:var(--br-accent);flex-shrink:0" aria-hidden="true"></i>
-    <input id="pl-input" type="text" placeholder="Run plugin or open Marketplace..." autocomplete="off" />
+    <i class="on-icon on-icon-grid" style="--on-icon-size:16px;color:var(--br-accent);flex-shrink:0" aria-hidden="true"></i>
+    <input id="pl-input" type="text" placeholder="Run app or browse Apps..." autocomplete="off" />
     <button id="pl-close" class="br-icon-btn close" style="width:28px;height:28px;border-radius:7px;flex-shrink:0" type="button" title="Close (Esc)" aria-label="Close"><i class="on-icon on-icon-x" style="--on-icon-size:16px" aria-hidden="true"></i></button>
   </div>
   <div id="pl-list" class="on-cmd-list" role="listbox"></div>
   <div id="pl-foot">
     <span>↑↓ Navigate · Enter Run · Esc Close</span>
-    <span>Pure Oniya + Rust</span>
+    <span>oniya-labs/oniya-apps</span>
   </div>
   <script type="module">
     const input = document.getElementById("pl-input");
@@ -100,7 +103,7 @@
       active.forEach((p) => {
         if (!ql || p.name.toLowerCase().includes(ql) || p.category.toLowerCase().includes(ql)) {
           out.push({
-            group: "Enabled Plugins",
+            group: "Installed Apps",
             icon: p.icon,
             label: p.name,
             sub: p.description,
@@ -112,13 +115,13 @@
           });
         }
       });
-      if (!ql || "marketplace".includes(ql) || "plugins".includes(ql) || "install".includes(ql)) {
+      if (!ql || "apps".includes(ql) || "marketplace".includes(ql) || "plugins".includes(ql) || "install".includes(ql)) {
         out.push({
-          group: "Marketplace",
-          icon: "on-icon-store",
-          label: "Browse Plugin Marketplace",
-          sub: "Install or configure Screenshot, Cookies, History, DoH, VPN",
-          kbd: "Settings",
+          group: "App Store",
+          icon: "on-icon-grid",
+          label: "Browse All Apps",
+          sub: "Install, update, or configure browser apps",
+          kbd: "Manage",
           run: () => fetch("/api/action?cmd=open_marketplace", { method: "POST" }).catch(() => {}),
         });
       }
@@ -127,12 +130,12 @@
     function render() {
       items = buildItems();
       if (activeIdx >= items.length) activeIdx = Math.max(-1, items.length - 1);
-      if (!items.length) { listEl.innerHTML = '<div style="padding:20px;text-align:center;font-size:12.5px;color:var(--br-muted)">No matching plugins</div>'; return; }
+      if (!items.length) { listEl.innerHTML = '<div style="padding:20px;text-align:center;font-size:12.5px;color:var(--br-muted)">No matching apps</div>'; return; }
       let lastGroup = "";
       listEl.innerHTML = items.map((it, idx) => {
         let head = "";
         if (it.group !== lastGroup) { lastGroup = it.group; head = `<div class="cmd-group">${esc(it.group)}</div>`; }
-        return head + `<button type="button" class="on-cmd-item" data-idx="${idx}" data-active="${idx === activeIdx}"><span class="cmd-left"><i class="on-icon ${esc(it.icon)}" style="--on-icon-size:15px;color:var(--br-muted)" aria-hidden="true"></i><span>${esc(it.label)}</span><span class="cmd-sub">${esc(it.sub)}</span></span><kbd class="on-kbd">${esc(it.kbd)}</kbd></button>`;
+        return head + `<button type="button" class="on-cmd-item" data-idx="${idx}" data-active="${idx === activeIdx}"><span class="cmd-left"><i class="on-icon ${esc(it.icon)}" style="--on-icon-size:15px;color:var(--br-muted)" aria-hidden="true"></i><span>${esc(it.label)}</span><span class="cmd-sub">${esc(it.sub)}</span></span><span class="pl-pill">${esc(it.kbd)}</span></button>`;
       }).join("");
     }
     window.__refreshPlugins = async () => {

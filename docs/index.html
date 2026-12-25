@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Oniya Browser — Ephemeral, WebGPU-Accelerated Browser</title>
+  <meta name="description" content="A lightweight, ephemeral Chromium-based browser built in Rust + CEF + Oniya UI with hardware WebGPU, flexible layouts, and native Oniya Apps." />
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap');
+    :root {
+      --bg: #ffffff;
+      --surface: #f8fafc;
+      --card: #f1f5f9;
+      --border: rgba(15, 23, 42, 0.09);
+      --fg: #0f172a;
+      --muted: #64748b;
+      --accent: #2563eb;
+      --accent-fg: #ffffff;
+      --code-bg: #0f172a;
+      --code-fg: #e2e8f0;
+    }
+    html[data-theme="dark"] {
+      --bg: #111318;
+      --surface: #181b22;
+      --card: #1e222b;
+      --border: rgba(255, 255, 255, 0.09);
+      --fg: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #3b82f6;
+      --accent-fg: #ffffff;
+      --code-bg: #0b0d11;
+      --code-fg: #e2e8f0;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "DM Sans", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrap { max-width: 1060px; margin: 0 auto; padding: 0 24px; }
+    header {
+      position: sticky; top: 0; z-index: 20;
+      background: color-mix(in srgb, var(--bg) 86%, transparent);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav {
+      height: 62px; display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; text-decoration: none; color: var(--fg); }
+    .brand-badge {
+      width: 28px; height: 28px; border-radius: 8px;
+      background: linear-gradient(135deg, #2563eb, #3b82f6);
+      display: inline-flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; font-size: 14px;
+    }
+    .nav-links { display: flex; align-items: center; gap: 18px; font-size: 14px; }
+    .nav-links a { color: var(--muted); text-decoration: none; font-weight: 500; }
+    .nav-links a:hover { color: var(--fg); }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      height: 38px; padding: 0 16px; border-radius: 9px; font: inherit; font-size: 14px; font-weight: 600;
+      text-decoration: none; cursor: pointer; border: 1px solid var(--border); background: var(--surface); color: var(--fg);
+      transition: transform 120ms ease, background 120ms ease;
+    }
+    .btn:hover { transform: translateY(-1px); }
+    .btn-primary { background: var(--accent); color: var(--accent-fg); border-color: transparent; }
+    .hero { padding: 72px 0 44px; text-align: center; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 5px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 600;
+      background: color-mix(in srgb, var(--accent) 12%, var(--surface)); color: var(--accent);
+      border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
+    }
+    h1 { font-size: clamp(34px, 5vw, 54px); line-height: 1.08; letter-spacing: -0.03em; margin: 18px 0 16px; }
+    .lead { max-width: 640px; margin: 0 auto 28px; color: var(--muted); font-size: 17px; }
+    .hero-cta { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-bottom: 28px; }
+    .install-box {
+      max-width: 660px; margin: 0 auto 44px; padding: 10px 12px 10px 16px;
+      border-radius: 12px; background: var(--code-bg); color: var(--code-fg);
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; overflow-x: auto;
+    }
+    .copy-btn {
+      flex-shrink: 0; border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.08);
+      color: #fff; border-radius: 7px; padding: 6px 11px; font: inherit; font-size: 12px; cursor: pointer;
+    }
+    .shot {
+      border-radius: 16px; overflow: hidden; border: 1px solid var(--border);
+      box-shadow: 0 24px 64px rgba(15, 23, 42, 0.16);
+      background: var(--surface);
+    }
+    .shot img { width: 100%; display: block; }
+    .section { padding: 56px 0; }
+    .section h2 { font-size: 28px; letter-spacing: -0.02em; margin: 0 0 10px; text-align: center; }
+    .section .sub { text-align: center; color: var(--muted); margin: 0 0 32px; }
+    .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+    .card {
+      padding: 20px 22px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border);
+    }
+    .card h3 { margin: 0 0 6px; font-size: 16px; }
+    .card p { margin: 0; font-size: 14px; color: var(--muted); }
+    footer {
+      border-top: 1px solid var(--border); padding: 28px 0 42px; color: var(--muted); font-size: 13.5px;
+      display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px;
+    }
+    @media (max-width: 840px) { .grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap nav">
+      <a class="brand" href="#">
+        <span class="brand-badge">O</span>
+        <span>Oniya Browser</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#features">Features</a>
+        <a href="#apps">Apps</a>
+        <a href="https://github.com/oniya-labs/oniya-browser" target="_blank" rel="noreferrer">GitHub</a>
+        <button id="theme-btn" class="btn" style="height:32px;padding:0 11px;font-size:12.5px" type="button">Theme</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <span class="pill">v0.2.5 · Ephemeral · WebGPU Enabled</span>
+      <h1>Browse clean. Leave zero trace.</h1>
+      <p class="lead">A lightweight Chromium-based browser built with Rust, CEF, and Oniya UI — featuring hardware WebGPU, flexible layouts, and pure Rust + Oniya UI Apps.</p>
+      <div class="hero-cta">
+        <a class="btn btn-primary" href="https://github.com/oniya-labs/oniya-browser/releases/latest" target="_blank" rel="noreferrer">Download Latest Release</a>
+        <a class="btn" href="https://github.com/oniya-labs/oniya-apps" target="_blank" rel="noreferrer">Browse Oniya Apps</a>
+      </div>
+      <div class="install-box">
+        <code id="install-cmd">curl -fsSL https://raw.githubusercontent.com/oniya-labs/oniya-browser/main/install.sh | bash</code>
+        <button id="copy-btn" class="copy-btn" type="button">Copy</button>
+      </div>
+      <div class="shot">
+        <img src="./screenshot.png" alt="Oniya Browser screenshot" />
+      </div>
+    </section>
+
+    <section id="features" class="section">
+      <h2>Built for speed, privacy, and focus</h2>
+      <p class="sub">Stripped-down Chromium runtime with zero background telemetry.</p>
+      <div class="grid">
+        <div class="card">
+          <h3>Ephemeral by Default</h3>
+          <p>Zero persisted history, cookies, or localStorage by default — every session starts fresh.</p>
+        </div>
+        <div class="card">
+          <h3>Hardware WebGPU</h3>
+          <p>WebGPU and GPU rasterization enabled out of the box for modern 3D and AI web workloads.</p>
+        </div>
+        <div class="card">
+          <h3>4 Adaptive Layouts</h3>
+          <p>Switch instantly between Vertical Tabs, Floating Dock with mini-pill, Single Bar, and 2-Row.</p>
+        </div>
+        <div class="card">
+          <h3>Command Palette (Ctrl+K)</h3>
+          <p>Jump between tabs, search, switch layouts, inspect certificates, or launch apps from the keyboard.</p>
+        </div>
+        <div class="card">
+          <h3>Outgoing Request Inspector</h3>
+          <p>Monitor live requests in real time and block domains on the fly without external extensions.</p>
+        </div>
+        <div class="card" id="apps">
+          <h3>Pure Oniya + Rust Apps</h3>
+          <p>Install Screenshot (Area/Visible/Full), Cookies Inspector, Session History, PlayerMini, DoH, and VPN Proxy from <code>oniya-labs/oniya-apps</code>.</p>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <span>Oniya Browser · MIT License</span>
+      <span><a href="https://github.com/oniya-labs/oniya-browser" style="color:inherit">oniya-labs/oniya-browser</a> · <a href="https://github.com/oniya-labs/oniya-apps" style="color:inherit">oniya-labs/oniya-apps</a></span>
+    </footer>
+  </main>
+
+  <script>
+    const root = document.documentElement;
+    document.getElementById("theme-btn").addEventListener("click", () => {
+      root.setAttribute("data-theme", root.getAttribute("data-theme") === "dark" ? "light" : "dark");
+    });
+    document.getElementById("copy-btn").addEventListener("click", async (e) => {
+      const text = document.getElementById("install-cmd").textContent;
+      try { await navigator.clipboard.writeText(text); e.target.textContent = "Copied!"; setTimeout(() => e.target.textContent = "Copy", 1500); } catch {}
+    });
+  </script>
+</body>
+</html>

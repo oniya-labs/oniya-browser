@@ -399,7 +399,12 @@ wrap_load_handler! {
                 let Ok(c) = self.ctrl.try_borrow() else { return; };
                 let rec = lock_or_recover(&c.state.plugins)
                     .iter()
-                    .any(|p| p.id == "history" && p.installed && p.enabled);
+                    .filter(|p| p.installed && p.enabled)
+                    .any(|p| {
+                        server::read_app_manifest(&p.id)
+                            .and_then(|m| m.get("recordLoad").and_then(|v| v.as_bool()))
+                            .unwrap_or(false)
+                    });
                 (
                     c.prefs.dark,
                     c.prefs.web_theme,
@@ -917,18 +922,22 @@ wrap_app! {
                 if !pl.installed || !pl.enabled {
                     continue;
                 }
+                let Some(manifest) = server::read_app_manifest(&pl.id) else {
+                    continue;
+                };
+                let Some(switches) = manifest.get("switches").and_then(|s| s.as_object()) else {
+                    continue;
+                };
                 let val = pl.value.trim();
-                if pl.id == "dns_doh" && !val.is_empty() {
-                    let k1 = cef_str("dns-over-https-mode");
-                    let v1 = cef_str("secure");
-                    let k2 = cef_str("dns-over-https-templates");
-                    let v2 = cef_str(val);
-                    cl.append_switch_with_value(Some(&k1), Some(&v1));
-                    cl.append_switch_with_value(Some(&k2), Some(&v2));
-                } else if pl.id == "vpn_proxy" && !val.is_empty() {
-                    let k = cef_str("proxy-server");
-                    let v = cef_str(val);
-                    cl.append_switch_with_value(Some(&k), Some(&v));
+                for (k, v) in switches {
+                    let raw = v.as_str().unwrap_or("");
+                    let resolved = raw.replace("{{value}}", val);
+                    if resolved.trim().is_empty() {
+                        continue;
+                    }
+                    let ck = cef_str(k);
+                    let cv = cef_str(&resolved);
+                    cl.append_switch_with_value(Some(&ck), Some(&cv));
                 }
             }
         }

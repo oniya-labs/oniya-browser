@@ -1,27 +1,5 @@
 use crate::server::{to_json_string, UiPrefs};
 
-pub const PIP_TOGGLE_JS: &str = "(()=>{const v=document.querySelector('video');if(!v)return;if(document.pictureInPictureElement){document.exitPictureInPicture().catch(()=>{});}else if(v.requestPictureInPicture){v.requestPictureInPicture().catch(()=>{});}})()";
-
-pub const FULL_MEASURE_JS: &str = r#"(()=>{const el=document.documentElement;console.log("__ONIYA_FULL__:"+JSON.stringify({w:Math.max(el.scrollWidth||0,window.innerWidth||800),h:Math.max(el.scrollHeight||0,window.innerHeight||600)}));})();"#;
-
-pub const CROP_OVERLAY_JS: &str = r#"(()=>{if(document.getElementById("__oniya_crop_ov"))return;
-const ov=document.createElement("div");ov.id="__oniya_crop_ov";
-ov.style.cssText="all:initial;position:fixed;inset:0;z-index:2147483647;cursor:crosshair;background:rgba(0,0,0,0.28);user-select:none;";
-const box=document.createElement("div");
-box.style.cssText="position:fixed;border:2px solid #3b82f6;background:rgba(59,130,246,0.14);box-shadow:0 0 0 9999px rgba(0,0,0,0.28);display:none;pointer-events:none;border-radius:4px;";
-const tag=document.createElement("div");
-tag.style.cssText="position:fixed;top:14px;left:50%;transform:translateX(-50%);padding:6px 12px;border-radius:999px;background:#111318;color:#fff;font:500 12px/1.2 sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.35);pointer-events:none;";
-tag.textContent="Drag to capture area · Esc to cancel";
-ov.appendChild(box);ov.appendChild(tag);(document.documentElement||document.body).appendChild(ov);
-let sx=0,sy=0,drag=false;
-const cleanup=(ok)=>{window.removeEventListener("keydown",onKey,true);ov.remove();if(!ok)console.log("__ONIYA_CROP_CANCEL__");};
-const onKey=(e)=>{if(e.key==="Escape"){e.preventDefault();cleanup(false);}};
-window.addEventListener("keydown",onKey,true);
-ov.addEventListener("mousedown",(e)=>{if(e.button!==0)return;drag=true;sx=e.clientX;sy=e.clientY;box.style.display="block";box.style.left=sx+"px";box.style.top=sy+"px";box.style.width="0";box.style.height="0";});
-ov.addEventListener("mousemove",(e)=>{if(!drag)return;const lx=Math.min(sx,e.clientX),ty=Math.min(sy,e.clientY),rw=Math.abs(e.clientX-sx),rh=Math.abs(e.clientY-sy);box.style.left=lx+"px";box.style.top=ty+"px";box.style.width=rw+"px";box.style.height=rh+"px";tag.textContent=Math.round(rw)+" × "+Math.round(rh)+" px";});
-ov.addEventListener("mouseup",(e)=>{if(!drag)return;drag=false;const lx=Math.min(sx,e.clientX),ty=Math.min(sy,e.clientY),rw=Math.abs(e.clientX-sx),rh=Math.abs(e.clientY-sy);const ok=rw>6&&rh>6;const vw=window.innerWidth||1,vh=window.innerHeight||1;const rect={x:Math.max(0,lx/vw),y:Math.max(0,ty/vh),w:Math.min(1,rw/vw),h:Math.min(1,rh/vh)};cleanup(ok);if(ok){requestAnimationFrame(()=>requestAnimationFrame(()=>{console.log("__ONIYA_CROP__:"+JSON.stringify(rect));}));}});
-})();"#;
-
 pub const SWIPE_NAV_JS: &str = r#"(()=>{if(window.__oniyaSwipeInit)return;window.__oniyaSwipeInit=true;
 const host=document.createElement("div");host.style.cssText="all:initial;position:fixed;inset:0;pointer-events:none;z-index:2147483647";
 const sh=host.attachShadow({mode:"open"});
